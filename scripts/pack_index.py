@@ -40,18 +40,37 @@ def collection_counts(chroma_dir: Path) -> dict:
     return {c.name: c.count() for c in client.list_collections()}
 
 
-def split(archive: Path, part_bytes: int) -> list[dict]:
+def split(archive: Path, part_bytes: int, block: int = 1 << 20) -> list[dict]:
+    """Split `archive` into parts of at most `part_bytes`, streaming so memory stays small."""
     parts = []
     with archive.open("rb") as f:
-        for n in range(10_000):
-            data = f.read(part_bytes)
-            if not data:
-                break
+        n = 0
+        while True:
             part = archive.with_name(f"{archive.name}.part{n:02d}")
-            part.write_bytes(data)
-            parts.append({"file": part.name, "bytes": len(data), "sha256": hashlib.sha256(data).hexdigest()})
+            h, written = hashlib.sha256(), 0
+            with part.open("wb") as out:
+                while written < part_bytes:
+                    data = f.read(min(block, part_bytes - written))
+                    if not data:
+                        break
+                    out.write(data)
+                    h.update(data)
+                    written += len(data)
+            if not written:
+                part.unlink()
+                break
+            parts.append({"file": part.name, "bytes": written, "sha256": h.hexdigest()})
+            n += 1
     archive.unlink()
     return parts
+
+
+def _exclude_private(info: tarfile.TarInfo) -> tarfile.TarInfo | None:
+    """Leave out Obsidian's per-user workspace state (git-ignored, lists recently opened files)."""
+    name = Path(info.name).name
+    if "/.obsidian/" in f"/{info.name}/" and name.startswith("workspace"):
+        return None
+    return info
 
 
 def pack(root: Path, out_dir: Path, name: str, part_bytes: int = PART_BYTES) -> tuple[Path, dict]:
@@ -62,7 +81,7 @@ def pack(root: Path, out_dir: Path, name: str, part_bytes: int = PART_BYTES) -> 
     archive = out_dir / f"{name}.tar.gz"
     with tarfile.open(archive, "w:gz") as tar:
         for item in CONTENTS:
-            tar.add(root / item, arcname=item)
+            tar.add(root / item, arcname=item, filter=_exclude_private)
     digest = sha256(archive)
     size = archive.stat().st_size
     parts = split(archive, part_bytes)

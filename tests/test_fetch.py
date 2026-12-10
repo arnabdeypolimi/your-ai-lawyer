@@ -55,6 +55,43 @@ def test_fetch_refuses_existing_index_without_force(built, tmp_path):
     assert list((dest / "data").glob("chroma.old-*/old"))  # moved aside, not deleted
 
 
+def test_fetch_keeps_existing_notes(built, tmp_path):
+    path, _ = built
+    dest = tmp_path / "clone"
+    note = dest / "knowledge" / "laws" / "note.md"
+    note.parent.mkdir(parents=True)
+    note.write_text("MY EDITS")
+    fetch(str(path), root=dest)
+    assert note.read_text() == "MY EDITS"
+
+
+def test_pack_leaves_out_obsidian_workspace(tmp_path):
+    src = tmp_path / "src"
+    chromadb.PersistentClient(path=str(src / "data" / "chroma")).get_or_create_collection("raw_chunks")
+    (src / "knowledge" / ".obsidian").mkdir(parents=True)
+    (src / "knowledge" / ".obsidian" / "workspace.json").write_text("{}")
+    (src / "knowledge" / ".obsidian" / "app.json").write_text("{}")
+    path, _ = pack_index.pack(src, tmp_path / "dist", "index-es")
+    dest = tmp_path / "clone"
+    fetch(str(path), root=dest)
+    assert (dest / "knowledge" / ".obsidian" / "app.json").exists()
+    assert not (dest / "knowledge" / ".obsidian" / "workspace.json").exists()
+
+
+def test_failed_fetch_changes_nothing(built, tmp_path):
+    path, manifest = built
+    dest = tmp_path / "clone"
+    (dest / "data" / "chroma").mkdir(parents=True)
+    (dest / "data" / "chroma" / "old").write_text("x")
+    part = path.parent / manifest["parts"][-1]["file"]
+    part.write_bytes(b"corrupt")
+    with pytest.raises(FetchError):
+        fetch(str(path), root=dest, force=True)
+    assert (dest / "data" / "chroma" / "old").exists()
+    assert not list((dest / "data").glob("chroma.old-*"))
+    assert not list((dest / "data").glob(".fetch-*"))
+
+
 def test_fetch_rejects_corrupt_part(built, tmp_path):
     path, manifest = built
     part = path.parent / manifest["parts"][0]["file"]

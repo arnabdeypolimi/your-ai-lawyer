@@ -32,7 +32,7 @@ uv run python -m src.indexer.fetch
 
 Descarga el índice de la última versión (en partes de menos de 2 GB), comprueba cada suma SHA-256 y
 lo descomprime en `data/chroma/` y `knowledge/`. Si ya tienes un índice, se detiene; `--force` mueve antes el anterior a
-`data/chroma.old-<fecha>`.
+`data/chroma.old-<fecha>`. Las notas compiladas que ya tengas se conservan; solo se añaden las que faltan.
 
 **Lento: constrúyelo tú.** Dentro de Claude Code ejecuta `/index`, o:
 

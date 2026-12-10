@@ -32,7 +32,8 @@ uv run python -m src.indexer.fetch
 
 It downloads the index from the latest release (in parts of under 2 GB), checks every SHA-256
 checksum and unpacks it into `data/chroma/` and `knowledge/`. If you already have an index, it stops; `--force` moves the old
-one to `data/chroma.old-<date>` first.
+one to `data/chroma.old-<date>` first. Compiled notes you already have are kept; only missing ones are
+added.
 
 **Slow: build it yourself.** Inside Claude Code run `/index`, or:
 
