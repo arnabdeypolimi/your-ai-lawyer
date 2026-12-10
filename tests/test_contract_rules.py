@@ -193,7 +193,7 @@ def test_every_rule_finding_cites_an_lau_article():
         if (path / "contract.txt").exists():
             for f in run_rules(load_contract(path))["findings"]:
                 assert f["source"] == "rule"
-                assert [c["identifier"] for c in f["citations"]] == [LAU]
+                assert {c["identifier"] for c in f["citations"]} == {LAU}
                 assert f["citations"][0]["article"]
 
 
@@ -307,3 +307,57 @@ def test_signing_date_variants():
     for line, expected in (("En Madrid, a 10 de enero del 2024.", date(2024, 1, 10)),
                            ("En Madrid, a 1º de marzo de 2024.", date(2024, 3, 1))):
         assert extract_facts(passages(head=head_with(i1=line)))["signing_date"].value == expected
+
+
+# --- regressions from PR #13 review ---------------------------------------------------------------
+
+def test_property_deed_date_is_not_the_signing_date():
+    head = head_with(i1="REUNIDOS",
+                     i4="PRIMERA. Objeto. La vivienda, adquirida mediante escritura otorgada en Madrid a 12 de marzo "
+                        "de 2010, se destinará a vivienda habitual del ARRENDATARIO.")
+    facts = extract_facts(passages("CUARTA. Los honorarios de la agencia serán a cargo del ARRENDATARIO.",
+                                   "Y en prueba de conformidad, firman en Madrid, a 15 de enero de 2024.", head=head))
+    assert facts["signing_date"].value == date(2024, 1, 15)
+
+
+def test_merge_keeps_claude_finding_on_a_different_issue():
+    review = make_review()  # passage 3, LAU Art. 36, issue about deposit size
+    review["findings"][0]["quote"] = "se devolverá a los seis meses"
+    review["findings"][0]["issue"] = "Late refund of the deposit"
+    rule = finding("lau.deposit", 3, "fianza de tres mensualidades", "medium", "Deposit", "c", "36")
+    assert len([f for f in merge(review, [rule])["findings"] if f["passage"] == 3]) == 2
+
+
+def test_advance_rent_ignores_other_month_counts_in_the_sentence():
+    assert not rules_fired("CUARTA. La renta se pagará por meses anticipados, dentro de los siete primeros días "
+                           "de cada mes, y será actualizada transcurridos doce meses.")
+    assert not rules_fired("CUARTA. La renta mensual se abonará por adelantado; el impago de dos mensualidades "
+                           "será causa de resolución.")
+
+
+def test_lawyer_fees_are_not_agency_fees():
+    assert not rules_fired("CUARTA. Los gastos judiciales, incluidos honorarios de abogado y procurador, serán "
+                           "a cargo del ARRENDATARIO que incumpla.")
+
+
+def test_no_waiver_is_not_a_waiver():
+    assert not rules_fired("CUARTA. Las partes hacen constar que el ARRENDATARIO no renuncia a las prórrogas legales.")
+
+
+def test_waiting_period_is_not_a_penalty_amount():
+    head = head_with(i5="SEGUNDA. Duración. El contrato tendrá una duración de doce meses.")
+    fired = rules_fired("CUARTA. El arrendatario deberá abonar una indemnización si desiste antes de transcurridos "
+                        "doce meses.", head=head)
+    assert not any(f[2] == "high" for f in fired)
+
+
+def test_guarantee_of_unknown_size_is_reported_unchecked():
+    result = run_rules(passages("CUARTA. Fianza. Se entrega una fianza de dos mensualidades.",
+                                "QUINTA. Además, un aval bancario a primer requerimiento."))
+    assert any(n["rule"] == "lau.guarantee" for n in result["unchecked"])
+
+
+def test_extension_waiver_cites_articles_6_and_9():
+    result = run_rules(passages("CUARTA. El ARRENDATARIO renuncia expresamente al derecho de prórroga."))
+    f = next(x for x in result["findings"] if x["rule"] == "lau.extension_waiver")
+    assert [c["article"] for c in f["citations"]] == ["9", "6"]

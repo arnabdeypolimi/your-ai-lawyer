@@ -53,10 +53,21 @@ def _cited(item: dict) -> set[tuple[str, str]]:
             for c in item.get("citations") or [] if isinstance(c, dict) and c.get("article") and c.get("identifier")}
 
 
+def _words(text) -> str:
+    return " ".join(re.findall(r"\w+", str(text or "").casefold()))
+
+
+def _same_issue(claude: dict, rule: dict) -> bool:
+    """Same passage, a shared law article, and overlapping quotes. A Claude finding with no quote, or
+    one quoting other words of the passage, is about something else and is kept."""
+    if claude.get("passage") != rule["passage"] or not (_cited(claude) & _cited(rule)):
+        return False
+    a, b = _words(claude.get("quote")), _words(rule.get("quote"))
+    return bool(a and b) and (a in b or b in a)
+
+
 def merge(review: dict, rule_findings: list[dict]) -> dict:
-    """Review with rule findings added. Claude's findings on the same passage citing the same law
-    article as a rule finding are dropped as duplicates; the rule finding is kept."""
-    taken = {(f["passage"], key) for f in rule_findings for key in _cited(f)}
-    kept = [f for f in review.get("findings", [])
-            if not any((f.get("passage"), key) in taken for key in _cited(f))]
+    """Review with rule findings added. A Claude finding on the same passage, citing the same law
+    article and quoting the same words as a rule finding is dropped as a duplicate."""
+    kept = [f for f in review.get("findings", []) if not any(_same_issue(f, r) for r in rule_findings)]
     return {**review, "findings": [*rule_findings, *kept]}

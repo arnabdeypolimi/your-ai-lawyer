@@ -92,7 +92,11 @@ def first_amount(text: str) -> tuple[float, str] | None:
     return (value, m.group(0)) if value else None
 
 
-_PERIOD_BEFORE = re.compile(r"(?:plazo\s+(?:m[aá]ximo\s+)?de|dentro\s+de|antes\s+de|\ben|durante|tras|despu[eé]s\s+de)\s*$", re.IGNORECASE)
+_PERIOD_BEFORE = re.compile(
+    r"(?:plazo\s+(?:m[aá]ximo\s+)?de|dentro\s+de|antes\s+de|\ben|durante|tras|despu[eé]s\s+de|transcurrid[oa]s?"
+    r"|impago\s+de|cada|preaviso\s+de|antelaci[oó]n\s+de|m[ií]nimo\s+de)\s*$",
+    re.IGNORECASE,
+)
 
 
 def first_months(text: str) -> tuple[float, str] | None:
@@ -271,9 +275,12 @@ def _advance(sents) -> Fact | None:
             m = re.search(rf"\b(?:por\s+)?{stem}\w*\s+(?:y\s+)?(?:por\s+)?(?:anticipad|adelantad)\w*", s, re.IGNORECASE)
             if m:
                 return Fact(float(months), p, m.group(0))
-        hit = first_months(s)
-        if hit and hit[0] >= 1:
-            return Fact(hit[0], p, hit[1])
+        # A count of months must sit next to the advance phrase ("abona por adelantado tres
+        # mensualidades"), not anywhere in the sentence ("actualizada transcurridos doce meses").
+        for a in _ADVANCE.finditer(s):
+            hit = first_months(s[max(0, a.start() - 60):a.end() + 60])
+            if hit and hit[0] >= 1:
+                return Fact(hit[0], p, hit[1])
     return None
 
 
@@ -292,13 +299,29 @@ def _make_date(day, month, year) -> date | None:
         return None
 
 
+_SIGNING_WORDS = re.compile(r"\bfirm|suscrib|en\s+prueba\s+de\s+conformidad|otorgan|reunidos", re.IGNORECASE)
+_OTHER_DATE_WORDS = re.compile(r"escritura|inscri|adquiri|registro|notari|efectos|desde\s+el|hasta\s+el|a\s+partir", re.IGNORECASE)
+
+
 def _signing_date(passages, sents) -> Fact | None:
-    for p, s in sents:
-        if m := _SIGNED.search(s):
-            if d := _make_date(*m.groups()):
-                return Fact(d, p, m.group(0))
+    """The date of signature: a "a 15 de enero de 2024" next to a signing word, else one in the opening
+    or closing passages, else any such date that is not about a deed, a registry or an effective date."""
     ids = [x["id"] for x in passages]
     edges = set(ids[:3] + ids[-3:])
+    candidates = []
+    for p, s in sents:
+        for m in _SIGNED.finditer(s):
+            d = _make_date(*m.groups())
+            if not d:
+                continue
+            near = s[max(0, m.start() - 80):m.end() + 20]
+            if _OTHER_DATE_WORDS.search(near):
+                continue
+            rank = 0 if _SIGNING_WORDS.search(near) else 1 if p in edges else 2
+            candidates.append((rank, p, d, m.group(0)))
+    if candidates:
+        _, p, d, quote = min(candidates, key=lambda c: (c[0], c[1]))
+        return Fact(d, p, quote)
     for p, s in sents:
         if p not in edges:
             continue

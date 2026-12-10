@@ -34,7 +34,7 @@ uv run python -m src.contract.rules "<pdf>"
 
 This runs fixed checks of Spanish residential leases against the LAU (deposit, extra guarantees, agency fees, advance rent, waiver of the extension, early-termination penalty, rent update; see `docs/rules/lau.md`). It prints the facts it read (rent, deposit, term, signing date, landlord type), the rule findings and the checks it could not run. Note them:
 
-- `annotate` adds the rule findings to the PDF by itself, marked as rule-based. Do **not** copy them into `findings.json`. A finding of yours on the same passage citing the same LAU article is dropped as a duplicate.
+- `annotate` adds the rule findings to the PDF by itself, marked as rule-based. Do **not** copy them into `findings.json`. A finding of yours on the same passage, citing the same LAU article and quoting the same words, is dropped as a duplicate; a finding of yours about a different problem in that passage is kept.
 - If a fact it printed is wrong (for example it read the deposit from the wrong clause), say so in the `summary` and review that clause yourself.
 - Checks it could not run are listed in the PDF note. Review those clauses yourself as usual.
 

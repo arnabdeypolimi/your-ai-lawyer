@@ -53,14 +53,14 @@ Rule = Callable[[Context], list]
 
 
 def finding(rule_id: str, passage: int, quote: str | None, confidence: str, issue: str,
-            comment: str, article: str) -> dict:
+            comment: str, article: str, *more_articles: str) -> dict:
     return {
         "passage": passage,
         "quote": quote,
         "confidence": confidence,
         "issue": issue,
         "comment": comment,
-        "citations": [{"identifier": LAU, "article": article, "title": LAU_TITLE}],
+        "citations": [{"identifier": LAU, "article": a, "title": LAU_TITLE} for a in (article, *more_articles)],
         "source": "rule",
         "rule": rule_id,
     }

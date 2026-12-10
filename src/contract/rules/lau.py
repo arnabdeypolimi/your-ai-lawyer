@@ -102,7 +102,9 @@ def deposit(ctx: Context) -> list:
     rule = "lau.deposit"
     fact = ctx.facts.get("deposit_months")
     if fact is None:
-        return [unchecked(ctx, rule, "rent")] if "deposit_unread" in ctx.facts else []
+        if "deposit_unread" not in ctx.facts:
+            return []
+        return [unchecked(ctx, rule, "amount" if ctx.fact("monthly_rent") else "rent")]
     if fact.value <= 1.001:
         return []
     if _guarantee_cap_applies(ctx) is True and _extra_guarantee(ctx) > 2.001:
@@ -137,7 +139,9 @@ def guarantee(ctx: Context) -> list:
         return [unchecked(ctx, rule, applies)]
     extra = _extra_guarantee(ctx)
     if not applies or extra <= 2.001:
-        return []
+        # A guarantee whose size was not read may still push the total over the cap.
+        unread = applies and ("guarantee_unread" in ctx.facts or "deposit_unread" in ctx.facts)
+        return [unchecked(ctx, rule, "amount")] if unread else []
     where = g or d
     return [finding(
         rule, where.passage, where.quote, "high",
@@ -157,7 +161,8 @@ def guarantee(ctx: Context) -> list:
 # --- Art. 20.1: agency and formalisation fees ----------------------------------------------------
 
 _FEES = re.compile(
-    r"honorarios|gastos\s+de\s+(?:gesti[oó]n|agencia|intermediaci[oó]n|formalizaci[oó]n)"
+    r"honorarios\s+(?:\w+\s+){0,2}?(?:de\s+(?:la\s+)?)?(?:agencia|inmobiliari|intermediaci|gesti[oó]n|API\b)"
+    r"|gastos\s+de\s+(?:gesti[oó]n|agencia|intermediaci[oó]n|formalizaci[oó]n)"
     r"|comisi[oó]n\s+de\s+(?:la\s+)?agencia|gesti[oó]n\s+inmobiliaria|comisi[oó]n\s+(?:de\s+)?intermediaci[oó]n",
     re.IGNORECASE,
 )
@@ -177,6 +182,7 @@ def agency_fees(ctx: Context) -> list:
     hits = [
         (p, s, m) for p, s in ctx.sentences
         if (m := _FEES.search(s)) and _TENANT_PAYS.search(s) and not _LANDLORD_PAYS.search(s)
+        and not re.search(r"abogad|procurador|costas|judicial", s, re.IGNORECASE)
     ]
     if not hits:
         return []
@@ -258,6 +264,7 @@ def extension_waiver(ctx: Context) -> list:
     hits = [
         (p, s, m) for p, s in ctx.sentences
         if (m := _WAIVER.search(s))
+        and not re.search(r"\b(?:no|ni|sin\s+que)\s+(?:\w+\s+){0,2}$", s[max(0, m.start() - 30):m.start()], re.IGNORECASE)
         and not re.search(r"necesidad\s+(?:del?\s+(?:la\s+)?(?:arrendador|propiedad)|de\s+ocupar)|ocupar\s+la\s+vivienda", s, re.IGNORECASE)
         and not re.search(rf"{_TENANT}\s+(?:\w+\s+){{0,3}}?(?:podr[aá]|tendr[aá] derecho|manifieste)", s[:m.start()], re.IGNORECASE)
     ]
@@ -270,7 +277,10 @@ def extension_waiver(ctx: Context) -> list:
     if term >= high:
         return []
     if term >= low:
-        return [unchecked(ctx, rule, "landlord" if ctx.fact("signing_date") else "date")]
+        signed = ctx.fact("signing_date")
+        if signed is None:
+            return [unchecked(ctx, rule, "date")]
+        return [unchecked(ctx, rule, "date_window" if in_rdl_21_2018_window(signed) else "landlord")]
     p, s, m = hits[0]
     return [finding(
         rule, p, m.group(0), "high",
@@ -283,7 +293,7 @@ def extension_waiver(ctx: Context) -> list:
                   "inferior al mínimo legal, el contrato se prorroga por plazos anuales a voluntad del "
                   "arrendatario (art. 9.1 LAU), y la estipulación que lo impida en su perjuicio es nula (art. 6 LAU).",
         }, n=_fmt(term)),
-        "9",
+        "9", "6",
     )]
 
 
@@ -354,7 +364,7 @@ def withdrawal_penalty(ctx: Context) -> list:
             }) + ctx.msg(law), "11"))
             break
         pay = re.search(r"indemniz|penaliz|abonar|pagar", s, re.IGNORECASE)
-        if pay and (months := first_months(s[pay.start():])):
+        if pay and (months := first_months(s[pay.start():pay.start() + 90])):
             per_year = _PER_YEAR.search(s)
             if per_year and months[0] > 1.001:
                 out.append(finding(rule, p, months[1], "high", ctx.msg(title), ctx.msg({

@@ -288,9 +288,11 @@ def main() -> None:
         for problem in problems:
             console.print(f"- {problem}", style="red", markup=False, highlight=False, soft_wrap=True)
         sys.exit(1)
+    own = len(review["findings"])
     review = add_rule_findings(review, doc, index)
     if args.check:
-        console.print(f"findings.json is valid: {len(review['findings'])} findings")
+        rules = sum(1 for f in review["findings"] if f.get("source") == "rule")
+        console.print(f"findings.json is valid: {own} findings; rule checks add {rules}")
         return
     out_path = reviewed_pdf(pdf)
     stats = annotate(pdf, doc, review, out_path)
