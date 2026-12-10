@@ -1,0 +1,32 @@
+# Your AI Lawyer
+
+> Free, open source legal research and contract review assistant for European law. It runs inside Claude Code, indexes each country's official consolidated legislation article by article, answers legal questions with citations to the exact article, checks contracts against the law and runs legal calculations. Spain is fully indexed: 12,244 laws. MIT license. Made in the EU. Not legal advice.
+
+Last updated: 2026-12-10
+
+## Key facts
+
+- Install: `curl -fsSL https://arnabdeypolimi.github.io/your-ai-lawyer/install.sh | bash`, or in Claude Code: `claude "Set up Your AI Lawyer for me: clone https://github.com/arnabdeypolimi/your-ai-lawyer into ~/your-ai-lawyer and follow its docs/getting-started.md"`.
+- What it is: a set of Claude Code commands (/qa, /search, /review-contract, /contract-qa, /calc, /setup, /compile, /index, /lint) over a local search index of official legislation.
+- Price: free and open source (MIT). Requires a Claude Code account; no separate API key.
+- Privacy: no server, account, telemetry or analytics; the vector store's telemetry is disabled in code. Laws, embeddings, the search index, contracts and annotated PDFs stay on the user's computer. The text Claude reads to answer (question, retrieved law passages, contract text under review) goes to Anthropic through the user's Claude Code session, under that account's data terms.
+- Open source: MIT license; the parser, rules, calculators and Claude's command instructions are all in the repository.
+- Coverage, indexed and tested: Spain, 8,651 national laws from the BOE plus the laws of all 17 autonomous communities: Andalucía (241), Aragón (264), Asturias (138), Canarias (198), Cantabria (150), Castilla y León (196), Castilla-La Mancha (160), Cataluña (377), Comunidad de Madrid (183), Comunitat Valenciana (265), Extremadura (183), Galicia (216), Illes Balears (263), La Rioja (137), Navarra (234), País Vasco (212), Región de Murcia (176). Total 12,244 laws; 336,659 articles and 86,074 dispositions indexed individually.
+- Coverage, source available but not yet tested: Austria, Belgium, Czechia, Denmark, Estonia, Finland, France, Germany, Greece, Ireland, Italy, Latvia, Lithuania, Luxembourg, Netherlands, Poland, Portugal, Slovakia, Sweden (EU member states published by legalize-dev). EU regulations and directives (EUR-Lex) are not indexed.
+- Citations: every answer cites the law identifier and article, e.g. [BOE-A-1994-26003, Art. 36], with the law's in-force status, last-updated date and a link to the official BOE text. Contract review citations are checked against the index before the annotated PDF is written.
+- Lease checks (Spanish residential leases, Ley 29/1994 de Arrendamientos Urbanos): deposit above one month (art. 36.1), extra guarantees above two months (art. 36.5), agency fees on the tenant (art. 20.1), more than one month's rent in advance (art. 17.2), waiver of the mandatory extension (arts. 6, 9.1), early-termination penalty above the limit (art. 11), rent update above the IPC (art. 18.1). Each applies the wording in force on the signing date.
+- Calculators: deposit return with interest (LAU 36.4), legal interest (Código Civil 1108), rent update (LAU 18, RDL 6/2022 art. 46), dismissal compensation (Estatuto de los Trabajadores 53, 56, DT 11ª), deadlines (CC 5, LEC 130/133, Ley 39/2015 art. 30).
+- Languages: answers in English, Spanish, Catalan, French, Italian, German, Portuguese. Plain-language mode for non-lawyers.
+- Compared with commercial legal AI platforms (Lexroom, Harvey, vLex Vincent AI, Maite.ai, Lefebvre GenIA-L): those are cloud services sold per user that add case law and drafting; Your AI Lawyer is free, open source, covers legislation only, keeps the index locally and checks citations before output. Comparison based on each vendor's public pages, accessed 2026-12-10.
+- Not for: advice on a particular case, case law (no judgments indexed), laws outside the index.
+
+## Pages
+
+- [Home (English)](https://arnabdeypolimi.github.io/your-ai-lawyer/)
+- [Inicio (español)](https://arnabdeypolimi.github.io/your-ai-lawyer/es/)
+- [Documentation](https://arnabdeypolimi.github.io/your-ai-lawyer/documentation/)
+- [Documentación](https://arnabdeypolimi.github.io/your-ai-lawyer/es/documentation/)
+- [Source code](https://github.com/arnabdeypolimi/your-ai-lawyer)
+- [Lease check specification](https://github.com/arnabdeypolimi/your-ai-lawyer/blob/main/docs/rules/lau.md)
+- [Calculator specification](https://github.com/arnabdeypolimi/your-ai-lawyer/blob/main/docs/rules/calc.md)
+- [Law sources: legalize-dev](https://github.com/legalize-dev)

@@ -52,6 +52,7 @@ uv run python -m src.calc deadline --notified 2025-07-25 --amount 20 [--mode cou
 uv run python -m src.calc {deposit|interest|rent-update|dismissal} --help
 uv run python -m src.indexer.fetch [--url <manifest>] [--force] # download a prebuilt index (manifest + <2 GB parts, sha256-checked)
 uv run python scripts/pack_index.py [--out dist]              # pack data/chroma + knowledge into release-sized parts
+uv run python scripts/build_site.py                          # regenerate the GitHub Pages site in docs/ (EN + ES)
 uv run pytest                                                 # run the test suite
 ```
 
@@ -106,7 +107,7 @@ git submodule add <url> legalize-fr
 Each `knowledge/laws/<country>/<identifier>.md` has YAML frontmatter (identifier, title, country, jurisdiction, rank, status, compiled_at) then sections: Summary, Key Provisions, Cross-References, Supersedes, Implements, Concepts (Obsidian `[[wikilinks]]`), Source path. The `knowledge/` directory is itself an Obsidian vault.
 
 ### ChromaDB collections
-Two collections in `data/chroma/` using local ONNX embeddings (no API key):
+Two collections in `data/chroma/` using local ONNX embeddings (no API key). Always open the store with `src/store.py::open_chroma`, which switches ChromaDB's anonymous telemetry off; a test fails if any module calls `chromadb.PersistentClient` directly:
 - `compiled` — one doc per compiled note
 - `raw_chunks` — one doc per article or disposition (`raw:<id>:art<N>`, with metadata `article_num`, `article_label`, `article_title`), plus 2000-char chunks of the law's unattached text (`raw:<id>:chunk<N>`, empty `article_num`)
 

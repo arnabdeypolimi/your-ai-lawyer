@@ -24,6 +24,7 @@ import shutil
 import sys
 import tarfile
 import tempfile
+import urllib.error
 import urllib.request
 from datetime import datetime
 from pathlib import Path, PurePosixPath
@@ -105,7 +106,12 @@ class _Chain:
 def _download_parts(url: str, tmp: Path) -> list[Path]:
     """Download the manifest and its parts into `tmp` and check every checksum."""
     manifest_path = tmp / "manifest.json"
-    final_url = _download(url, manifest_path)
+    try:
+        final_url = _download(url, manifest_path)
+    except urllib.error.HTTPError as exc:
+        if exc.code == 404:
+            raise FetchError(f"No prebuilt index is published at {url} yet. Build it with /index instead.")
+        raise
     try:
         manifest = json.loads(manifest_path.read_text())
         parts = [(Path(p["file"]).name, int(p["bytes"]), str(p["sha256"])) for p in manifest["parts"]]

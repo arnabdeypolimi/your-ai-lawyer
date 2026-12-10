@@ -4,6 +4,7 @@ import pytest
 
 from eval.check_gold import check_item, load_gold
 from eval.run_retrieval import IndexNotReady, check_index, rank_of, score
+from src.store import open_chroma
 
 LAW_DIR = Path(__file__).parents[1] / "legalize-es" / "es"
 
@@ -54,12 +55,10 @@ def test_check_item_rejects_evidence_shared_with_other_articles():
 
 
 def test_check_index_fails_on_missing_or_empty_index(tmp_path, monkeypatch):
-    import chromadb
-
     from eval import run_retrieval
     monkeypatch.setattr(run_retrieval, "CHROMA_DIR", tmp_path / "chroma")
     with pytest.raises(IndexNotReady, match="Index not found"):
         check_index([])
-    chromadb.PersistentClient(path=str(tmp_path / "chroma")).get_or_create_collection("raw_chunks")
+    open_chroma(tmp_path / "chroma").get_or_create_collection("raw_chunks")
     with pytest.raises(IndexNotReady, match="empty"):
         check_index([])

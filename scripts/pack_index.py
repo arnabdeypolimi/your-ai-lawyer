@@ -36,8 +36,8 @@ def sha256(path: Path) -> str:
 
 
 def collection_counts(chroma_dir: Path) -> dict:
-    import chromadb
-    client = chromadb.PersistentClient(path=str(chroma_dir))
+    from src.store import open_chroma
+    client = open_chroma(chroma_dir)
     return {c.name: c.count() for c in client.list_collections()}
 
 

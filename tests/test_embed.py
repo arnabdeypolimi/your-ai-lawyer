@@ -1,10 +1,10 @@
 from pathlib import Path
 
-import chromadb
 from chromadb.api.types import Documents, EmbeddingFunction, Embeddings
 
 from src.compiler.parser import parse_law
 from src.indexer.embed import MAX_DOC_CHARS, _chunk_text, _replace_law_docs, law_records
+from src.store import open_chroma
 
 FIXTURES = Path(__file__).parent / "fixtures" / "laws"
 
@@ -87,7 +87,7 @@ def test_chunk_text_splits_a_single_huge_paragraph():
 
 
 def test_replace_law_docs_drops_stale_docs_of_that_law_only(tmp_path):
-    client = chromadb.PersistentClient(path=str(tmp_path / "chroma"))
+    client = open_chroma(tmp_path / "chroma")
     col = client.get_or_create_collection("raw_chunks", embedding_function=FakeEmbedding())
     col.add(ids=["raw:L1:chunk0", "raw:L2:chunk0"], documents=["old", "other"],
             metadatas=[{"identifier": "L1"}, {"identifier": "L2"}])
@@ -96,7 +96,7 @@ def test_replace_law_docs_drops_stale_docs_of_that_law_only(tmp_path):
 
 
 def test_replace_law_docs_keeps_the_old_docs_when_the_write_fails(tmp_path):
-    client = chromadb.PersistentClient(path=str(tmp_path / "chroma"))
+    client = open_chroma(tmp_path / "chroma")
     col = client.get_or_create_collection("raw_chunks", embedding_function=FakeEmbedding())
     col.add(ids=["raw:L1:chunk0"], documents=["old"], metadatas=[{"identifier": "L1"}])
 

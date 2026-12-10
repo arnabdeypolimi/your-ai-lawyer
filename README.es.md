@@ -48,7 +48,7 @@ España está lista (12 000+ leyes del BOE). 27 países más están a un `git su
 
 ### Qué se ejecuta dónde
 
-- **Se queda en tu máquina:** las leyes originales, las notas compiladas, los embeddings (un modelo ONNX local) y el índice ChromaDB.
+- **Se queda en tu máquina:** las leyes originales, las notas compiladas, los embeddings (un modelo ONNX local) y el índice ChromaDB. No hay servidor, cuenta, telemetría ni analítica; la telemetría anónima de ChromaDB está desactivada en el código (`src/store.py`).
 - **Va a Anthropic a través de Claude Code:** el texto legal que lee `/compile`, tus consultas de `/qa` y `/search` junto con los pasajes que recuperan, y el texto de cualquier contrato que pases a `/review-contract` o `/contract-qa`. Se aplican las condiciones de datos de tu cuenta de Claude Code.
 
 Si quieres buscar sin ningún modelo de por medio, ejecútalo directamente: `uv run python -m src.query.search "derecho a la vivienda" --country es`.
@@ -70,6 +70,18 @@ Si quieres buscar sin ningún modelo de por medio, ejecútalo directamente: `uv 
 ---
 
 ## Inicio Rápido
+
+**Con un comando** (macOS, Linux, WSL). Comprueba git, uv y Claude Code, clona en `~/your-ai-lawyer`, descarga las leyes y las dependencias, y el índice ya hecho cuando esté publicado ([lee el script](docs/install.sh)):
+
+```bash
+curl -fsSL https://arnabdeypolimi.github.io/your-ai-lawyer/install.sh | bash
+```
+
+O deja que tu propio Claude Code lo instale, pidiendo permiso antes de cada paso:
+
+```bash
+claude "Instala Your AI Lawyer: clona https://github.com/arnabdeypolimi/your-ai-lawyer en ~/your-ai-lawyer y sigue su docs/getting-started.es.md"
+```
 
 ¿Primera vez? [docs/getting-started.es.md](docs/getting-started.es.md) lo explica paso a paso, incluida la descarga de un índice precompilado en lugar de construirlo (`uv run python -m src.indexer.fetch`).
 

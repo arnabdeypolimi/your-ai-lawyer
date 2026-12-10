@@ -5,8 +5,8 @@ import re
 from pathlib import Path
 from typing import Protocol
 
-import chromadb
 
+from src.store import open_chroma
 from src.compiler.parser import PARSER_VERSION, normalize_article_ref
 from src.query import search
 
@@ -28,7 +28,7 @@ class ChromaCitationIndex:
         chroma_dir = Path(chroma_dir) if chroma_dir is not None else search.CHROMA_DIR
         if not chroma_dir.exists():
             raise FindingsError("Index not found. Run /index first.")
-        client = chromadb.PersistentClient(path=str(chroma_dir))
+        client = open_chroma(chroma_dir)
         self._compiled, self._raw = search._get_collections(client)
 
     def has_law(self, identifier: str) -> bool:

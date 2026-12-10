@@ -48,7 +48,7 @@ Spain is wired up (12,000+ laws from the BOE). 27 more countries are one `git su
 
 ### What runs where
 
-- **Stays on your machine:** the raw laws, the compiled notes, the embeddings (a local ONNX model) and the ChromaDB index.
+- **Stays on your machine:** the raw laws, the compiled notes, the embeddings (a local ONNX model) and the ChromaDB index. There is no server, account, telemetry or analytics; ChromaDB's own anonymous telemetry is switched off in code (`src/store.py`).
 - **Goes to Anthropic through Claude Code:** the law text `/compile` reads, your `/qa` and `/search` queries along with the passages they pull up, and the text of any contract you pass to `/review-contract` or `/contract-qa`. Whatever data terms apply to your Claude Code account apply here.
 
 If you want a search with no model in the loop, run it directly: `uv run python -m src.query.search "right to housing" --country es`.
@@ -70,6 +70,18 @@ If you want a search with no model in the loop, run it directly: `uv run python 
 ---
 
 ## Quick Start
+
+**One command** (macOS, Linux, WSL). It checks for git, uv and Claude Code, clones into `~/your-ai-lawyer`, downloads the laws and dependencies, and fetches the prebuilt index when one is published ([read the script](docs/install.sh)):
+
+```bash
+curl -fsSL https://arnabdeypolimi.github.io/your-ai-lawyer/install.sh | bash
+```
+
+Or let your own Claude Code set it up, asking before each step:
+
+```bash
+claude "Set up Your AI Lawyer for me: clone https://github.com/arnabdeypolimi/your-ai-lawyer into ~/your-ai-lawyer and follow its docs/getting-started.md"
+```
 
 New here? [docs/getting-started.md](docs/getting-started.md) walks through everything step by step, including downloading a prebuilt index instead of building it (`uv run python -m src.indexer.fetch`).
 

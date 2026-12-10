@@ -10,6 +10,7 @@ import frontmatter
 from rich.console import Console
 from rich.progress import BarColumn, MofNCompleteColumn, Progress, SpinnerColumn, TextColumn
 
+from src.store import open_chroma
 from src.compiler.parser import PARSER_VERSION, LawDocument, iter_laws, parse_law
 
 ROOT = Path(__file__).parents[2]
@@ -22,7 +23,7 @@ MAX_DOC_CHARS = 2000  # characters per indexed document (about 500 tokens)
 UPSERT_BATCH = 1000
 
 
-def _get_collections(client: chromadb.PersistentClient):
+def _get_collections(client: chromadb.ClientAPI):
     compiled = client.get_or_create_collection(
         "compiled",
         metadata={"hnsw:space": "cosine"},
@@ -198,7 +199,7 @@ def main() -> None:
     args = parser.parse_args()
 
     CHROMA_DIR.mkdir(parents=True, exist_ok=True)
-    client = chromadb.PersistentClient(path=str(CHROMA_DIR))
+    client = open_chroma(CHROMA_DIR)
     compiled_col, raw_col = _get_collections(client)
 
     if not args.raw_only:

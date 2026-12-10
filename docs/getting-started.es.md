@@ -14,6 +14,18 @@ _English version: [getting-started.md](getting-started.md)._
 - Unos 8 GB libres para las leyes y el índice completo, y unos 15 GB mientras se descarga el índice
   precompilado (las partes comprimidas y el índice descomprimido coexisten).
 
+## Un comando en lugar de los pasos 2 y 3
+
+```bash
+curl -fsSL https://arnabdeypolimi.github.io/your-ai-lawyer/install.sh | bash
+```
+
+Hace los pasos 2 y 3 por ti y te dice qué escribir después. Si quieres, [lee el script](install.sh) antes. O pide a tu propio Claude Code que lo haga:
+
+```bash
+claude "Instala Your AI Lawyer: clona https://github.com/arnabdeypolimi/your-ai-lawyer en ~/your-ai-lawyer y sigue su docs/getting-started.es.md"
+```
+
 ## 2. Descarga el código y las leyes
 
 ```bash
