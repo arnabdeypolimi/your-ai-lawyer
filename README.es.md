@@ -12,8 +12,11 @@
 [![Python 3.12+](https://img.shields.io/badge/Python-3.12+-blue)](https://www.python.org/downloads/)
 [![uv](https://img.shields.io/badge/gestionado%20con-uv-blueviolet)](https://github.com/astral-sh/uv)
 [![Claude Code](https://img.shields.io/badge/interfaz-Claude%20Code-orange)](https://claude.ai/code)
+[![Web](https://img.shields.io/badge/web-arnabdey.co%2Fyour--ai--lawyer-red)](https://www.arnabdey.co/your-ai-lawyer/es/)
 
 Una base de conocimiento jurídico que cita el texto original de verdad.
+
+**Web: [www.arnabdey.co/your-ai-lawyer/es](https://www.arnabdey.co/your-ai-lawyer/es/)** · [Documentación](https://www.arnabdey.co/your-ai-lawyer/es/documentation/)
 
 [Comandos Slash](#comandos-slash) • [Revisión de Contratos](#revisión-de-contratos) • [Arquitectura](#arquitectura) • [Añadir Países](#añadir-un-nuevo-país) • [Seguimiento](#seguimiento) • [Issues](https://github.com/arnabdeypolimi/your-ai-lawyer/issues)
 
