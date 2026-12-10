@@ -1,0 +1,120 @@
+# Getting started
+
+From nothing to a first answer, a contract review and a calculation. About 10 minutes with the
+prebuilt index; about 2 hours if you build the index yourself.
+
+_Versión en español: [getting-started.es.md](getting-started.es.md)._
+
+## 1. What you need
+
+- macOS or Linux (Windows through WSL).
+- [git](https://git-scm.com/downloads) and [uv](https://docs.astral.sh/uv/getting-started/installation/).
+- [Claude Code](https://claude.com/claude-code), signed in. No API key is needed: the commands run
+  inside Claude Code.
+- About 8 GB of free disk space for the laws and the full search index, and about 15 GB while the
+  prebuilt index downloads (the compressed parts and the unpacked index exist at the same time).
+
+## 2. Get the code and the laws
+
+```bash
+git clone https://github.com/arnabdeypolimi/your-ai-lawyer.git
+cd your-ai-lawyer
+uv sync
+git submodule update --init --recursive    # the Spanish laws, under 1 GB
+```
+
+## 3. Get the search index
+
+**Fast: download the prebuilt index** (when the repository has a release with one):
+
+```bash
+uv run python -m src.indexer.fetch
+```
+
+It downloads the index from the latest release (in parts of under 2 GB), checks every SHA-256
+checksum and unpacks it into `data/chroma/` and `knowledge/`. If you already have an index, it stops; `--force` moves the old
+one to `data/chroma.old-<date>` first. Compiled notes you already have are kept; only missing ones are
+added, and the compile tracker learns about them so `/compile` does not redo them.
+
+**Slow: build it yourself.** Inside Claude Code run `/index`, or:
+
+```bash
+uv run python -m src.indexer.embed --country es --raw-only
+```
+
+This reads every article of every law (about 570,000 pieces) and takes around two hours on a laptop.
+
+## 4. Open Claude Code and set it up
+
+```bash
+claude
+```
+
+Then, inside Claude Code:
+
+```
+/setup es client
+```
+
+`es` makes the answers Spanish (`en`, `ca`, `fr`, `it`, `de`, `pt` also work). `client` asks for plain
+language: what it means, what to do next, when to see a lawyer. Use `lawyer` for a legal register.
+
+## 5. Ask a question
+
+```
+/qa ¿Cuánto puede pedir el casero de fianza en un alquiler de vivienda?
+```
+
+The answer cites each law as `[BOE-A-1994-26003, Art. 36]`, with its status, last-updated date and
+a link to the official text at the end.
+
+## 6. Review a contract
+
+Keep contracts outside the repository folder, so they never end up in a commit.
+
+```
+/review-contract ~/Downloads/contrato-alquiler.pdf
+```
+
+For a Spanish residential lease, fixed rule checks run first. They read the rent, deposit, term,
+signing date and landlord type and check them against the LAU:
+
+![Rule checks on a lease](img/rules.svg)
+
+Then Claude reviews every clause and writes `contrato-alquiler.reviewed.pdf` next to the original:
+red, orange and yellow highlights, each with a comment and its citation, and a summary note on page 1.
+In `client` mode it also writes `contrato-alquiler.summary.md` in plain language.
+
+Follow-up questions:
+
+```
+/contract-qa ~/Downloads/contrato-alquiler.pdf ¿Me tienen que devolver la fianza con intereses?
+```
+
+## 7. Calculate
+
+```
+/calc plazo de 5 días hábiles desde una notificación del 19 de diciembre de 2025
+```
+
+![The deadline calculator](img/calc-deadline.svg)
+
+Every result shows the formula, the inputs, the articles and what to check. The deadline helper
+knows only the national holidays: give your region's and town's holidays, or treat the date as the
+earliest possible one.
+
+## 8. Check what you get
+
+Read [What it is for, and what it is not for](../README.md#what-it-is-for-and-what-it-is-not-for)
+before relying on an answer. In short: open every cited article, check the law's status and date,
+and keep a lawyer in the loop for anything that matters.
+
+## If something goes wrong
+
+| Message | What to do |
+|---|---|
+| `Index not found. Run /index first.` | Step 3. |
+| `legalize-es/... not found` | `git submodule update --init --recursive` |
+| `Checksum mismatch` when fetching | Run the fetch again; the download was incomplete. |
+| `The contract changed since it was read` | Run `/review-contract` again. |
+| A scanned PDF gives no passages | Only PDFs with a text layer work; there is no OCR. |

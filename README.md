@@ -53,9 +53,25 @@ Spain is wired up (12,000+ laws from the BOE). 27 more countries are one `git su
 
 If you want a search with no model in the loop, run it directly: `uv run python -m src.query.search "right to housing" --country es`.
 
+### What it is for, and what it is not for
+
+**For:** finding the Spanish laws and articles on a question, a first pass over a contract (above all a residential lease) to see which clauses to look at, and the routine sums around them (deposit interest, rent updates, dismissal compensation, time limits).
+
+**Not for:** advice on your particular case, filing anything with a court or an authority without a lawyer's review, case law (no judgments are indexed yet), or laws outside the index. It does not know the facts you leave out, and a contract with no highlights is not a sound contract.
+
+**How to check an answer.** The Spanish bar council asks lawyers to treat AI as an aid under human supervision, to check every output against reliable legal sources before using it, and to keep full responsibility for the work ([CGAE circular, April 2026](https://www.abogacia.es/actualidad/noticias/la-abogacia-espanola-advierte-de-los-riesgos-de-usar-la-ia-generativa-en-textos-profesionales/); [CGAE decálogo, May 2026](https://www.abogacia.es/actualidad/noticias/la-abogacia-espanola-lanza-un-decalogo-sobre-el-uso-etico-de-la-ia-en-la-practica-juridica/)). With this tool:
+
+1. Open every cited law with its official link and read the article itself. Check the citation says what the answer says.
+2. Check the status and last-updated date shown with each law. A repealed law or an old consolidated text can be wrong today.
+3. Check regional law where the facts are tied to a region; the index may not hold it.
+4. For a calculation, check every input and the warnings under "Check:", and recompute anything that will be filed.
+5. Note when and for what you used the tool, and tell your client when automated tools were involved.
+
 ---
 
 ## Quick Start
+
+New here? [docs/getting-started.md](docs/getting-started.md) walks through everything step by step, including downloading a prebuilt index instead of building it (`uv run python -m src.indexer.fetch`).
 
 ### Install
 

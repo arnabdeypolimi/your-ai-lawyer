@@ -53,9 +53,25 @@ España está lista (12 000+ leyes del BOE). 27 países más están a un `git su
 
 Si quieres buscar sin ningún modelo de por medio, ejecútalo directamente: `uv run python -m src.query.search "derecho a la vivienda" --country es`.
 
+### Para qué sirve y para qué no
+
+**Sirve para:** encontrar las leyes y artículos españoles sobre una cuestión, una primera revisión de un contrato (sobre todo un arrendamiento de vivienda) para saber qué cláusulas mirar, y los cálculos habituales que las acompañan (intereses de la fianza, actualización de renta, indemnización por despido, plazos).
+
+**No sirve para:** asesorar sobre tu caso concreto, presentar nada ante un juzgado o una administración sin revisión de un abogado, jurisprudencia (aún no hay sentencias indexadas) ni leyes que no estén en el índice. No conoce los hechos que no le cuentes, y un contrato sin resaltados no es un contrato correcto.
+
+**Cómo comprobar una respuesta.** La Abogacía Española pide tratar la IA como una función auxiliar bajo supervisión humana, contrastar siempre sus resultados con fuentes jurídicas fiables antes de usarlos y mantener toda la responsabilidad sobre el trabajo ([circular del CGAE, abril de 2026](https://www.abogacia.es/actualidad/noticias/la-abogacia-espanola-advierte-de-los-riesgos-de-usar-la-ia-generativa-en-textos-profesionales/); [decálogo del CGAE, mayo de 2026](https://www.abogacia.es/actualidad/noticias/la-abogacia-espanola-lanza-un-decalogo-sobre-el-uso-etico-de-la-ia-en-la-practica-juridica/)). Con esta herramienta:
+
+1. Abre cada ley citada con su enlace oficial y lee el artículo. Comprueba que dice lo que afirma la respuesta.
+2. Revisa el estado y la fecha de actualización de cada ley. Una ley derogada o un texto consolidado antiguo puede no valer hoy.
+3. Revisa la normativa autonómica cuando los hechos estén ligados a una comunidad; puede no estar en el índice.
+4. En un cálculo, comprueba cada dato y las advertencias de «Check:», y rehaz cualquier cifra que vayas a presentar.
+5. Anota cuándo y para qué usaste la herramienta, e informa a tu cliente cuando hayan intervenido herramientas automatizadas.
+
 ---
 
 ## Inicio Rápido
+
+¿Primera vez? [docs/getting-started.es.md](docs/getting-started.es.md) lo explica paso a paso, incluida la descarga de un índice precompilado en lugar de construirlo (`uv run python -m src.indexer.fetch`).
 
 ### Instalación
 

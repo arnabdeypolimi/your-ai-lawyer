@@ -50,6 +50,8 @@ uv run python -m eval.run_rules                               # rule precision/r
 uv run python -m src.compiler.jurisdictions es
 uv run python -m src.calc deadline --notified 2025-07-25 --amount 20 [--mode court|administrative|civil] [--holiday YYYY-MM-DD]
 uv run python -m src.calc {deposit|interest|rent-update|dismissal} --help
+uv run python -m src.indexer.fetch [--url <manifest>] [--force] # download a prebuilt index (manifest + <2 GB parts, sha256-checked)
+uv run python scripts/pack_index.py [--out dist]              # pack data/chroma + knowledge into release-sized parts
 uv run pytest                                                 # run the test suite
 ```
 
@@ -119,6 +121,9 @@ Coverage on `legalize-es` (12,244 laws): 336,659 articles and 86,074 disposition
 
 ### Calculators (`src/calc/`)
 `/calc` runs `python -m src.calc <calculator>`: `deposit` (LAU art. 36.4), `interest` (CC art. 1108), `rent-update` (LAU art. 18, RDL 6/2022 art. 46 caps, LAU DA 11 reference index), `deadline` (CC art. 5, LEC arts. 130/133, LOPJ 182–185, Ley 39/2015 art. 30) and `dismissal` (ET arts. 53.1.b, 56.1, DT 11ª). Each returns a `Result` (value, formula, inputs, steps, citations, warnings), printed as text or `--json`. Rates live in `src/calc/data/*.json` with BOE sources and a `valid_until` date; a date after it adds a warning. National holidays are computed from RD 2001/1983 art. 45.1 a–c (`holidays.py`); regional and local ones are inputs (`--holiday`), so a missing one can only make a deadline earlier. IPC, IGC and the INE reference index are inputs, not tables. Spec and sources: `docs/rules/calc.md`. The deadline calculator is labelled a helper that needs checking.
+
+### Prebuilt index (`scripts/pack_index.py`, `src/indexer/fetch.py`)
+`pack_index` tars `data/chroma`, `knowledge/` (without Obsidian `workspace*` files) and the compile tracker files (`data/index.json`, `data/manifest.json`), clears parts of any earlier pack, splits the archive into parts under GitHub's 2 GiB release-asset limit, and writes `<name>.json`: the whole archive's SHA-256, each part with its size and SHA-256, the collection counts and `parser_version`. Upload the manifest and the parts as release assets. `fetch` downloads the manifest (default: the latest release's `index-es.json`) and takes the parts from the release it resolved to, into a temp folder under `data/`; it checks every part's checksum and the whole archive's, then unpacks the parts in one streaming pass into staging, rejecting members outside `data/chroma`/`knowledge`/the tracker files, links, absolute paths and `..`. Existing `knowledge/` files are never overwritten (only missing notes are added) and the tracker gets entries only for laws it lacks. `data/chroma` is moved in last: an existing index stops it unless `--force`, which moves the old one to `data/chroma.old-<timestamp>`, and a failed move puts it back. Disk needed: the compressed parts plus the unpacked index.
 
 ### `extractor.py` (optional, API-based alternative)
 Calls `claude-sonnet-4-6` with prompt caching (`cache_control: ephemeral`) to extract law knowledge programmatically. Used by `batch.py` for automated bulk compilation without Claude Code. Requires `ANTHROPIC_API_KEY`. Truncates law body to 6000 chars.
