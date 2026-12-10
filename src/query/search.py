@@ -18,7 +18,7 @@ CHROMA_DIR = ROOT / "data" / "chroma"
 console = Console()
 
 
-def _get_collections(client: chromadb.PersistentClient):
+def _get_collections(client: chromadb.ClientAPI):
     compiled = client.get_or_create_collection("compiled", metadata={"hnsw:space": "cosine"})
     raw_chunks = client.get_or_create_collection("raw_chunks", metadata={"hnsw:space": "cosine"})
     return compiled, raw_chunks

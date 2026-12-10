@@ -1,14 +1,13 @@
 """Tests for src/contract/findings.py."""
 
-import chromadb
 import pytest
-from src.store import open_chroma
 
 from conftest import StubIndex, make_review
 from src.query import search
 from src.contract.findings import (
     ChromaCitationIndex, FindingsError, format_citation, load_review, validate,
 )
+from src.store import open_chroma
 
 IDS = {1, 2, 3, 4, 5, 6}
 

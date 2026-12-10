@@ -1,11 +1,10 @@
 from pathlib import Path
-from src.store import open_chroma
 
-import chromadb
 from chromadb.api.types import Documents, EmbeddingFunction, Embeddings
 
 from src.compiler.parser import parse_law
 from src.indexer.embed import MAX_DOC_CHARS, _chunk_text, _replace_law_docs, law_records
+from src.store import open_chroma
 
 FIXTURES = Path(__file__).parent / "fixtures" / "laws"
 

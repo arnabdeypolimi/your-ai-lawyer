@@ -1,3 +1,7 @@
+/* Geist and Geist Mono (SIL Open Font License 1.1, see fonts/LICENSE.txt), self-hosted so no visitor
+   request goes to a third party. */
+@font-face { font-family: "Geist"; src: url("fonts/Geist-Variable.woff2") format("woff2"); font-weight: 100 900; font-display: swap; }
+@font-face { font-family: "Geist Mono"; src: url("fonts/GeistMono-Variable.woff2") format("woff2"); font-weight: 100 900; font-display: swap; }
 
 :root {
   --bg: #000000; --surface: #181818; --surface-2: #1F1F1F; --surface-3: #272727; --line: #313131;
@@ -76,8 +80,9 @@ section { padding: 96px 0; }
 .menu-open .menu-toggle span:nth-child(3) { transform: translateY(-5px) rotate(-45deg); }
 .mobile-menu { position: fixed; inset: 0; z-index: 40; background: rgba(0, 0, 0, 0.92); backdrop-filter: blur(24px);
   -webkit-backdrop-filter: blur(24px); display: flex; flex-direction: column; gap: 8px; padding: 96px 24px 24px;
-  opacity: 0; pointer-events: none; transition: opacity 300ms var(--ease); }
-.menu-open .mobile-menu { opacity: 1; pointer-events: auto; }
+  opacity: 0; pointer-events: none; visibility: hidden;
+  transition: opacity 300ms var(--ease), visibility 0s linear 300ms; }
+.menu-open .mobile-menu { opacity: 1; pointer-events: auto; visibility: visible; transition: opacity 300ms var(--ease), visibility 0s; }
 .mobile-menu a { font-size: 30px; line-height: 36px; font-weight: 600; padding: 8px 0; opacity: 0; transform: translateY(24px);
   transition: opacity 500ms var(--ease), transform 500ms var(--ease); }
 .menu-open .mobile-menu a { opacity: 1; transform: none; }

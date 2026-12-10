@@ -5,7 +5,6 @@ import re
 from pathlib import Path
 from typing import Protocol
 
-import chromadb
 
 from src.store import open_chroma
 from src.compiler.parser import PARSER_VERSION, normalize_article_ref

@@ -5,12 +5,11 @@ import io
 import json
 import tarfile
 from pathlib import Path
-from src.store import open_chroma
 
-import chromadb
 import pytest
 
 from src.indexer.fetch import FetchError, fetch
+from src.store import open_chroma
 
 spec = importlib.util.spec_from_file_location("pack_index", Path(__file__).parents[1] / "scripts" / "pack_index.py")
 pack_index = importlib.util.module_from_spec(spec)

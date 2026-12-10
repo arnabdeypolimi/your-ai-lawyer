@@ -16,7 +16,7 @@
   addEventListener("keydown", e => { if (e.key === "Escape") setMenu(false); });
 
   // Terminal tabs
-  const tabs = [...document.querySelectorAll('[role="tab"]')];
+  const tabs = [...document.querySelectorAll('.terminal [role="tab"]')];
   // (no tabs on the documentation page)
   const select = tab => tabs.forEach(t => {
     const on = t === tab;
@@ -57,7 +57,15 @@
   // Tagline: words light up one by one as they cross the trigger line
   const tag = document.querySelector("[data-words]");
   if (!tag) return;
-  tag.innerHTML = tag.textContent.trim().split(/\s+/).map(w => `<span class="w">${w}</span>`).join(" ");
+  const text = tag.textContent.trim();
+  tag.textContent = "";
+  text.split(/\s+/).forEach((word, i) => {
+    if (i) tag.append(" ");
+    const span = document.createElement("span");
+    span.className = "w";
+    span.textContent = word;
+    tag.append(span);
+  });
   const words = [...tag.querySelectorAll(".w")];
   if (reduce) { words.forEach(w => w.classList.add("on")); return; }
   let ticking = false;

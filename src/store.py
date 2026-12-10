@@ -1,7 +1,8 @@
 """Open the local ChromaDB store with telemetry switched off.
 
-ChromaDB sends anonymous usage telemetry unless told not to. Every part of this project opens the
-store through `open_chroma`, so nothing about the index or its use leaves the machine.
+ChromaDB has an anonymous usage telemetry setting that is on by default (in 1.5.x the hook itself sends
+nothing, but older and future versions may). Every part of this project opens the store through
+`open_chroma`, which turns it off explicitly, so nothing about the index or its use leaves the machine.
 """
 
 from pathlib import Path

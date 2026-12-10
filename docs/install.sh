@@ -79,13 +79,16 @@ fi
 step "Getting the code"
 if [ -d "$DIR/.git" ]; then
   git -C "$DIR" fetch --quiet origin
+  current="$(git -C "$DIR" rev-parse --abbrev-ref HEAD)"
   if ! git -C "$DIR" diff --quiet || ! git -C "$DIR" diff --cached --quiet; then
     warn "$DIR has local changes; leaving the code as it is."
+  elif [ "$current" != "$BRANCH" ]; then
+    warn "$DIR is on branch $current, not $BRANCH; leaving it as it is. Set YAL_BRANCH=$current to update it."
+  elif git -C "$DIR" pull --quiet --ff-only origin "$BRANCH"; then
+    ok "Updated the existing copy in $DIR"
   else
-    git -C "$DIR" checkout --quiet "$BRANCH"
-    git -C "$DIR" pull --quiet --ff-only origin "$BRANCH" || warn "Could not fast-forward $BRANCH; leaving it as it is."
+    warn "Could not fast-forward $BRANCH; leaving the code as it is."
   fi
-  ok "Updated the existing copy in $DIR"
 elif [ -e "$DIR" ]; then
   die "$DIR exists and is not a copy of Your AI Lawyer. Move it, or set YAL_DIR to another folder."
 else
@@ -121,7 +124,7 @@ else
     ok "Prebuilt index downloaded"
   else
     warn "No prebuilt index could be downloaded. Build it with /index inside Claude Code (about two hours),"
-    warn "or run: cd \"$DIR\" && YAL_INDEX=build bash docs/install.sh"
+    warn "or build it now: cd \"$DIR\" && uv run python -m src.indexer.embed --country es --raw-only"
   fi
 fi
 

@@ -10,12 +10,11 @@ import argparse
 import json
 from collections import defaultdict
 from pathlib import Path
-from src.store import open_chroma
 
-import chromadb
 
 from src.compiler.parser import normalize_article_ref
 from src.query.search import CHROMA_DIR, search
+from src.store import open_chroma
 
 from eval.check_gold import load_gold
 

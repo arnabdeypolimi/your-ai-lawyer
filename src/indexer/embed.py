@@ -23,7 +23,7 @@ MAX_DOC_CHARS = 2000  # characters per indexed document (about 500 tokens)
 UPSERT_BATCH = 1000
 
 
-def _get_collections(client: chromadb.PersistentClient):
+def _get_collections(client: chromadb.ClientAPI):
     compiled = client.get_or_create_collection(
         "compiled",
         metadata={"hnsw:space": "cosine"},
