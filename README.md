@@ -154,6 +154,7 @@ It needs the index from the previous step and works on text PDFs only. [Contract
 | `/lint [--jurisdiction X] [--broken-links]` | Health check on knowledge base |
 | `/review-contract <pdf> [--country X] [--force]` | Check a contract PDF against the laws; returns a highlighted copy |
 | `/contract-qa <pdf> <question>` | Ask follow-up questions about a reviewed contract |
+| `/calc <request>` | Calculators: deposit return with interest, rent update, legal interest, deadlines (a helper to check), dismissal compensation. Shows formula, inputs and articles ([sources](docs/rules/calc.md)) |
 
 Spain's regional codes: `es` for national, plus `es-ct`, `es-md`, `es-an`, `es-pv`, `es-ga`, `es-vc`, `es-ib`, `es-ar`, `es-cn`, `es-cl`, `es-cm`, `es-cb`, `es-as`, `es-ri`, `es-nc`, `es-mc` for the 17 autonomous communities.
 

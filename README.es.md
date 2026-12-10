@@ -154,6 +154,7 @@ Necesita el índice del paso anterior y solo funciona con PDF con texto. [Revisi
 | `/lint [--jurisdiction X] [--broken-links]` | Revisión de salud de la base de conocimiento |
 | `/review-contract <pdf> [--country X] [--force]` | Revisa un contrato en PDF contra las leyes; devuelve una copia resaltada |
 | `/contract-qa <pdf> <pregunta>` | Preguntas de seguimiento sobre un contrato ya revisado |
+| `/calc <petición>` | Calculadoras: devolución de fianza con intereses, actualización de renta, interés legal, plazos (orientativo, a comprobar), indemnización por despido. Muestra fórmula, datos y artículos ([fuentes](docs/rules/calc.md)) |
 
 Códigos regionales de España: `es` para nacional, más `es-ct`, `es-md`, `es-an`, `es-pv`, `es-ga`, `es-vc`, `es-ib`, `es-ar`, `es-cn`, `es-cl`, `es-cm`, `es-cb`, `es-as`, `es-ri`, `es-nc`, `es-mc` para las 17 comunidades autónomas.
 

@@ -31,6 +31,7 @@ No API key required. `/compile` and `/qa` run entirely within Claude Code using 
 | `/qa What are tenant rights in Spain?` | RAG answer with citations |
 | `/review-contract ~/lease.pdf` | Check a contract PDF against the indexed laws; writes lease.reviewed.pdf |
 | `/contract-qa ~/lease.pdf <question>` | Follow-up questions about a reviewed contract |
+| `/calc <request>` | Legal calculators: deposit interest, rent update, legal interest, deadlines, dismissal compensation |
 
 Supported region codes for Spain: `es` (national), `es-ct` (Cataluña), `es-md` (Madrid), `es-an` (Andalucía), `es-pv` (País Vasco), `es-ga` (Galicia), `es-vc` (Valencia), and 11 more.
 
@@ -47,6 +48,8 @@ uv run python -m src.contract.annotate <pdf> [--check]
 uv run python -m src.contract.rules <pdf>                     # rental rule checks (facts + findings)
 uv run python -m eval.run_rules                               # rule precision/recall on eval/contracts
 uv run python -m src.compiler.jurisdictions es
+uv run python -m src.calc deadline --notified 2025-07-25 --amount 20 [--mode court|administrative|civil] [--holiday YYYY-MM-DD]
+uv run python -m src.calc {deposit|interest|rent-update|dismissal} --help
 uv run pytest                                                 # run the test suite
 ```
 
@@ -113,6 +116,9 @@ Document IDs: `compiled:<id>`, `raw:<id>:art<N>` (spaces removed: `art54bis`, `a
 Every `Article` has a canonical `number` (`"36"`, `"54 bis"`, `"213-1"`, `"101"` for `ciento uno`, `"1"` for `único`; dispositions are `da<N>`, `dt<N>`, `df<N>`, `dd<N>`), the `label` as written (`Artículo ciento uno`, `Disposición final única`), a `title` and `text`. `normalize_article_ref` maps a citation as people write it (`Art. 36`, `54bis`, `disposición transitoria cuarta`, `DF1`) to that canonical number. Jurisdiction is inferred from the parent directory name when not in frontmatter.
 
 Coverage on `legalize-es` (12,244 laws): 336,659 articles and 86,074 dispositions in 11,007 laws (the Código Civil yields 1,999 units). The 1,237 laws with none are mostly resoluciones, órdenes and instrucciones, which have no articles; they are indexed from `unattached` text only. A number can repeat in one law (a decree's own `Artículo 1` followed by the code it approves); both are kept. Not recognised: the tax-law style `Artículo 12 cuarto.` and headings with source typos (`Artículo 21 modificación…`); their text stays in the previous article. Every raw doc carries `parser_version` (`parser.PARSER_VERSION`); bump it when parsing changes which articles a law has.
+
+### Calculators (`src/calc/`)
+`/calc` runs `python -m src.calc <calculator>`: `deposit` (LAU art. 36.4), `interest` (CC art. 1108), `rent-update` (LAU art. 18, RDL 6/2022 art. 46 caps, LAU DA 11 reference index), `deadline` (CC art. 5, LEC arts. 130/133, LOPJ 182–185, Ley 39/2015 art. 30) and `dismissal` (ET arts. 53.1.b, 56.1, DT 11ª). Each returns a `Result` (value, formula, inputs, steps, citations, warnings), printed as text or `--json`. Rates live in `src/calc/data/*.json` with BOE sources and a `valid_until` date; a date after it adds a warning. National holidays are computed from RD 2001/1983 art. 45.1 a–c (`holidays.py`); regional and local ones are inputs (`--holiday`), so a missing one can only make a deadline earlier. IPC, IGC and the INE reference index are inputs, not tables. Spec and sources: `docs/rules/calc.md`. The deadline calculator is labelled a helper that needs checking.
 
 ### `extractor.py` (optional, API-based alternative)
 Calls `claude-sonnet-4-6` with prompt caching (`cache_control: ephemeral`) to extract law knowledge programmatically. Used by `batch.py` for automated bulk compilation without Claude Code. Requires `ANTHROPIC_API_KEY`. Truncates law body to 6000 chars.

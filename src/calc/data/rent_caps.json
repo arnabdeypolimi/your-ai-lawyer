@@ -1,0 +1,23 @@
+{
+  "description": "Temporary caps on the yearly rent update of dwelling leases subject to the LAU, by the date the update falls due. `cap` is a percentage or \"IGC\" (the yearly change in the Índice de Garantía de Competitividad). It always binds a large landlord (gran tenedor, Ley 12/2023 art. 3.k); for other landlords only when no new agreement on the update was reached.",
+  "source_checked": "legalize-es/es/BOE-A-2022-4972.md (consolidated Article 46), read 2026-12-10",
+  "valid_until": "2026-04-21",
+  "periods": [
+    {
+      "from": "2022-03-31",
+      "to": "2023-12-31",
+      "source": "BOE-A-2022-4972",
+      "article": "46.1",
+      "law": "Real Decreto-ley 6/2022, art. 46.1, as extended by RDL 11/2022, RDL 20/2022 and Ley 12/2023: the update is limited to the yearly change in the Índice de Garantía de Competitividad",
+      "cap": "IGC"
+    },
+    {
+      "from": "2024-01-01",
+      "to": "2024-12-31",
+      "source": "BOE-A-2022-4972",
+      "article": "46.2",
+      "law": "Real Decreto-ley 6/2022, art. 46.2 (wording of Ley 12/2023): the update may not exceed 3%",
+      "cap": 3.0
+    }
+  ]
+}
