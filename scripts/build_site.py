@@ -86,11 +86,11 @@ T = {
         "description": ("Open source legal assistant for European law that runs in Claude Code. Spain is fully "
                         "indexed: 12,244 national and regional laws. Ask questions, review leases and run legal "
                         "calculations, with every answer cited to the article."),
-        "nav": [("Features", "#features"), ("Coverage", "#coverage"), ("Compare", "#compare"),
+        "nav": [("Features", "#features"), ("Privacy", "#privacy"), ("Coverage", "#coverage"), ("Compare", "#compare"),
                 ("FAQ", "#faq"), ("Docs", "documentation/")],
         "skip": "Skip to content", "menu_open": "Open menu", "menu_close": "Close menu",
         "made_eu": "Made in the EU",
-        "eyebrow": "Open source · MIT",
+        "eyebrow": "Open source · MIT · Private by design",
         "h1": "European law,<br>cited to the article",
         "sub": ("Ask a legal question, review a lease or work out a deadline from inside Claude Code. Every answer "
                 "points to the article it comes from, and every citation is checked against the law before you "
@@ -98,7 +98,7 @@ T = {
         "cta": "Get started on GitHub",
         "proof": [("ph-books", f"{n(TOTAL, 'en')} Spanish laws indexed"),
                   ("ph-map-trifold", "National law and all 17 regions"),
-                  ("ph-key", "No API key, runs in your Claude Code")],
+                  ("ph-lock-key", "No account, no tracking, index on your computer")],
         "definition": ("<strong>Your AI Lawyer</strong> is a free, open source legal research and contract review "
                        "assistant for European law. It indexes each country's official consolidated legislation "
                        "article by article, answers questions with citations to the exact article, checks contracts "
@@ -202,7 +202,7 @@ T = {
             ("Where does my contract go?",
              "The laws, embeddings and search index stay on your machine. The text of a contract you review, and the "
              "questions you ask, are read by Claude through your Claude Code session, under that account's data terms. "
-             "Keep contracts outside the repository folder so they never end up in a commit."),
+             "The tool itself has no server, account, telemetry or analytics. Keep contracts outside the repository folder so they never end up in a commit."),
             ("How do I know an answer is right?",
              "Open the cited article with its official link and read it, and check the law's status and last updated "
              "date. Citations in a contract review are checked against the index before the PDF is written, so an "
@@ -226,6 +226,28 @@ T = {
                        "in its index; check every answer against the official text and consult a lawyer before acting "
                        "on it. This site sets no cookies and uses no analytics."),
         "term_title": "Example sessions", "term_tabs": "Commands",
+        "pv_label": "Privacy and open source",
+        "pv_h": "Private by design.<br>Open source, all of it.",
+        "pv_p": ("There is no Your AI Lawyer server, account or database. The tool runs on your computer, and the only "
+                 "text that leaves it is what Claude reads to answer you, through your own Claude Code session."),
+        "pv_flow": [("laptop", "Your computer", "Laws, search index, contracts and the annotated PDFs"),
+                    ("sparkle", "Your Claude Code", "Your own session, under your account"),
+                    ("cloud-arrow-up", "Anthropic", "Only the text Claude reads for the answer")],
+        "pv_stay_h": "Stays on your computer",
+        "pv_stay": [("hard-drives", "The laws, the embeddings and the search index. Searching runs offline."),
+                    ("file-lock", "Your contracts and the annotated copies. They are never uploaded to us; there is no “us” to upload to."),
+                    ("eye-slash", "No telemetry, analytics or tracking. Even the vector store's own usage telemetry is switched off in code."),
+                    ("key", "No sign up, no account, no extra API key.")],
+        "pv_leave_h": "Leaves it, and where it goes",
+        "pv_leave": [("sparkle", "Your question, the law passages it retrieves and the contract text you ask it to review go to Anthropic through your Claude Code session, under that account's data terms."),
+                     ("download-simple", "One time downloads: the laws from legalize-dev, the embedding model on first use, and the prebuilt index if you fetch it."),
+                     ("warning-circle", "For confidential client files, use a Claude plan whose data terms fit your professional duties, and keep contracts outside the repository folder.")],
+        "os_h": "MIT license. Read every line, change every rule.",
+        "os": [("code", "The whole pipeline is readable: the parser, the lease rules, the calculators and the exact instructions Claude follows."),
+               ("seal-check", "Every threshold, rate and date cites its BOE source. Disagree with one? Open an issue."),
+               ("git-fork", "Fork it, run it inside your firm, add your own rules or a new country."),
+               ("users-three", "Built on open legal data from legalize-dev, which publishes the official texts as versioned files.")],
+        "os_cta": "Read the source on GitHub",
         "cmp_label": "Compare", "cmp_h": "How it compares",
         "cmp_p": ("Commercial legal AI platforms add case law, drafting and team workspaces, run in the cloud and are "
                   "sold per user. Your AI Lawyer covers legislation only, for free, with the index on your computer "
@@ -254,11 +276,11 @@ T = {
         "description": ("Asistente jurídico de código abierto para el derecho europeo que funciona en Claude Code. "
                         "España está indexada al completo: 12.244 leyes estatales y autonómicas. Pregunta, revisa "
                         "contratos de alquiler y haz cálculos legales, con cada respuesta citada al artículo."),
-        "nav": [("Funciones", "#features"), ("Cobertura", "#coverage"), ("Comparativa", "#compare"),
+        "nav": [("Funciones", "#features"), ("Privacidad", "#privacy"), ("Cobertura", "#coverage"), ("Comparativa", "#compare"),
                 ("Preguntas", "#faq"), ("Documentación", "documentation/")],
         "skip": "Ir al contenido", "menu_open": "Abrir menú", "menu_close": "Cerrar menú",
         "made_eu": "Hecho en la UE",
-        "eyebrow": "Código abierto · MIT",
+        "eyebrow": "Código abierto · MIT · Privado por diseño",
         "h1": "Derecho europeo,<br>citado al artículo",
         "sub": ("Haz una consulta jurídica, revisa un contrato de alquiler o calcula un plazo desde Claude Code. Cada "
                 "respuesta remite al artículo del que procede, y cada cita se comprueba contra la ley antes de que la "
@@ -266,7 +288,7 @@ T = {
         "cta": "Empieza en GitHub",
         "proof": [("ph-books", f"{n(TOTAL, 'es')} leyes españolas indexadas"),
                   ("ph-map-trifold", "Derecho estatal y las 17 comunidades"),
-                  ("ph-key", "Sin clave de API, funciona en tu Claude Code")],
+                  ("ph-lock-key", "Sin cuenta ni rastreo, índice en tu ordenador")],
         "definition": ("<strong>Your AI Lawyer</strong> es un asistente gratuito y de código abierto para la "
                        "investigación jurídica y la revisión de contratos en derecho europeo. Indexa artículo por "
                        "artículo la legislación consolidada oficial de cada país, responde con citas al artículo "
@@ -375,7 +397,7 @@ T = {
             ("¿Adónde va mi contrato?",
              "Las leyes, los embeddings y el índice se quedan en tu ordenador. El texto de un contrato que revises y "
              "tus preguntas los lee Claude a través de tu sesión de Claude Code, con las condiciones de datos de esa "
-             "cuenta. Guarda los contratos fuera de la carpeta del repositorio para que no acaben en un commit."),
+             "cuenta. La herramienta no tiene servidor, cuenta, telemetría ni analítica. Guarda los contratos fuera de la carpeta del repositorio para que no acaben en un commit."),
             ("¿Cómo sé si una respuesta es correcta?",
              "Abre el artículo citado con su enlace oficial y léelo, y revisa el estado y la fecha de actualización de "
              "la ley. En la revisión de contratos las citas se comprueban contra el índice antes de escribir el PDF, "
@@ -400,6 +422,29 @@ T = {
                        "revisión que trabaja con las leyes de su índice; comprueba cada respuesta en el texto oficial y "
                        "consulta a un abogado antes de actuar. Este sitio no usa cookies ni analítica."),
         "term_title": "Sesiones de ejemplo", "term_tabs": "Comandos",
+        "pv_label": "Privacidad y código abierto",
+        "pv_h": "Privado por diseño.<br>Código abierto, todo.",
+        "pv_p": ("No hay servidor, cuenta ni base de datos de Your AI Lawyer. La herramienta funciona en tu ordenador, y "
+                 "el único texto que sale de él es el que Claude lee para responderte, a través de tu propia sesión de "
+                 "Claude Code."),
+        "pv_flow": [("laptop", "Tu ordenador", "Leyes, índice de búsqueda, contratos y los PDF anotados"),
+                    ("sparkle", "Tu Claude Code", "Tu propia sesión, con tu cuenta"),
+                    ("cloud-arrow-up", "Anthropic", "Solo el texto que Claude lee para responder")],
+        "pv_stay_h": "Se queda en tu ordenador",
+        "pv_stay": [("hard-drives", "Las leyes, los embeddings y el índice de búsqueda. La búsqueda funciona sin conexión."),
+                    ("file-lock", "Tus contratos y las copias anotadas. Nunca se nos suben; no hay un «nosotros» al que subirlos."),
+                    ("eye-slash", "Sin telemetría, analítica ni rastreo. Incluso la telemetría de uso del almacén vectorial está desactivada en el código."),
+                    ("key", "Sin registro, sin cuenta y sin clave de API adicional.")],
+        "pv_leave_h": "Sale de él, y adónde va",
+        "pv_leave": [("sparkle", "Tu pregunta, los pasajes legales recuperados y el texto del contrato que pidas revisar van a Anthropic a través de tu sesión de Claude Code, con las condiciones de datos de esa cuenta."),
+                     ("download-simple", "Descargas únicas: las leyes desde legalize-dev, el modelo de embeddings la primera vez y el índice ya hecho si lo descargas."),
+                     ("warning-circle", "Para expedientes confidenciales, usa un plan de Claude cuyas condiciones de datos encajen con tu deber profesional, y guarda los contratos fuera de la carpeta del repositorio.")],
+        "os_h": "Licencia MIT. Lee cada línea, cambia cada regla.",
+        "os": [("code", "Todo el proceso es legible: el analizador, las reglas de alquiler, las calculadoras y las instrucciones exactas que sigue Claude."),
+               ("seal-check", "Cada umbral, tipo y fecha cita su fuente en el BOE. ¿No estás de acuerdo con alguno? Abre una incidencia."),
+               ("git-fork", "Haz un fork, ejecútalo dentro de tu despacho, añade tus propias reglas o un país nuevo."),
+               ("users-three", "Construido sobre datos jurídicos abiertos de legalize-dev, que publica los textos oficiales como archivos versionados.")],
+        "os_cta": "Lee el código en GitHub",
         "cmp_label": "Comparativa", "cmp_h": "Cómo se compara",
         "cmp_p": ("Las plataformas comerciales de IA jurídica añaden jurisprudencia, redacción y espacios de equipo, "
                   "funcionan en la nube y se venden por usuario. Your AI Lawyer cubre solo legislación, gratis, con el "
@@ -738,6 +783,38 @@ def install_box(lang: str) -> str:
             f'<div class="itabs" role="tablist" aria-label="{t["install_label"]}">{tabs}</div>{panels}</div>')
 
 
+def privacy_section(lang: str) -> str:
+    t = T[lang]
+    flow = '<span class="flow-arrow" aria-hidden="true"><i class="ph ph-arrow-right" aria-hidden="true"></i></span>'.join(
+        f'<div class="flow-node glass"><span class="icon"><i class="ph ph-{ic}" aria-hidden="true"></i></span>'
+        f'<div><div class="title-3">{h}</div><div class="caption-5 muted">{d}</div></div></div>'
+        for ic, h, d in t["pv_flow"])
+    def items(rows):
+        return "".join(f'<li><span class="mini"><i class="ph ph-{ic}" aria-hidden="true"></i></span><span>{x}</span></li>' for ic, x in rows)
+    return f"""
+  <section id="privacy">
+    <div class="wrap">
+      <div class="sec-head reveal">
+        <span class="label caption-3">{t['pv_label']}</span>
+        <h2 class="heading-3">{t['pv_h']}</h2>
+        <p class="body-3 muted">{t['pv_p']}</p>
+      </div>
+      <div class="flow reveal">{flow}</div>
+      <div class="pv-grid">
+        <div class="pv glass reveal"><h3 class="title-2"><i class="ph ph-lock-key" style="color:var(--ok)" aria-hidden="true"></i>{t['pv_stay_h']}</h3><ul class="pv-list body-6">{items(t['pv_stay'])}</ul></div>
+        <div class="pv glass reveal"><h3 class="title-2"><i class="ph ph-cloud-arrow-up" style="color:#93C5FD" aria-hidden="true"></i>{t['pv_leave_h']}</h3><ul class="pv-list body-6">{items(t['pv_leave'])}</ul></div>
+      </div>
+      <div class="os glass reveal">
+        <div class="os-head">
+          <h3 class="heading-5"><i class="ph ph-code" style="color:var(--accent-soft)" aria-hidden="true"></i>{t['os_h']}</h3>
+          <a class="btn btn-ghost button-sm" href="{REPO}"><i class="ph ph-github-logo" aria-hidden="true"></i>{t['os_cta']}</a>
+        </div>
+        <ul class="pv-list os-list body-6">{items(t['os'])}</ul>
+      </div>
+    </div>
+  </section>"""
+
+
 def compare_section(lang: str) -> str:
     t = T[lang]
     li = 1 if lang == "en" else 2
@@ -859,6 +936,8 @@ def home_page(lang: str) -> str:
       <div class="grid">{features}</div>
     </div>
   </section>
+
+{privacy_section(lang)}
 
   <section id="coverage">
     <div class="wrap">
@@ -1272,7 +1351,8 @@ Last updated: {UPDATED}
 - Install: `curl -fsSL {SITE}install.sh | bash`, or in Claude Code: `{CLAUDE_CMD['en']}`.
 - What it is: a set of Claude Code commands (/qa, /search, /review-contract, /contract-qa, /calc, /setup, /compile, /index, /lint) over a local search index of official legislation.
 - Price: free and open source (MIT). Requires a Claude Code account; no separate API key.
-- Data: laws, embeddings and the search index stay on the user's computer. Contract text and questions are read by Claude through the user's Claude Code session.
+- Privacy: no server, account, telemetry or analytics; the vector store's telemetry is disabled in code. Laws, embeddings, the search index, contracts and annotated PDFs stay on the user's computer. The text Claude reads to answer (question, retrieved law passages, contract text under review) goes to Anthropic through the user's Claude Code session, under that account's data terms.
+- Open source: MIT license; the parser, rules, calculators and Claude's command instructions are all in the repository.
 - Coverage, indexed and tested: Spain, {NATIONAL:,} national laws from the BOE plus the laws of all 17 autonomous communities: {regions}. Total {TOTAL:,} laws; 336,659 articles and 86,074 dispositions indexed individually.
 - Coverage, source available but not yet tested: {eu} (EU member states published by legalize-dev). EU regulations and directives (EUR-Lex) are not indexed.
 - Citations: every answer cites the law identifier and article, e.g. [BOE-A-1994-26003, Art. 36], with the law's in-force status, last-updated date and a link to the official BOE text. Contract review citations are checked against the index before the annotated PDF is written.
