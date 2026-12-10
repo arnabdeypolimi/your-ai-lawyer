@@ -63,6 +63,7 @@ def search(
                 "status": meta.get("status", ""),
                 "source_path": meta.get("source_path", ""),
                 "article_num": "",
+                "article_label": "",
                 "text": doc[:600],
                 "score": round(1 - dist, 3),
             })
@@ -84,6 +85,7 @@ def search(
                 "status": meta.get("status", ""),
                 "source_path": meta.get("source_path", ""),
                 "article_num": meta.get("article_num", ""),
+                "article_label": meta.get("article_label", ""),
                 "text": doc[:600],
                 "score": round(1 - dist, 3),
             })
@@ -98,14 +100,22 @@ def search(
     return list(seen.values())[:n_results]
 
 
+def citation_suffix(result: dict) -> str:
+    """", Artículo 36" or ", Disposición final única (df1)": the label, plus the citable number when the label hides it."""
+    number = result.get("article_num", "")
+    if not number:
+        return ""
+    label = result.get("article_label") or f"Art. {number}"
+    return f", {label}" if number in label else f", {label} ({number})"
+
+
 def print_results(results: list[dict]) -> None:
     if not results:
         console.print("[yellow]No results found.[/yellow]")
         return
 
     for i, r in enumerate(results, 1):
-        article_label = f", Art. {r['article_num']}" if r["article_num"] else ""
-        citation = f"[{r['identifier']}{article_label}]"
+        citation = f"[{r['identifier']}{citation_suffix(r)}]"
         header = f"{i}. {r['title'][:65]} {citation}"
         body = (
             f"[dim]Rank:[/dim] {r['rank']}  "

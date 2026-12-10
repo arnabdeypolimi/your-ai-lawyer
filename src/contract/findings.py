@@ -7,6 +7,7 @@ from typing import Protocol
 
 import chromadb
 
+from src.compiler.parser import normalize_article_ref
 from src.query import search
 
 CONFIDENCE_LEVELS = ("high", "medium", "low")
@@ -37,8 +38,10 @@ class ChromaCitationIndex:
         return False
 
     def has_article(self, identifier: str, article: str) -> bool:
-        if self._raw.get(ids=[f"raw:{identifier}:art{article}"], include=[])["ids"]:
+        where = {"$and": [{"identifier": identifier}, {"article_num": normalize_article_ref(article)}]}
+        if self._raw.get(where=where, limit=1, include=[])["ids"]:
             return True
+        # Fallback for an index built before article parsing covered this law's heading style.
         hit = self._raw.get(where={"identifier": identifier}, limit=1, include=["metadatas"])
         source_path = (hit["metadatas"] or [{}])[0].get("source_path") if hit["ids"] else None
         if not source_path:

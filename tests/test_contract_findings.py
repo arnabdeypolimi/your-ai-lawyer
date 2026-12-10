@@ -90,10 +90,15 @@ def test_chroma_citation_index(tmp_path):
     index = ChromaCitationIndex(tmp_path / "chroma")
     assert index.has_law("BOE-A-1") and not index.has_law("BOE-A-2")
     assert not index.has_articles()
-    raw.add(ids=["raw:BOE-A-2:art9 bis"], embeddings=[[0.1, 0.2, 0.3]], documents=["x"], metadatas=[{"identifier": "BOE-A-2"}])
+    raw.add(ids=["raw:BOE-A-2:art9bis", "raw:BOE-A-2:artdt4"], embeddings=[[0.1, 0.2, 0.3]] * 2,
+            documents=["x", "y"], metadatas=[{"identifier": "BOE-A-2", "article_num": "9 bis"},
+                                             {"identifier": "BOE-A-2", "article_num": "dt4"}])
     index = ChromaCitationIndex(tmp_path / "chroma")
     assert index.has_law("BOE-A-2") and index.has_articles()
-    assert index.has_article("BOE-A-2", "9 bis") and not index.has_article("BOE-A-2", "9")
+    for cited in ("9 bis", "9bis", "Art. 9 bis", "dt4", "disposición transitoria cuarta"):
+        assert index.has_article("BOE-A-2", cited), cited
+    for cited in ("9", "dt3", "disposición adicional cuarta"):
+        assert not index.has_article("BOE-A-2", cited), cited
 
 
 def test_chroma_citation_index_without_an_index(tmp_path):
