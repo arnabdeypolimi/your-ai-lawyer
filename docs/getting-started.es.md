@@ -11,7 +11,8 @@ _English version: [getting-started.md](getting-started.md)._
 - [git](https://git-scm.com/downloads) y [uv](https://docs.astral.sh/uv/getting-started/installation/).
 - [Claude Code](https://claude.com/claude-code), con sesión iniciada. No hace falta clave de API: los
   comandos se ejecutan dentro de Claude Code.
-- Unos 8 GB libres para las leyes y el índice completo.
+- Unos 8 GB libres para las leyes y el índice completo, y unos 15 GB mientras se descarga el índice
+  precompilado (las partes comprimidas y el índice descomprimido coexisten).
 
 ## 2. Descarga el código y las leyes
 
@@ -32,7 +33,7 @@ uv run python -m src.indexer.fetch
 
 Descarga el índice de la última versión (en partes de menos de 2 GB), comprueba cada suma SHA-256 y
 lo descomprime en `data/chroma/` y `knowledge/`. Si ya tienes un índice, se detiene; `--force` mueve antes el anterior a
-`data/chroma.old-<fecha>`. Las notas compiladas que ya tengas se conservan; solo se añaden las que faltan.
+`data/chroma.old-<fecha>`. Las notas compiladas que ya tengas se conservan; solo se añaden las que faltan, y el registro de compilación las incorpora para que `/compile` no las rehaga.
 
 **Lento: constrúyelo tú.** Dentro de Claude Code ejecuta `/index`, o:
 

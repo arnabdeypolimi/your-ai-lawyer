@@ -2,6 +2,7 @@
 
 import importlib.util
 import io
+import json
 import tarfile
 from pathlib import Path
 
@@ -117,3 +118,36 @@ def test_fetch_rejects_paths_outside_index(tmp_path):
     manifest.write_text(json.dumps({"sha256": digest, "parts": [{"file": part.name, "bytes": len(data), "sha256": digest}]}))
     with pytest.raises(FetchError, match="Unexpected path"):
         fetch(str(manifest), root=tmp_path / "clone")
+
+
+def test_fetch_adds_tracker_entries_for_new_laws_only(tmp_path):
+    src = tmp_path / "src"
+    chromadb.PersistentClient(path=str(src / "data" / "chroma")).get_or_create_collection("raw_chunks")
+    (src / "knowledge" / "laws").mkdir(parents=True)
+    (src / "data" / "index.json").write_text(json.dumps({"A": {"status": "compiled"}, "B": {"status": "compiled"}}))
+    path, _ = pack_index.pack(src, tmp_path / "dist", "index-es")
+    dest = tmp_path / "clone"
+    (dest / "data").mkdir(parents=True)
+    (dest / "data" / "index.json").write_text(json.dumps({"A": {"status": "error"}}))
+    fetch(str(path), root=dest)
+    assert json.loads((dest / "data" / "index.json").read_text()) == {
+        "A": {"status": "error"}, "B": {"status": "compiled"}}
+
+
+def test_dotdot_member_is_rejected_on_raw_name():
+    import tarfile as tf
+    from src.indexer.fetch import _check_member
+    with pytest.raises(FetchError):
+        _check_member(tf.TarInfo("../knowledge/evil.md"))
+    with pytest.raises(FetchError):
+        _check_member(tf.TarInfo("/knowledge/evil.md"))
+    _check_member(tf.TarInfo("./knowledge/ok.md"))
+
+
+def test_repack_removes_old_parts(built, tmp_path):
+    path, manifest = built
+    stale = path.parent / "index-es.tar.gz.part99"
+    stale.write_bytes(b"old")
+    src = tmp_path / "src"
+    pack_index.pack(src, tmp_path / "dist", "index-es", part_bytes=4096)
+    assert not stale.exists()

@@ -23,6 +23,7 @@ sys.path.insert(0, str(ROOT))
 from src.compiler.parser import PARSER_VERSION  # noqa: E402
 
 CONTENTS = ("data/chroma", "knowledge")
+TRACKER = ("data/index.json", "data/manifest.json")  # compile tracker; fetch merges missing entries
 PART_BYTES = 1_900_000_000  # below GitHub's 2 GiB limit per release asset
 
 
@@ -79,8 +80,10 @@ def pack(root: Path, out_dir: Path, name: str, part_bytes: int = PART_BYTES) -> 
         raise SystemExit(f"Nothing to pack: {', '.join(missing)} missing. Run /index first.")
     out_dir.mkdir(parents=True, exist_ok=True)
     archive = out_dir / f"{name}.tar.gz"
+    for old in out_dir.glob(f"{archive.name}.part*"):
+        old.unlink()  # parts of an earlier, larger pack would otherwise be uploaded too
     with tarfile.open(archive, "w:gz") as tar:
-        for item in CONTENTS:
+        for item in (*CONTENTS, *(t for t in TRACKER if (root / t).exists())):
             tar.add(root / item, arcname=item, filter=_exclude_private)
     digest = sha256(archive)
     size = archive.stat().st_size
