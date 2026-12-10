@@ -11,8 +11,9 @@ from src.contract.rules.base import Fact
 
 NUMBER_WORDS = {
     "un": 1, "una": 1, "uno": 1, "dos": 2, "tres": 3, "cuatro": 4, "cinco": 5, "seis": 6,
-    "siete": 7, "ocho": 8, "nueve": 9, "diez": 10, "once": 11, "doce": 12, "media": 0.5,
-    "medio": 0.5,
+    "siete": 7, "ocho": 8, "nueve": 9, "diez": 10, "once": 11, "doce": 12, "quince": 15,
+    "veinte": 20, "treinta": 30, "cuarenta": 40, "sesenta": 60, "noventa": 90, "media": 0.5,
+    "medio": 0.5, "primer": 1, "primero": 1,
 }
 MONTHS = {
     "enero": 1, "febrero": 2, "marzo": 3, "abril": 4, "mayo": 5, "junio": 6, "julio": 7,
@@ -91,12 +92,17 @@ def first_amount(text: str) -> tuple[float, str] | None:
     return (value, m.group(0)) if value else None
 
 
+_PERIOD_BEFORE = re.compile(r"(?:plazo\s+(?:m[aá]ximo\s+)?de|dentro\s+de|antes\s+de|\ben|durante|tras|despu[eé]s\s+de)\s*$", re.IGNORECASE)
+
+
 def first_months(text: str) -> tuple[float, str] | None:
-    m = _MONTHS_OF_RENT.search(text)
-    if not m:
-        return None
-    value = parse_number(m.group(1))
-    return (value, m.group(0)) if value else None
+    """First "N mensualidades / meses" that is an amount of rent, not a period ("en el plazo de dos meses")."""
+    for m in _MONTHS_OF_RENT.finditer(text):
+        if _PERIOD_BEFORE.search(text[max(0, m.start() - 25):m.start()]):
+            continue
+        value = parse_number(m.group(1))
+        return (value, m.group(0)) if value else None
+    return None
 
 
 def _window(sentence: str, start: int, size: int = 160) -> str:
@@ -119,9 +125,13 @@ _OTHER_USE = re.compile(
 )
 
 
+_PROHIBITED = re.compile(r"prohib|no\s+podr[aá]|queda\s+excluid|en\s+ning[uú]n\s+caso|no\s+se\s+permit", re.IGNORECASE)
+
+
 def _use(sents) -> Fact | None:
     dwelling = next(((p, m.group(0)) for p, s in sents if (m := _DWELLING.search(s))), None)
-    other = next(((p, m.group(0)) for p, s in sents if (m := _OTHER_USE.search(s))), None)
+    other = next(((p, m.group(0)) for p, s in sents
+                  if (m := _OTHER_USE.search(s)) and not _PROHIBITED.search(s)), None)
     if dwelling and not other:
         return Fact("dwelling", *dwelling)
     if other and not dwelling:
@@ -133,18 +143,22 @@ def _use(sents) -> Fact | None:
 
 _RENT = re.compile(r"\brenta\b|\balquiler\b|\bmerced\b", re.IGNORECASE)
 _NOT_RENT = re.compile(r"fianza|garant[ií]a|\baval\b|dep[oó]sito|honorarios|gastos|actualiz|penaliz|indemniz", re.IGNORECASE)
-_YEARLY = re.compile(r"\banual(?:es)?\b|\bal año\b|\bpor año\b", re.IGNORECASE)
+_YEARLY_BEFORE = re.compile(r"(?:\banual|\bal\s+año|\bpor\s+año|\bcada\s+año)\b[^.;,]{0,25}$", re.IGNORECASE)
+_YEARLY_AFTER = re.compile(r"^\s*(?:\([^)]*\)\s*)?(?:anuales|al\s+año|por\s+año|cada\s+año)\b", re.IGNORECASE)
 
 
 def _monthly_rent(sents) -> Fact | None:
     for p, s in sents:
         if not _RENT.search(s) or _NOT_RENT.search(s):
             continue
-        hit = first_amount(s[_RENT.search(s).start():])
-        if not hit:
+        start = _RENT.search(s).start()
+        m = _AMOUNT.search(s, start)
+        if not m or not (value := parse_amount(m.group(1) or m.group(2))):
             continue
-        value, quote = hit
-        if _YEARLY.search(s) and not re.search(r"mensual|al mes|cada mes", s, re.IGNORECASE):
+        quote = m.group(0)
+        # Yearly only when the words next to the amount say so ("renta anual de 12.000 €",
+        # "12.000 € anuales"), not because "anualmente" appears elsewhere in the sentence.
+        if _YEARLY_BEFORE.search(s[start:m.start()]) or _YEARLY_AFTER.search(s[m.end():]):
             value = round(value / 12, 2)
         return Fact(value, p, quote)
     return None
@@ -242,7 +256,7 @@ def _term(sents) -> Fact | None:
 
 
 _ADVANCE = re.compile(r"por\s+adelantado|anticipad[oa]s?|adelantad[oa]s?|por\s+anticipado", re.IGNORECASE)
-_PERIOD = {"trimestr": 3, "semestr": 6, "anual": 12, "bimestr": 2, "bimensual": 2}
+_PERIOD = {"trimestr": 3, "semestr": 6, "anual": 12, "año": 12, "bimestr": 2, "bimensual": 2}
 
 
 def _advance(sents) -> Fact | None:
@@ -252,7 +266,9 @@ def _advance(sents) -> Fact | None:
         if not _RENT.search(s) and not re.search(r"mensualidad|pago", s, re.IGNORECASE):
             continue
         for stem, months in _PERIOD.items():
-            m = re.search(rf"\b(?:por\s+)?{stem}\w*", s, re.IGNORECASE)
+            # The period must qualify the advance payment: "por trimestres anticipados",
+            # "pagos semestrales por adelantado"; "se actualizará anualmente" does not.
+            m = re.search(rf"\b(?:por\s+)?{stem}\w*\s+(?:y\s+)?(?:por\s+)?(?:anticipad|adelantad)\w*", s, re.IGNORECASE)
             if m:
                 return Fact(float(months), p, m.group(0))
         hit = first_months(s)
@@ -262,9 +278,9 @@ def _advance(sents) -> Fact | None:
 
 
 _SIGNED = re.compile(
-    r"\ba\s+(\d{1,2})\s+de\s+(" + "|".join(MONTHS) + r")\s+de\s+(\d{4})", re.IGNORECASE
+    r"\ba\s+(\d{1,2})\s*[º°]?\s+de\s+(" + "|".join(MONTHS) + r")\s+del?\s+(\d{4})", re.IGNORECASE
 )
-_LONG_DATE = re.compile(r"\b(\d{1,2})\s+de\s+(" + "|".join(MONTHS) + r")\s+de\s+(\d{4})", re.IGNORECASE)
+_LONG_DATE = re.compile(r"\b(\d{1,2})\s*[º°]?\s+de\s+(" + "|".join(MONTHS) + r")\s+del?\s+(\d{4})", re.IGNORECASE)
 _SHORT_DATE = re.compile(r"\b(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})\b")
 
 
@@ -300,7 +316,12 @@ _LANDLORD_LABEL = re.compile(
 )
 _COMPANY = re.compile(
     r"\bS\.\s?L\.(?:U\.)?|\bS\.\s?A\.(?:U\.)?|\bS\.?L\.?U?\b(?=[\s,.)])|\bS\.?A\.?U?\b(?=[\s,.)])"
-    r"|\bsociedad\b|\bmercantil\b|\bCIF\b|\bentidad\b|\bcompañ[ií]a\b|\bfondo\b|\bSOCIMI\b",
+    r"|\bsociedad\s+(?:limitada|an[oó]nima|mercantil|cooperativa)\b|\bmercantil\b|\bCIF\b"
+    r"|\bentidad\s+mercantil\b|\bcompañ[ií]a\s+mercantil\b|\bSOCIMI\b",
+)
+_TENANT_LABEL = re.compile(
+    r"(?:en\s+adelante|en\s+lo\s+sucesivo|\bcomo|en\s+calidad\s+de)[^.]{0,40}?(?:parte\s+)?(?:arrendatari[oa]|inquilin[oa])\b",
+    re.IGNORECASE,
 )
 _PERSON = re.compile(r"\bD\.ª?\s|\bD[ªa]\.\s|\bDon\b|\bDoña\b|\bDNI\b|\bNIE\b|mayor de edad", re.IGNORECASE)
 
@@ -310,7 +331,13 @@ def _landlord(sents) -> Fact | None:
         m = _LANDLORD_LABEL.search(s)
         if not m:
             continue
-        party = s[:m.start()]
+        # The landlord's party runs from the end of the previous party's label (a tenant named
+        # first) up to the landlord's label.
+        before = s[:m.start()]
+        tenant = None
+        for tenant in _TENANT_LABEL.finditer(before):
+            pass
+        party = before[tenant.end():] if tenant else before
         if c := _COMPANY.search(party):
             return Fact("company", p, c.group(0))
         if h := _PERSON.search(party):

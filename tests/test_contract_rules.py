@@ -256,3 +256,54 @@ def test_add_rule_findings_drops_rules_when_law_not_indexed(capsys):
     merged = annotate_mod.add_rule_findings(review, doc, StubIndex(laws=(), articles=()))
     assert merged["findings"] == []
     assert "Rule findings left out" in capsys.readouterr().out
+
+
+# --- regressions from code review -------------------------------------------------------------------
+
+def test_sociedad_de_gananciales_is_a_person():
+    landlord = ("De una parte, D. Juan Pérez, mayor de edad, con DNI 1X, casado en régimen de sociedad de "
+                "gananciales, en adelante el ARRENDADOR.")
+    assert extract_facts(passages(head=head_with(i2=landlord)))["landlord_type"].value == "person"
+
+
+def test_company_tenant_named_first_is_not_the_landlord():
+    parties = "Reunidos ACME S.L., con CIF B1, como arrendataria, y D. Juan Pérez, con DNI 1X, como arrendador."
+    head = head_with(i2=parties, i3="ESTIPULACIONES")
+    assert extract_facts(passages(head=head))["landlord_type"].value == "person"
+
+
+def test_yearly_update_word_is_not_advance_rent():
+    assert not rules_fired("CUARTA. La renta se abonará por meses anticipados y se actualizará anualmente.")
+
+
+def test_annual_rent_paid_monthly_is_divided():
+    head = head_with(i6="TERCERA. Renta. La renta anual es de 12.000 euros, pagadera mensualmente.")
+    facts = extract_facts(passages("CUARTA. Fianza: 2.000 euros.", head=head))
+    assert facts["monthly_rent"].value == 1000
+    assert facts["deposit_months"].value == 2
+
+
+def test_prohibited_tourist_use_keeps_dwelling():
+    fired = rules_fired("CUARTA. Queda prohibido el subarriendo y el uso turístico de la vivienda.",
+                        "QUINTA. Fianza. Se entrega una fianza de dos mensualidades.")
+    assert ("lau.deposit", 9, "medium") in fired
+
+
+def test_refund_period_is_not_deposit_size():
+    head = head_with(i6="TERCERA. Renta. La renta mensual se fija en 1.000 €.")
+    clause = ("CUARTA. La fianza, que se devolverá en el plazo de dos meses desde la entrega de llaves, "
+              "asciende a 1.000 euros.")
+    assert extract_facts(passages(clause, head=head))["deposit_months"].value == 1
+
+
+def test_notice_and_wait_in_words():
+    assert ("lau.withdrawal_penalty", 8, "medium") in rules_fired(
+        "CUARTA. El arrendatario podrá desistir del contrato con un preaviso de sesenta días.")
+    assert ("lau.withdrawal_penalty", 8, "medium") in rules_fired(
+        "CUARTA. El arrendatario solo podrá desistir del contrato una vez transcurrido el primer año.")
+
+
+def test_signing_date_variants():
+    for line, expected in (("En Madrid, a 10 de enero del 2024.", date(2024, 1, 10)),
+                           ("En Madrid, a 1º de marzo de 2024.", date(2024, 3, 1))):
+        assert extract_facts(passages(head=head_with(i1=line)))["signing_date"].value == expected
