@@ -212,6 +212,9 @@ def write_outputs(pdf: Path, doc: dict) -> tuple[Path, Path]:
         and [(p.get("id"), p.get("text")) for p in old_passages]
         == [(p["id"], p["text"]) for p in doc["passages"]]
     )
+    stale_rules = out_dir / "rules.json"
+    if stale_rules.exists() and not same:
+        stale_rules.unlink()
     if findings.exists() and not same:
         findings.unlink()
         console.print(

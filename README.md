@@ -163,6 +163,8 @@ Spain's regional codes: `es` for national, plus `es-ct`, `es-md`, `es-an`, `es-p
 
 Claude reads the contract clause by clause, searches the index for the law on each point, reads the article itself, and records where the two conflict.
 
+For a Spanish residential lease, fixed **rule checks** run as well: deposit and extra guarantees (LAU Art. 36), agency fees (Art. 20.1), more than one month's rent in advance (Art. 17.2), a waiver of the mandatory extension (Arts. 6 and 9), early-termination penalties (Art. 11) and rent updates above the IPC (Art. 18). Each rule reads the facts it needs (rent, deposit, term, signing date, landlord type) and applies the version of the law in force on the signing date. A rule whose facts are missing is listed as "not run" rather than guessed. Rule findings are marked `rule-based check` in their comment. The thresholds and their BOE sources are in [`docs/rules/lau.md`](docs/rules/lau.md).
+
 ### What you get back
 
 | File | Contents |
@@ -170,6 +172,7 @@ Claude reads the contract clause by clause, searches the index for the law on ea
 | `lease.reviewed.pdf` | A copy of the contract with one highlight per finding. Each highlight carries a comment: the issue, the explanation and the citation. A summary note is attached at the top right of page 1, shown as a small blue square |
 | `lease.review/findings.json` | The review itself: findings, missing terms, and topics the knowledge base does not cover |
 | `lease.review/passages.txt` | The contract split into numbered passages, which is what the findings and `/contract-qa` refer to (`[¶14, p.2]`) |
+| `lease.review/rules.json` | The facts the rule checks read and their findings (for reference; the PDF recomputes them) |
 
 ### What the colours mean
 

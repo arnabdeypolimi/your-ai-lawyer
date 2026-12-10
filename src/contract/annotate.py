@@ -19,6 +19,7 @@ from src.contract.findings import (
     load_review, validate,
 )
 from src.contract.paths import file_md5, resolve_pdf, review_dir, reviewed_pdf
+from src.contract.rules import merge, run_rules
 from src.query.links import law_url
 
 COLORS = {"high": "ff9a9a", "medium": "ffc266", "low": "fff27a"}
@@ -77,7 +78,8 @@ def line_rects(words: list[dict]) -> list[tuple[float, float, float, float]]:
 
 
 def comment_text(finding: dict) -> str:
-    text = f"[{finding['confidence'].upper()}] {finding['issue']}\n{finding['comment']}"
+    label = finding["confidence"].upper() + (", rule-based check" if finding.get("source") == "rule" else "")
+    text = f"[{label}] {finding['issue']}\n{finding['comment']}"
     if finding.get("citations"):
         text += "\nLaw: " + "; ".join(format_citation(c) for c in finding["citations"])
     return text
@@ -87,9 +89,11 @@ def summary_text(review: dict, passages_doc: dict) -> str:
     counts = {c: 0 for c in CONFIDENCE_LEVELS}
     for f in review["findings"]:
         counts[f["confidence"]] += 1
+    rule_count = sum(1 for f in review["findings"] if f.get("source") == "rule")
     parts = [
         f"Contract review: {review['contract_type']}",
         f"Findings: {counts['high']} high, {counts['medium']} medium, {counts['low']} low",
+        *([f"Of these, {rule_count} come from rule-based checks of fixed legal thresholds."] if rule_count else []),
         *([ZERO_FINDINGS_NOTE] if not review["findings"] else []),
         "Legend: red = high, orange = medium, yellow = low confidence that the clause "
         "conflicts with the cited law.",
@@ -104,6 +108,8 @@ def summary_text(review: dict, passages_doc: dict) -> str:
                 line += " Law: " + "; ".join(format_citation(c) for c in o["citations"])
             items.append(line)
         parts += ["", "Missing terms:", *items]
+    if review.get("rule_notes"):
+        parts += ["", "Rule checks (limits and checks not run):", *(f"- {n}" for n in review["rule_notes"])]
     if review["not_covered"]:
         parts += ["", "Not covered by the knowledge base:", *(f"- {s}" for s in review["not_covered"])]
     if review["unreviewed"]:
@@ -221,6 +227,26 @@ def annotate(pdf: Path, passages_doc: dict, review: dict, out_path: Path) -> dic
     return stats
 
 
+def add_rule_findings(review: dict, passages_doc: dict, index) -> dict:
+    """Run the rental rules on the passages and merge their findings into the review.
+
+    Rule findings go through the same citation check as Claude's. If any fails (the cited law is not
+    indexed), the rule findings are left out with a warning rather than failing the whole review.
+    """
+    result = run_rules(passages_doc["passages"], review.get("language") or "en")
+    notes = [n["reason"] for n in result["unchecked"]]
+    if result["findings"]:
+        probe = {**review, "findings": result["findings"], "omissions": []}
+        problems = validate(probe, {p["id"] for p in passages_doc["passages"]}, index)
+        if problems:
+            console.print(
+                f"Rule findings left out: {problems[0]}", style="yellow",
+                markup=False, highlight=False, soft_wrap=True,
+            )
+            return {**review, "rule_notes": notes}
+    return {**merge(review, result["findings"]), "rule_notes": notes}
+
+
 def _fail(message: str) -> None:
     console.print(message, style="red", markup=False, highlight=False, soft_wrap=True)
     sys.exit(1)
@@ -262,6 +288,7 @@ def main() -> None:
         for problem in problems:
             console.print(f"- {problem}", style="red", markup=False, highlight=False, soft_wrap=True)
         sys.exit(1)
+    review = add_rule_findings(review, doc, index)
     if args.check:
         console.print(f"findings.json is valid: {len(review['findings'])} findings")
         return

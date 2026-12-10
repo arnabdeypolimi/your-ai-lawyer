@@ -1,0 +1,18 @@
+{
+  "note": "",
+  "facts": {
+    "deposit_months": 2,
+    "guarantee_months": 2,
+    "advance_months": 3
+  },
+  "flags": [
+    {
+      "rule": "lau.guarantee",
+      "passage": 13
+    },
+    {
+      "rule": "lau.advance_rent",
+      "passage": 10
+    }
+  ]
+}

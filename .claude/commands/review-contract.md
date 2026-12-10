@@ -26,6 +26,18 @@ If it exits with an error, relay the message and stop. Otherwise note the passag
 
 If the contract file sits inside this git repository, tell the user once that the contract itself is not git-ignored (only `<stem>.review/` and `<stem>.reviewed.pdf` are) and should be kept out of commits.
 
+## Step 2b — Rule checks
+
+```bash
+uv run python -m src.contract.rules "<pdf>"
+```
+
+This runs fixed checks of Spanish residential leases against the LAU (deposit, extra guarantees, agency fees, advance rent, waiver of the extension, early-termination penalty, rent update; see `docs/rules/lau.md`). It prints the facts it read (rent, deposit, term, signing date, landlord type), the rule findings and the checks it could not run. Note them:
+
+- `annotate` adds the rule findings to the PDF by itself, marked as rule-based. Do **not** copy them into `findings.json`. A finding of yours on the same passage citing the same LAU article is dropped as a duplicate.
+- If a fact it printed is wrong (for example it read the deposit from the wrong clause), say so in the `summary` and review that clause yourself.
+- Checks it could not run are listed in the PDF note. Review those clauses yourself as usual.
+
 ## Step 3 — Output language
 
 ```bash
@@ -122,7 +134,8 @@ uv run python -m src.contract.annotate "<pdf>"
 
 In the output language, tell the user:
 - the path of the annotated PDF;
-- a table of findings: page, passage, confidence, issue, citation as **[BOE-A-XXXX-XXXXX, Art. N]**;
+- a table of findings: page, passage, confidence, issue, citation as **[BOE-A-XXXX-XXXXX, Art. N]**, including the rule findings from Step 2b marked "rule";
+- the rule checks that could not run;
 - the omissions;
 - what the knowledge base did not cover, passages not reviewed, and pages skipped;
 - how many highlights sit on the exact sentence and how many cover the whole passage;

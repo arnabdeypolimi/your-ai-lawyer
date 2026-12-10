@@ -1,0 +1,10 @@
+{
+  "note": "",
+  "facts": {},
+  "flags": [
+    {
+      "rule": "lau.withdrawal_penalty",
+      "passage": 12
+    }
+  ]
+}

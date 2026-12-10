@@ -1,0 +1,10 @@
+{
+  "note": "Low-confidence flag expected.",
+  "facts": {},
+  "flags": [
+    {
+      "rule": "lau.rent_update",
+      "passage": 10
+    }
+  ]
+}
