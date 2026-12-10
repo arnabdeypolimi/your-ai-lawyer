@@ -11,8 +11,10 @@ import json
 from collections import defaultdict
 from pathlib import Path
 
+import chromadb
+
 from src.compiler.parser import normalize_article_ref
-from src.query.search import search
+from src.query.search import CHROMA_DIR, search
 
 from eval.check_gold import load_gold
 
@@ -27,6 +29,27 @@ def rank_of(results: list[dict], expected: list[dict], with_article: bool) -> in
         if key in wanted:
             return pos
     return None
+
+
+class IndexNotReady(Exception):
+    pass
+
+
+def check_index(items: list[dict]) -> list[str]:
+    """Raise if the raw index is empty; return expected laws that are missing from it.
+
+    A law missing from the index is a data gap, not a retrieval miss, so it is reported
+    separately instead of being scored as a failure of search.
+    """
+    if not CHROMA_DIR.exists():
+        raise IndexNotReady("Index not found. Run /index first.")
+    client = chromadb.PersistentClient(path=str(CHROMA_DIR))
+    names = {c.name for c in client.list_collections()}
+    if "raw_chunks" not in names or client.get_collection("raw_chunks").count() == 0:
+        raise IndexNotReady("The raw_chunks collection is empty. Run /index first.")
+    raw = client.get_collection("raw_chunks")
+    laws = sorted({e["identifier"] for i in items for e in i["expected"]})
+    return [law for law in laws if not raw.get(where={"identifier": law}, limit=1, include=[])["ids"]]
 
 
 def evaluate(items: list[dict], n: int = max(KS)) -> list[dict]:
@@ -65,7 +88,15 @@ def main() -> None:
     parser.add_argument("--misses", action="store_true", help="list questions whose article is not in the top 10")
     args = parser.parse_args()
 
-    rows = evaluate(load_gold())
+    items = load_gold()
+    try:
+        missing = check_index(items)
+    except IndexNotReady as exc:
+        raise SystemExit(str(exc))
+    if missing:
+        print(f"Not scored, law not in the index: {', '.join(missing)}")
+        items = [i for i in items if not any(e["identifier"] in missing for e in i["expected"])]
+    rows = evaluate(items)
     scores = score(rows)
     header = f"{'area':<14}{'n':>4}" + "".join(f"{c:>12}" for c in [f"law@{k}" for k in KS] + [f"article@{k}" for k in KS])
     print(header)

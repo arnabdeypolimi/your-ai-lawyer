@@ -37,18 +37,38 @@ def load_gold(path: Path = GOLD) -> list[dict]:
 
 
 def check_item(item: dict) -> list[str]:
+    """Problems with one gold item; empty when it is verified.
+
+    The evidence phrase must be non-empty, appear in the expected article, and appear in no
+    other article of that law (other than the item's other accepted answers), so a phrase
+    common to many articles cannot verify the wrong one.
+    """
+    if not item.get("expected"):
+        return ["no expected answer"]
     problems = []
     for exp in item["expected"]:
+        if not str(exp.get("evidence", "")).strip():
+            problems.append(f"{exp.get('identifier')} art. {exp.get('article')}: empty evidence")
+            continue
         law = load_law(exp["identifier"])
         if law is None:
             problems.append(f"{exp['identifier']} not found in legalize-es")
             continue
         number = normalize_article_ref(exp["article"])
         texts = [f"{a.title}\n{a.text}" for a in law.articles if a.number == number]
+        evidence = fold(exp["evidence"])
         if not texts:
             problems.append(f"{exp['identifier']} has no article {exp['article']!r}")
-        elif not any(fold(exp["evidence"]) in fold(t) for t in texts):
+        elif not any(evidence in fold(t) for t in texts):
             problems.append(f"{exp['identifier']} art. {exp['article']} does not contain {exp['evidence']!r}")
+        else:
+            accepted = {normalize_article_ref(e["article"]) for e in item["expected"]
+                        if e["identifier"] == exp["identifier"]}
+            others = sorted({a.number for a in law.articles
+                             if a.number not in accepted and evidence in fold(f"{a.title}\n{a.text}")})
+            if others:
+                problems.append(f"{exp['identifier']} evidence {exp['evidence']!r} also appears in art. "
+                                f"{', '.join(others[:5])}; use a phrase unique to art. {exp['article']}")
     return problems
 
 

@@ -10,11 +10,11 @@ One JSON object per line:
 
 ```json
 {"id": "q001", "area": "rental", "question": "¿Cuánta fianza hay que entregar…?",
- "expected": [{"identifier": "BOE-A-1994-26003", "article": "36", "evidence": "una mensualidad de renta"}]}
+ "expected": [{"identifier": "BOE-A-1994-26003", "article": "36", "evidence": "fianza en metálico en cantidad equivalente a una mensualidad de renta"}]}
 ```
 
 - `expected` lists acceptable answers; a result matching any of them counts.
-- `evidence` is a phrase that must appear in that article's current text. It ties the expected
+- `evidence` is a phrase that must appear in that article's current text, and in no other article of that law (except the item's other accepted answers). It ties the expected
   answer to the law as written, so a reform that moves or rewrites the rule makes the item fail.
 - Questions are in Spanish, because local search matches poorly across languages.
 
@@ -42,6 +42,8 @@ uv run python -m eval.run_retrieval --json out.json  # per-question rows
 
 - `law@k`: the expected law appears in the top k results.
 - `article@k`: the expected law **and article** appear in the top k.
+- Search asks the index for 10 raw hits and then merges hits from the same law and article, so `@10` means "within the first 10 raw hits" and a list can be shorter than 10.
+- A gold law that is not in the index is listed and left out of the scores: it is a data gap, not a search miss. An empty index stops the run.
 
 ### Results
 

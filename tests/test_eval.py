@@ -2,8 +2,8 @@ from pathlib import Path
 
 import pytest
 
-from eval.check_gold import GOLD, check_item, load_gold
-from eval.run_retrieval import rank_of, score
+from eval.check_gold import check_item, load_gold
+from eval.run_retrieval import IndexNotReady, check_index, rank_of, score
 
 LAW_DIR = Path(__file__).parents[1] / "legalize-es" / "es"
 
@@ -38,4 +38,28 @@ def test_score_reports_hit_rates_per_area():
     s = score(rows)
     assert s["all"]["law@1"] == 0.5 and s["all"]["article@5"] == 0.5 and s["all"]["article@1"] == 0.0
     assert s["rental"]["article@5"] == 1.0 and s["labour"]["n"] == 1
-    assert GOLD.name == "gold_questions.jsonl"
+
+
+def test_check_item_rejects_empty_expected_and_evidence():
+    assert check_item({"id": "x", "expected": []}) == ["no expected answer"]
+    assert check_item({"id": "x", "expected": [{"identifier": "L", "article": "1", "evidence": " "}]}) == [
+        "L art. 1: empty evidence"]
+
+
+@pytest.mark.skipif(not LAW_DIR.exists(), reason="legalize-es submodule not checked out")
+def test_check_item_rejects_evidence_shared_with_other_articles():
+    item = {"id": "x", "expected": [{"identifier": "BOE-A-1994-26003", "article": "36", "evidence": "fianza"}]}
+    (problem,) = check_item(item)
+    assert "also appears in art." in problem
+
+
+def test_check_index_fails_on_missing_or_empty_index(tmp_path, monkeypatch):
+    import chromadb
+
+    from eval import run_retrieval
+    monkeypatch.setattr(run_retrieval, "CHROMA_DIR", tmp_path / "chroma")
+    with pytest.raises(IndexNotReady, match="Index not found"):
+        check_index([])
+    chromadb.PersistentClient(path=str(tmp_path / "chroma")).get_or_create_collection("raw_chunks")
+    with pytest.raises(IndexNotReady, match="empty"):
+        check_index([])
