@@ -279,3 +279,10 @@ def test_summary_lists_official_texts_once_per_cited_law(contract_pdf):
             "- BOE-A-1994-26003: https://www.boe.es/buscar/act.php?id=BOE-A-1994-26003\n"
             "- BOE-A-2013-3904: https://www.boe.es/buscar/act.php?id=BOE-A-2013-3904\n") in text
     assert text.endswith(DISCLAIMER)
+
+
+def test_summary_links_regional_journal_laws_too(contract_pdf):
+    review = make_review()
+    review["findings"][0]["citations"].append({"identifier": "BOJA-b-2020-90061"})
+    text = summary_text(review, extract(contract_pdf))
+    assert "- BOJA-b-2020-90061: https://www.boe.es/buscar/act.php?id=BOJA-b-2020-90061" in text

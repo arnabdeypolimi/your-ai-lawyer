@@ -6,7 +6,13 @@ def test_boe_laws_link_to_the_consolidated_text():
         "https://www.boe.es/buscar/act.php?id=BOE-A-1994-26003")
 
 
-def test_other_journals_fall_back_to_the_source_url():
-    assert law_url("BOA-d-2005-90006", "https://www.boa.aragon.es/x") == "https://www.boa.aragon.es/x"
-    assert law_url("DOGC-f-2006-1", "") == ""
+def test_regional_journal_laws_link_to_their_boe_consolidated_text():
+    # Real ids from legalize-es; the BOE hosts these under the journal's own id.
+    assert law_url("BOJA-b-2020-90061") == "https://www.boe.es/buscar/act.php?id=BOJA-b-2020-90061"
+    assert law_url("DOGC-f-1993-90001") == "https://www.boe.es/buscar/act.php?id=DOGC-f-1993-90001"
+
+
+def test_unknown_identifier_falls_back_to_the_source_url():
+    assert law_url("custom-law-1", "https://example.org/law") == "https://example.org/law"
+    assert law_url("custom-law-1") == ""
     assert law_url("", "") == ""
