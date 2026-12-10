@@ -148,8 +148,15 @@ def _download_parts(url: str, tmp: Path) -> list[Path]:
         manifest = json.loads(manifest_path.read_text())
         parts = [(Path(p["file"]).name, int(p["bytes"]), str(p["sha256"])) for p in manifest["parts"]]
         expected = str(manifest["sha256"])
-    except (ValueError, KeyError, TypeError):
+        model = (manifest.get("embedding_models") or {}).get("raw_chunks", "")
+    except (ValueError, KeyError, TypeError, AttributeError):
         raise FetchError(f"{url} is not an index manifest.")
+    from src.indexer.embedding import MODEL_NAME
+    if model != MODEL_NAME:
+        # Checked before downloading: such an index would be refused by /index and searched by keyword only.
+        raise FetchError(f"The prebuilt index at {url} was built with an older embedding model "
+                         f"({model or 'ChromaDB default'}), not {MODEL_NAME}. Rebuild locally instead: "
+                         "uv run python -m src.indexer.embed --rebuild")
     # Parts come from the release the manifest was served from ("latest" resolved once), so a release
     # published during the download cannot mix two indexes.
     # Parts sit beside the manifest in the same release (the URL is pinned to a tag above). Never use
