@@ -69,5 +69,11 @@ def _same_issue(claude: dict, rule: dict) -> bool:
 def merge(review: dict, rule_findings: list[dict]) -> dict:
     """Review with rule findings added. A Claude finding on the same passage, citing the same law
     article and quoting the same words as a rule finding is dropped as a duplicate."""
-    kept = [f for f in review.get("findings", []) if not any(_same_issue(f, r) for r in rule_findings)]
-    return {**review, "findings": [*rule_findings, *kept]}
+    kept, rules = [], [dict(r) for r in rule_findings]
+    for f in review.get("findings", []):
+        twin = next((r for r in rules if _same_issue(f, r)), None)
+        if twin is None:
+            kept.append(f)
+        elif f.get("plain") and not twin.get("plain"):
+            twin["plain"] = f["plain"]  # keep Claude's plain-language line (client mode) on the rule finding
+    return {**review, "findings": [*rules, *kept]}

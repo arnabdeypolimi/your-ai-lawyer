@@ -385,7 +385,7 @@ def normalize_article_ref(ref: str) -> str:
     Numbers like "36.1" or "1.1-1" are kept as written.
     """
     text = re.sub(r"\s+", " ", str(ref)).strip()
-    text = re.sub(r"^art\s+(?=\d)", "Art. ", text, flags=re.IGNORECASE)
+    text = re.sub(r"^art(?:[ií]culo)?\.?\s*(?=\d)", "Art. ", text, flags=re.IGNORECASE)
     short = re.match(rf"^(da|dt|df|dd)\s*(\d+)\s*[ºª°]?(?:\s*({_SUFFIXES}))?$", text, re.IGNORECASE)
     if short:
         return short.group(1).lower() + short.group(2) + (f" {_fold(short.group(3))}" if short.group(3) else "")

@@ -361,3 +361,25 @@ def test_extension_waiver_cites_articles_6_and_9():
     result = run_rules(passages("CUARTA. El ARRENDATARIO renuncia expresamente al derecho de prórroga."))
     f = next(x for x in result["findings"] if x["rule"] == "lau.extension_waiver")
     assert [c["article"] for c in f["citations"]] == ["9", "6"]
+
+
+# --- regressions from PR #18 review ---------------------------------------------------------------
+
+def test_tourist_use_restriction_keeps_dwelling():
+    for clause in ("CUARTA. El arrendatario se obliga a no destinar la vivienda a uso turístico.",
+                   "CUARTA. La vivienda no se destinará a uso turístico ni vacacional."):
+        assert ("lau.deposit", 9, "medium") in rules_fired(clause, "QUINTA. Fianza de dos mensualidades.")
+
+
+def test_rent_update_comment_uses_digits():
+    f = run_rules(passages("CUARTA. La renta se actualizará anualmente conforme al IPC más dos puntos."))["findings"][0]
+    assert "IPC plus 2 points" in f["comment"]
+
+
+def test_merge_keeps_claudes_plain_line_on_rule_finding():
+    review = make_review()
+    review["findings"][0]["plain"] = "You pay two months too many."
+    rule = finding("lau.deposit", 3, "fianza de tres mensualidades", "medium", "Deposit", "c", "36")
+    merged = merge(review, [rule])
+    assert merged["findings"][0]["plain"] == "You pay two months too many."
+    assert "plain" not in rule  # the caller's rule finding is not mutated

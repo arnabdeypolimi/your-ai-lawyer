@@ -233,7 +233,7 @@ Cada comentario empieza además por `[HIGH]`, `[MEDIUM]` o `[LOW]`, así que el 
 - **Solo conoce las leyes que tengas en el índice.** Un contrato con pocos resaltados no es necesariamente un contrato correcto; revisa la lista de temas no cubiertos.
 - **Los hallazgos en rojo necesitan las leyes originales.** Las citas a artículos se comprueban contra los archivos de ley en `legalize-<país>/`. Si solo están indexadas las notas compiladas, los hallazgos se quedan en naranja.
 - **Solo PDF con texto.** Las páginas escaneadas y las giradas se omiten. No hay OCR.
-- **Las etiquetas de la herramienta están en inglés** (`[HIGH]`, los encabezados del resumen). El texto de la revisión sigue el idioma de `/setup`.
+- **Las etiquetas de la herramienta están en inglés** (`[HIGH]`, los encabezados del resumen). El texto de la revisión sigue el idioma de `/setup`; los hallazgos de las reglas fijas solo están en inglés o español.
 - **`*.review/` y `*.reviewed.pdf` están en `.gitignore`; el contrato no.** Guarda los contratos fuera de este repositorio, o fuera de tus commits.
 
 ---
