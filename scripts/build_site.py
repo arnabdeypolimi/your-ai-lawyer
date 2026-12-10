@@ -19,6 +19,11 @@ DOCS = ROOT / "docs"
 SITE = "https://arnabdeypolimi.github.io/your-ai-lawyer/"
 REPO = "https://github.com/arnabdeypolimi/your-ai-lawyer"
 UPDATED = "2026-12-10"
+INSTALL_CMD = f"curl -fsSL {SITE}install.sh | bash"
+CLAUDE_CMD = {
+    "en": f'claude "Set up Your AI Lawyer for me: clone {REPO} into ~/your-ai-lawyer and follow its docs/getting-started.md"',
+    "es": f'claude "Instala Your AI Lawyer: clona {REPO} en ~/your-ai-lawyer y sigue su docs/getting-started.es.md"',
+}
 UPDATED_TEXT = {"en": "10 December 2026", "es": "10 de diciembre de 2026"}
 ICONS = DOCS / "assets" / "icons"  # Phosphor Icons 2.1.1 SVGs (MIT, see icons/LICENSE), inlined at build time
 _ICON_TAG = re.compile(r'<i class="ph ph-([a-z-]+)"((?: [a-z-]+="[^"]*")*)></i>')
@@ -217,6 +222,11 @@ T = {
                        "in its index; check every answer against the official text and consult a lawyer before acting "
                        "on it. This site sets no cookies and uses no analytics."),
         "term_title": "Example sessions", "term_tabs": "Commands",
+        "install_label": "Install", "install_tabs": [("Terminal", "terminal-window"), ("With Claude Code", "sparkle")],
+        "install_note": ["Checks for git, uv and Claude Code, then installs into ~/your-ai-lawyer.",
+                         "Your own Claude Code reads the guide and runs each step, asking before it does."],
+        "copy": "Copy", "copied": "Copied",
+        "read_script": "Read the script first",
     },
     "es": {
         "lang": "es", "locale": "es_ES", "other": "en", "home": "./", "docs": "documentation/",
@@ -366,6 +376,11 @@ T = {
                        "revisión que trabaja con las leyes de su índice; comprueba cada respuesta en el texto oficial y "
                        "consulta a un abogado antes de actuar. Este sitio no usa cookies ni analítica."),
         "term_title": "Sesiones de ejemplo", "term_tabs": "Comandos",
+        "install_label": "Instalar", "install_tabs": [("Terminal", "terminal-window"), ("Con Claude Code", "sparkle")],
+        "install_note": ["Comprueba git, uv y Claude Code, y lo instala en ~/your-ai-lawyer.",
+                         "Tu propio Claude Code lee la guía y ejecuta cada paso, pidiendo permiso antes."],
+        "copy": "Copiar", "copied": "Copiado",
+        "read_script": "Lee el script antes",
     },
 }
 
@@ -601,6 +616,26 @@ def faq_ld(lang: str) -> dict:
     }
 
 
+def install_box(lang: str) -> str:
+    t = T[lang]
+    cmds = [INSTALL_CMD, CLAUDE_CMD[lang]]
+    tabs = "".join(
+        f'<button class="itab caption-3" role="tab" id="it-{i}" aria-controls="ip-{i}" aria-selected="{str(i == 0).lower()}"'
+        f'{"" if i == 0 else " tabindex=\"-1\""}><i class="ph ph-{icon}" aria-hidden="true"></i>{label}</button>'
+        for i, (label, icon) in enumerate(t["install_tabs"]))
+    panels = "".join(
+        f'<div class="ipanel" role="tabpanel" id="ip-{i}" aria-labelledby="it-{i}"{"" if i == 0 else " hidden"}>'
+        f'<div class="cmd"><span class="prompt" aria-hidden="true">$</span><code>{escape(c)}</code>'
+        f'<button class="copy button-sm" data-copy="{escape(c)}" data-copied="{t["copied"]}" aria-label="{t["copy"]}">'
+        f'<i class="ph ph-copy" aria-hidden="true"></i><span>{t["copy"]}</span></button></div>'
+        f'<p class="caption-5 muted inote">{t["install_note"][i]}'
+        + (f' <a href="{REPO}/blob/main/docs/install.sh">{t["read_script"]}</a>' if i == 0 else "")
+        + "</p></div>"
+        for i, c in enumerate(cmds))
+    return (f'<div class="install glass" role="region" aria-label="{t["install_label"]}">'
+            f'<div class="itabs" role="tablist" aria-label="{t["install_label"]}">{tabs}</div>{panels}</div>')
+
+
 def home_page(lang: str) -> str:
     t, term = T[lang], TERMINAL[lang]
     prefix = "../" if lang == "es" else ""
@@ -639,6 +674,7 @@ def home_page(lang: str) -> str:
       <div class="ctas">
         <a class="btn btn-primary btn-lg button-md" href="{start}"><i class="ph ph-terminal-window" aria-hidden="true"></i>{t['cta']}</a>
       </div>
+      {install_box(lang)}
       <div class="proof caption-5 muted">{proof}</div>
 
       <div class="terminal glass" role="region" aria-label="{t['term_title']}">
@@ -784,6 +820,12 @@ DOC = {
                   "<code>uv</code> or <code>git</code>, which go in a terminal."),
         "sections": [
             ("install", "Install", """
+<h3>One command</h3>
+<pre><code>curl -fsSL https://arnabdeypolimi.github.io/your-ai-lawyer/install.sh | bash</code></pre>
+<p>It checks for git, uv and Claude Code (offering to install uv), clones the repository into <code>~/your-ai-lawyer</code>, downloads the Spanish laws, installs the dependencies and downloads the prebuilt index when one is published. <a href="https://github.com/arnabdeypolimi/your-ai-lawyer/blob/main/docs/install.sh">Read the script</a> before running it. Settings: <code>YAL_DIR</code> (install folder), <code>YAL_INDEX=build</code> (build the index locally) or <code>YAL_INDEX=skip</code>, <code>YAL_LAWS=skip</code>.</p>
+<p>Or let your own Claude Code do it, step by step, asking before each command:</p>
+<pre><code>claude "Set up Your AI Lawyer for me: clone https://github.com/arnabdeypolimi/your-ai-lawyer into ~/your-ai-lawyer and follow its docs/getting-started.md"</code></pre>
+<h3>Step by step</h3>
 <p>You need macOS or Linux (Windows through WSL), <a href="https://git-scm.com/downloads">git</a>, <a href="https://docs.astral.sh/uv/">uv</a> and <a href="https://claude.com/claude-code">Claude Code</a>, signed in. No API key is needed. Plan for about 8 GB of disk: under 1 GB of Spanish law and about 6 GB of index, and about 15 GB free while a prebuilt index downloads.</p>
 <ol>
 <li>Get the code and install its dependencies:
@@ -892,6 +934,12 @@ uv sync</code></pre></li>
                   "por <code>uv</code> o <code>git</code>, que van en una terminal."),
         "sections": [
             ("install", "Instalación", """
+<h3>Con un comando</h3>
+<pre><code>curl -fsSL https://arnabdeypolimi.github.io/your-ai-lawyer/install.sh | bash</code></pre>
+<p>Comprueba git, uv y Claude Code (y ofrece instalar uv), clona el repositorio en <code>~/your-ai-lawyer</code>, descarga las leyes españolas, instala las dependencias y descarga el índice ya hecho cuando esté publicado. <a href="https://github.com/arnabdeypolimi/your-ai-lawyer/blob/main/docs/install.sh">Lee el script</a> antes de ejecutarlo. Ajustes: <code>YAL_DIR</code> (carpeta), <code>YAL_INDEX=build</code> (construir el índice en local) o <code>YAL_INDEX=skip</code>, <code>YAL_LAWS=skip</code>.</p>
+<p>O deja que tu propio Claude Code lo haga, paso a paso, pidiendo permiso antes de cada comando:</p>
+<pre><code>claude "Instala Your AI Lawyer: clona https://github.com/arnabdeypolimi/your-ai-lawyer en ~/your-ai-lawyer y sigue su docs/getting-started.es.md"</code></pre>
+<h3>Paso a paso</h3>
 <p>Necesitas macOS o Linux (Windows mediante WSL), <a href="https://git-scm.com/downloads">git</a>, <a href="https://docs.astral.sh/uv/">uv</a> y <a href="https://claude.com/claude-code">Claude Code</a> con sesión iniciada. No hace falta clave de API. Calcula unos 8 GB de disco: menos de 1 GB de leyes españolas y unos 6 GB de índice, y unos 15 GB libres mientras se descarga un índice ya hecho.</p>
 <ol>
 <li>Descarga el código e instala sus dependencias:
@@ -1073,6 +1121,7 @@ Last updated: {UPDATED}
 
 ## Key facts
 
+- Install: `curl -fsSL {SITE}install.sh | bash`, or in Claude Code: `{CLAUDE_CMD['en']}`.
 - What it is: a set of Claude Code commands (/qa, /search, /review-contract, /contract-qa, /calc, /setup, /compile, /index, /lint) over a local search index of official legislation.
 - Price: free and open source (MIT). Requires a Claude Code account; no separate API key.
 - Data: laws, embeddings and the search index stay on the user's computer. Contract text and questions are read by Claude through the user's Claude Code session.

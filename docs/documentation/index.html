@@ -54,6 +54,12 @@
       <p class="body-3" style="margin-top:16px">Everything you need to install Your AI Lawyer, get answers cited to the article, review a contract and run the calculators. Commands are typed into Claude Code unless they start with <code>uv</code> or <code>git</code>, which go in a terminal.</p>
       <p class="caption-5 dim updated">Last updated: <time datetime="2026-12-10">10 December 2026</time></p>
       <h2 class="heading-5" id="install">Install</h2>
+<h3>One command</h3>
+<pre><code>curl -fsSL https://arnabdeypolimi.github.io/your-ai-lawyer/install.sh | bash</code></pre>
+<p>It checks for git, uv and Claude Code (offering to install uv), clones the repository into <code>~/your-ai-lawyer</code>, downloads the Spanish laws, installs the dependencies and downloads the prebuilt index when one is published. <a href="https://github.com/arnabdeypolimi/your-ai-lawyer/blob/main/docs/install.sh">Read the script</a> before running it. Settings: <code>YAL_DIR</code> (install folder), <code>YAL_INDEX=build</code> (build the index locally) or <code>YAL_INDEX=skip</code>, <code>YAL_LAWS=skip</code>.</p>
+<p>Or let your own Claude Code do it, step by step, asking before each command:</p>
+<pre><code>claude "Set up Your AI Lawyer for me: clone https://github.com/arnabdeypolimi/your-ai-lawyer into ~/your-ai-lawyer and follow its docs/getting-started.md"</code></pre>
+<h3>Step by step</h3>
 <p>You need macOS or Linux (Windows through WSL), <a href="https://git-scm.com/downloads">git</a>, <a href="https://docs.astral.sh/uv/">uv</a> and <a href="https://claude.com/claude-code">Claude Code</a>, signed in. No API key is needed. Plan for about 8 GB of disk: under 1 GB of Spanish law and about 6 GB of index, and about 15 GB free while a prebuilt index downloads.</p>
 <ol>
 <li>Get the code and install its dependencies:

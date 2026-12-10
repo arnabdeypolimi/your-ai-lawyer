@@ -14,6 +14,18 @@ _Versión en español: [getting-started.es.md](getting-started.es.md)._
 - About 8 GB of free disk space for the laws and the full search index, and about 15 GB while the
   prebuilt index downloads (the compressed parts and the unpacked index exist at the same time).
 
+## One command instead of steps 2 and 3
+
+```bash
+curl -fsSL https://arnabdeypolimi.github.io/your-ai-lawyer/install.sh | bash
+```
+
+It does steps 2 and 3 for you and tells you what to type next. [Read the script](install.sh) first if you like. Or ask your own Claude Code to do it:
+
+```bash
+claude "Set up Your AI Lawyer for me: clone https://github.com/arnabdeypolimi/your-ai-lawyer into ~/your-ai-lawyer and follow its docs/getting-started.md"
+```
+
 ## 2. Get the code and the laws
 
 ```bash

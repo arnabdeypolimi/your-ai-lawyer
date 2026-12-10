@@ -340,3 +340,29 @@ details[open] summary .icon-svg { transform: rotate(45deg); }
   .glass, .nav.glass, .terminal.glass { background: #181818; -webkit-backdrop-filter: none; backdrop-filter: none; }
   .orb { display: none; }
 }
+
+/* Install box */
+.install { max-width: 800px; margin: 24px auto 0; border-radius: 16px; padding: 8px; text-align: left; }
+.itabs { display: flex; gap: 4px; padding: 0 0 8px; }
+.itab { display: inline-flex; align-items: center; gap: 8px; padding: 4px 12px; border-radius: 8px; border: 1px solid transparent;
+  background: none; color: var(--muted); cursor: pointer; transition: color 300ms var(--ease), background-color 300ms var(--ease); }
+.itab .icon-svg { font-size: 16px; }
+.itab:hover { color: var(--text); }
+.itab[aria-selected="true"] { color: var(--text); background: rgba(255, 255, 255, 0.08); border-color: var(--glass-line); }
+.cmd { display: flex; align-items: center; gap: 12px; padding: 8px 8px 8px 16px; border-radius: 8px;
+  background: rgba(0, 0, 0, 0.5); border: 1px solid var(--glass-line); }
+.cmd code { flex: 1; min-width: 0; font-family: var(--mono); font-size: 14px; line-height: 20px; color: var(--text);
+  white-space: nowrap; overflow-x: auto; scrollbar-width: none; }
+.cmd code::-webkit-scrollbar { display: none; }
+.cmd .prompt { font-family: var(--mono); font-size: 14px; }
+.copy { display: inline-flex; align-items: center; gap: 4px; flex: none; padding: 4px 8px; border-radius: 8px; cursor: pointer;
+  color: var(--text); background: rgba(255, 255, 255, 0.08); border: 1px solid var(--glass-line);
+  transition: background-color 300ms var(--ease), transform 300ms var(--ease); }
+.copy:hover { background: rgba(255, 255, 255, 0.14); }
+.copy:active { transform: scale(0.98); }
+.copy.done { color: var(--ok); }
+.copy .icon-svg { font-size: 16px; }
+.inote { padding: 8px 8px 0; }
+.inote a { color: #93C5FD; text-decoration: underline; text-underline-offset: 2px; }
+.hero .install + .proof { margin-top: 24px; }
+@media (max-width: 720px) { .cmd code { font-size: 12px; } .copy span { display: none; } }

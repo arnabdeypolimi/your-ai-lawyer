@@ -71,6 +71,18 @@ Si quieres buscar sin ningún modelo de por medio, ejecútalo directamente: `uv 
 
 ## Inicio Rápido
 
+**Con un comando** (macOS, Linux, WSL). Comprueba git, uv y Claude Code, clona en `~/your-ai-lawyer`, descarga las leyes y las dependencias, y el índice ya hecho cuando esté publicado ([lee el script](docs/install.sh)):
+
+```bash
+curl -fsSL https://arnabdeypolimi.github.io/your-ai-lawyer/install.sh | bash
+```
+
+O deja que tu propio Claude Code lo instale, pidiendo permiso antes de cada paso:
+
+```bash
+claude "Instala Your AI Lawyer: clona https://github.com/arnabdeypolimi/your-ai-lawyer en ~/your-ai-lawyer y sigue su docs/getting-started.es.md"
+```
+
 ¿Primera vez? [docs/getting-started.es.md](docs/getting-started.es.md) lo explica paso a paso, incluida la descarga de un índice precompilado en lugar de construirlo (`uv run python -m src.indexer.fetch`).
 
 ### Instalación

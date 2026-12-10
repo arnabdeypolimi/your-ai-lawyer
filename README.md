@@ -71,6 +71,18 @@ If you want a search with no model in the loop, run it directly: `uv run python 
 
 ## Quick Start
 
+**One command** (macOS, Linux, WSL). It checks for git, uv and Claude Code, clones into `~/your-ai-lawyer`, downloads the laws and dependencies, and fetches the prebuilt index when one is published ([read the script](docs/install.sh)):
+
+```bash
+curl -fsSL https://arnabdeypolimi.github.io/your-ai-lawyer/install.sh | bash
+```
+
+Or let your own Claude Code set it up, asking before each step:
+
+```bash
+claude "Set up Your AI Lawyer for me: clone https://github.com/arnabdeypolimi/your-ai-lawyer into ~/your-ai-lawyer and follow its docs/getting-started.md"
+```
+
 New here? [docs/getting-started.md](docs/getting-started.md) walks through everything step by step, including downloading a prebuilt index instead of building it (`uv run python -m src.indexer.fetch`).
 
 ### Install

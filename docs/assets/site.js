@@ -69,3 +69,35 @@
   addEventListener("scroll", () => { if (!ticking) { ticking = true; requestAnimationFrame(update); } }, { passive: true });
   update();
 })();
+
+// Install box: tabs and copy buttons
+(() => {
+  const itabs = [...document.querySelectorAll(".itab")];
+  const pick = tab => itabs.forEach(t => {
+    const on = t === tab;
+    t.setAttribute("aria-selected", String(on));
+    t.tabIndex = on ? 0 : -1;
+    document.getElementById(t.getAttribute("aria-controls")).hidden = !on;
+  });
+  itabs.forEach((t, i) => {
+    t.addEventListener("click", () => pick(t));
+    t.addEventListener("keydown", e => {
+      const d = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
+      if (d) { const n = itabs[(i + d + itabs.length) % itabs.length]; pick(n); n.focus(); }
+    });
+  });
+  document.querySelectorAll(".copy").forEach(btn => {
+    const label = btn.querySelector("span"), original = label.textContent;
+    btn.addEventListener("click", async () => {
+      try {
+        await navigator.clipboard.writeText(btn.dataset.copy);
+        btn.classList.add("done"); label.textContent = btn.dataset.copied;
+      } catch {
+        const code = btn.parentElement.querySelector("code");
+        const range = document.createRange(); range.selectNodeContents(code);
+        const sel = getSelection(); sel.removeAllRanges(); sel.addRange(range);
+      }
+      setTimeout(() => { btn.classList.remove("done"); label.textContent = original; }, 2000);
+    });
+  });
+})();

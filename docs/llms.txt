@@ -6,6 +6,7 @@ Last updated: 2026-12-10
 
 ## Key facts
 
+- Install: `curl -fsSL https://arnabdeypolimi.github.io/your-ai-lawyer/install.sh | bash`, or in Claude Code: `claude "Set up Your AI Lawyer for me: clone https://github.com/arnabdeypolimi/your-ai-lawyer into ~/your-ai-lawyer and follow its docs/getting-started.md"`.
 - What it is: a set of Claude Code commands (/qa, /search, /review-contract, /contract-qa, /calc, /setup, /compile, /index, /lint) over a local search index of official legislation.
 - Price: free and open source (MIT). Requires a Claude Code account; no separate API key.
 - Data: laws, embeddings and the search index stay on the user's computer. Contract text and questions are read by Claude through the user's Claude Code session.
