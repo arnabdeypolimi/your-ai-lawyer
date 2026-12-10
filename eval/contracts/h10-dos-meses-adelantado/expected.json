@@ -1,0 +1,14 @@
+{
+  "note": "Person landlord 2025: two months' rent in advance and a two-month deposit",
+  "facts": {},
+  "flags": [
+    {
+      "rule": "lau.advance_rent",
+      "passage": 8
+    },
+    {
+      "rule": "lau.deposit",
+      "passage": 9
+    }
+  ]
+}

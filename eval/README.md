@@ -65,5 +65,38 @@ indexed as articles, so no search could have returned the rest with an article n
 4. Grade the answer as correct, partly correct, or wrong against the expected article text.
 5. Record the counts in the results table above with the release version.
 
-Contract findings are graded the same way on the contract set, which is built with the
-rental rule pack in Phase 1 (item 1.2).
+Contract findings are graded the same way on the contract set below.
+
+## Rule eval (`contracts/`, `run_rules.py`)
+
+`contracts/<name>/contract.txt` is a synthetic Spanish lease, one passage per blank-line block,
+numbered from 1. `expected.json` lists the rule flags that should fire (`rule`, `passage`) and,
+for some contracts, facts the extractor should read. No index or LLM is needed:
+
+```bash
+uv run python -m eval.run_rules
+```
+
+A rule finding counts as correct when its rule and passage match an expected flag. The release
+gate is precision ≥ 95% (`tests/test_contract_rules.py` enforces it on the whole set).
+
+- `01`–`20` were written together with the rules, so they test the rules' intent, not how well
+  they generalise.
+- `h01`–`h12` were written by a separate agent that saw only `docs/rules/lau.md` and the LAU
+  text, not the code. Their first run is the honest number; the misses were then fixed (heading-only
+  sentences such as "Fianza." split from their clause, landlord labels such as "LA PROPIEDAD",
+  "residencia habitual", IPC wording, a minimum-stay clause), so they are no longer held out.
+
+### Results
+
+| Version | Set | Precision | Recall |
+|---|---|---|---|
+| v0.4.0 dev | `h01`–`h12`, first blind run | 100% (4/4) | 40% (4/10) |
+| v0.4.0 dev | all 32, after fixes | 100% (23/23) | 100% (23/23) |
+
+A code review then found wordings no contract covered (for example "sociedad de gananciales" read as
+a company landlord, "se actualizará anualmente" read as yearly advance rent). Each is now a regression
+test in `tests/test_contract_rules.py`; the 32 contracts still score 100% / 100%.
+
+All contracts are synthetic. Before relying on the numbers, add real (anonymised) leases, written
+by someone who has not read the rule code, and record their first run here.

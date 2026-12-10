@@ -128,12 +128,14 @@ def test_review_status(contract_pdf):
 def test_write_outputs_removes_stale_findings(contract_pdf):
     write_outputs(contract_pdf, extract(contract_pdf))
     findings = review_dir(contract_pdf) / "findings.json"
+    rules = review_dir(contract_pdf) / "rules.json"
     findings.write_text("{}")
+    rules.write_text("{}")
     write_outputs(contract_pdf, extract(contract_pdf))         # unchanged contract: findings kept
-    assert findings.exists()
+    assert findings.exists() and rules.exists()
     make_pdf(contract_pdf, CONTRACT_PAGES[:1])
     write_outputs(contract_pdf, extract(contract_pdf))         # changed contract: findings removed
-    assert not findings.exists()
+    assert not findings.exists() and not rules.exists()
 
 
 def test_input_file_is_not_modified(contract_pdf):

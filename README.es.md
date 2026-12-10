@@ -163,6 +163,8 @@ Códigos regionales de España: `es` para nacional, más `es-ct`, `es-md`, `es-a
 
 Claude lee el contrato cláusula a cláusula, busca en el índice la ley aplicable a cada punto, lee el artículo y anota dónde chocan.
 
+En un arrendamiento de vivienda español se aplican además **reglas fijas**: fianza y garantías adicionales (art. 36 LAU), gastos de gestión inmobiliaria (art. 20.1), pago anticipado de más de una mensualidad (art. 17.2), renuncia a la prórroga obligatoria (arts. 6 y 9), penalizaciones por desistimiento (art. 11) y actualizaciones de renta por encima del IPC (art. 18). Cada regla lee los datos que necesita (renta, fianza, duración, fecha de firma, tipo de arrendador) y aplica la redacción de la ley vigente en la fecha de firma. Si falta un dato, la regla aparece como «no aplicada» en lugar de suponerlo. Los hallazgos de las reglas llevan la marca `rule-based check` en su comentario. Los umbrales y sus fuentes en el BOE están en [`docs/rules/lau.md`](docs/rules/lau.md).
+
 ### Qué recibes
 
 | Archivo | Contenido |
@@ -170,6 +172,7 @@ Claude lee el contrato cláusula a cláusula, busca en el índice la ley aplicab
 | `lease.reviewed.pdf` | Una copia del contrato con un resaltado por hallazgo. Cada resaltado lleva un comentario: el problema, la explicación y la cita. En la esquina superior derecha de la página 1 va adjunta una nota de resumen, que se ve como un pequeño cuadrado azul |
 | `lease.review/findings.json` | La revisión en sí: hallazgos, términos que faltan y temas que la base de conocimiento no cubre |
 | `lease.review/passages.txt` | El contrato dividido en pasajes numerados, a los que se refieren los hallazgos y `/contract-qa` (`[¶14, p.2]`) |
+| `lease.review/rules.json` | Los datos que leyeron las reglas fijas y sus hallazgos (como referencia; el PDF los recalcula) |
 
 ### Qué significan los colores
 
