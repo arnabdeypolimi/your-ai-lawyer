@@ -257,7 +257,8 @@ def extension_waiver(ctx: Context) -> list:
     rule = "lau.extension_waiver"
     hits = [
         (p, s, m) for p, s in ctx.sentences
-        if (m := _WAIVER.search(s)) and not re.search(r"necesidad|ocupar\s+la\s+vivienda", s, re.IGNORECASE)
+        if (m := _WAIVER.search(s))
+        and not re.search(r"necesidad\s+(?:del?\s+(?:la\s+)?(?:arrendador|propiedad)|de\s+ocupar)|ocupar\s+la\s+vivienda", s, re.IGNORECASE)
         and not re.search(rf"{_TENANT}\s+(?:\w+\s+){{0,3}}?(?:podr[aá]|tendr[aá] derecho|manifieste)", s[:m.start()], re.IGNORECASE)
     ]
     if not hits:
@@ -307,7 +308,7 @@ _NOTICE = re.compile(
     re.IGNORECASE,
 )
 _WAIT = re.compile(
-    r"(?:transcurrid[oa]s?|cumplid[oa]s?|a\s+partir\s+de|despu[eé]s\s+de|tras)\s+(?:al\s+menos\s+)?"
+    r"(?:transcurrid[oa]s?|cumplid[oa]s?|a\s+partir\s+de|despu[eé]s\s+de|tras|m[ií]nimo\s+de|permanencia\s+(?:m[ií]nima\s+)?de)\s+(?:al\s+menos\s+)?"
     r"(?:(?:el|los)\s+)?(?:primer(?:os)?\s+)?(\w+)\s*(?:\(\d+\)\s*)?(años?|mes(?:es)?)",
     re.IGNORECASE,
 )
@@ -328,7 +329,7 @@ def withdrawal_penalty(ctx: Context) -> list:
     hits = [
         (p, s) for p, s in ctx.sentences
         if _WITHDRAWAL.search(s) and re.search(_TENANT, s, re.IGNORECASE)
-        and not re.search(r"renov|necesidad", s, re.IGNORECASE)
+        and not re.search(r"renov|necesidad\s+(?:del?\s+(?:la\s+)?(?:arrendador|propiedad)|de\s+ocupar)", s, re.IGNORECASE)
     ]
     if not hits:
         return []
@@ -400,12 +401,12 @@ def withdrawal_penalty(ctx: Context) -> list:
 
 _UPDATE = re.compile(r"actualiz|revis(?:i[oó]n|ar[aá])|incrementar[aá]|aumentar[aá]|se\s+increment|se\s+aument", re.IGNORECASE)
 _IPC_PLUS = re.compile(
-    r"(?:\bIPC\b|[ií]ndice\s+(?:general\s+)?(?:nacional\s+)?de\s+precios\s+al\s+consumo)[^.;]{0,60}?"
+    r"(?:\bIPC\b|[ií]ndice\s+(?:general\s+)?(?:nacional\s+)?de\s+precios\s+(?:al|de)\s+consumo)[^;]{0,200}?"
     r"(?:\bm[aá]s\b|\+|incrementad[oa]\s+en|adicional(?:mente)?|sumando|a\s+lo\s+que\s+se\s+sumar[aá])\s*(?:un|el)?\s*"
-    r"(\d+(?:[.,]\d+)?)\s*(?:%|por\s+ciento|puntos?)",
+    r"(\d+(?:[.,]\d+)?|uno|dos|tres|cuatro|cinco)\s*(?:\(\d+(?:[.,]\d+)?\)\s*)?(?:%|por\s+ciento|puntos?)",
     re.IGNORECASE,
 )
-_GREATER_OF = re.compile(r"(?:el\s+)?mayor\s+(?:de|entre)[^.;]{0,80}(?:\bIPC\b|precios\s+al\s+consumo)", re.IGNORECASE)
+_GREATER_OF = re.compile(r"(?:el\s+)?mayor\s+(?:de|entre)[^.;]{0,80}(?:\bIPC\b|precios\s+(?:al|de)\s+consumo)", re.IGNORECASE)
 _FIXED = re.compile(r"(\d+(?:[.,]\d+)?)\s*(?:%|por\s+ciento)", re.IGNORECASE)
 
 
@@ -420,7 +421,7 @@ def rent_update(ctx: Context) -> list:
             candidates.append(("plus", p, m))
         elif m := _GREATER_OF.search(s):
             candidates.append(("greater", p, m))
-        elif not re.search(r"\bIPC\b|precios\s+al\s+consumo|[ií]ndice", s, re.IGNORECASE) and (m := _FIXED.search(s)):
+        elif not re.search(r"\bIPC\b|precios\s+(?:al|de)\s+consumo|[ií]ndice", s, re.IGNORECASE) and (m := _FIXED.search(s)):
             candidates.append(("fixed", p, m))
     if not candidates:
         return []

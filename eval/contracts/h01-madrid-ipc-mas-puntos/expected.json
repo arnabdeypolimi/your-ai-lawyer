@@ -1,0 +1,14 @@
+{
+  "note": "Person landlord 2024: IPC plus two points and agency fees charged to the tenant",
+  "facts": {},
+  "flags": [
+    {
+      "rule": "lau.rent_update",
+      "passage": 10
+    },
+    {
+      "rule": "lau.agency_fees",
+      "passage": 12
+    }
+  ]
+}

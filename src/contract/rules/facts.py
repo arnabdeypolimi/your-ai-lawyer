@@ -43,12 +43,17 @@ _ABBREV_END = re.compile(
 )
 
 
+def _is_heading(piece: str) -> bool:
+    """A clause heading such as "Cuarta.- Fianza." that belongs with the sentence after it."""
+    return len(piece.split()) <= 4 and len(piece) <= 40
+
+
 def sentences(passages: list[dict]) -> list[tuple[int, str]]:
     out = []
     for p in passages:
         pieces: list[str] = []
         for piece in _SENTENCE_SPLIT.split(clean(p["text"])):
-            if pieces and _ABBREV_END.search(pieces[-1]):
+            if pieces and (_ABBREV_END.search(pieces[-1]) or _is_heading(pieces[-1])):
                 pieces[-1] += " " + piece
             else:
                 pieces.append(piece)
@@ -102,7 +107,8 @@ def _window(sentence: str, start: int, size: int = 160) -> str:
 
 _DWELLING = re.compile(
     r"arrendamiento de (?:la )?vivienda|vivienda habitual|vivienda permanente|uso de vivienda"
-    r"|destin\w+ (?:exclusivamente )?(?:a|como) vivienda",
+    r"|destin\w+ (?:exclusivamente )?(?:a|como) vivienda|alquiler de (?:la )?vivienda|residencia habitual"
+    r"|cede\w* en (?:arrendamiento|alquiler)[^.;]{0,40}?\bla vivienda",
     re.IGNORECASE,
 )
 _OTHER_USE = re.compile(
@@ -213,7 +219,8 @@ def _guarantees(sents, rent) -> tuple[Fact | None, bool]:
 
 _TERM = re.compile(
     r"duraci[oó]n|plazo\s+de\s+(?:duraci[oó]n|vigencia)|plazo\s+del\s+(?:contrato|arrendamiento)"
-    r"|(?:por|durante)\s+un\s+(?:plazo|per[ií]odo)|vigencia\s+del\s+(?:contrato|arrendamiento)",
+    r"|(?:por|durante)\s+un\s+(?:plazo|per[ií]odo)|vigencia\s+del\s+(?:contrato|arrendamiento)"
+    r"|(?:celebra|concierta|pacta|suscribe|otorga|establece)\s+por|\bplazo\s*[.:-]",
     re.IGNORECASE,
 )
 
@@ -287,7 +294,9 @@ def _signing_date(passages, sents) -> Fact | None:
 
 
 _LANDLORD_LABEL = re.compile(
-    r"(?:en\s+adelante|en\s+lo\s+sucesivo)[^.]{0,40}?(?:parte\s+)?arrendador(?:a)?\b", re.IGNORECASE
+    r"(?:en\s+adelante|en\s+lo\s+sucesivo)[^.]{0,40}?(?:parte\s+)?(?:arrendador(?:a)?|propiedad)\b"
+    r"|(?:\bcomo|en\s+calidad\s+de)\s+(?:la\s+|el\s+)?(?:parte\s+)?(?:arrendador(?:a)?|propiedad)\b",
+    re.IGNORECASE,
 )
 _COMPANY = re.compile(
     r"\bS\.\s?L\.(?:U\.)?|\bS\.\s?A\.(?:U\.)?|\bS\.?L\.?U?\b(?=[\s,.)])|\bS\.?A\.?U?\b(?=[\s,.)])"
