@@ -1,0 +1,606 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Your AI Lawyer · Spanish law, cited to the article</title>
+<meta name="description" content="An open source legal assistant for Spanish law that runs in Claude Code. Ask questions, review leases and run legal calculations, with every answer cited to the BOE article it comes from.">
+<meta property="og:title" content="Your AI Lawyer · Spanish law, cited to the article">
+<meta property="og:description" content="Ask questions about Spanish law, review a lease and run legal calculations. Every answer cites the article it comes from. Open source, runs in Claude Code.">
+<meta property="og:type" content="website">
+<meta property="og:image" content="https://arnabdeypolimi.github.io/your-ai-lawyer/knowledge-graph.png">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#000000">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23000'/%3E%3Ctext x='16' y='22' text-anchor='middle' font-family='Georgia,serif' font-size='17' font-weight='700' fill='%23ef4444'%3EAL%3C/text%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://unpkg.com/@phosphor-icons/web@2.1.1/src/regular/style.css" integrity="sha384-6p9AefaqUhEVheRlj1mpAkbngHXy9mbYMrIdcIt4Jlc9lOLIablJq3bBsLOjGwZ7" crossorigin="anonymous">
+<style>
+:root {
+  --bg: #000000; --surface: #181818; --surface-2: #1F1F1F; --surface-3: #272727; --line: #313131;
+  --text: #FFFFFF; --muted: #A3A3A3; --dim: #737373;
+  --accent: #EF4444; --high: #FF9A9A; --medium: #FFC266; --low: #FFF27A; --ok: #86EFAC;
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --mono: "Geist Mono", ui-monospace, monospace;
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body { margin: 0; background: var(--bg); color: var(--text); font-family: "Geist", system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased; overflow-x: hidden; }
+a { color: inherit; text-decoration: none; }
+img { max-width: 100%; display: block; }
+h1, h2, h3, h4, p { margin: 0; }
+h1, h2, h3, h4 { text-wrap: balance; }
+p, li { text-wrap: pretty; }
+
+/* Text styles (landing-page-design B1) */
+.heading-1 { font-size: 60px; line-height: 60px; font-weight: 600; letter-spacing: -0.03em; }
+.heading-2 { font-size: 48px; line-height: 48px; font-weight: 600; letter-spacing: -0.025em; }
+.heading-3 { font-size: 36px; line-height: 40px; font-weight: 600; letter-spacing: -0.02em; }
+.heading-5 { font-size: 24px; line-height: 32px; font-weight: 600; letter-spacing: -0.01em; }
+.title-2 { font-size: 18px; line-height: 28px; font-weight: 500; }
+.title-3 { font-size: 16px; line-height: 24px; font-weight: 500; }
+.title-4 { font-size: 14px; line-height: 20px; font-weight: 500; }
+.body-3 { font-size: 16px; line-height: 24px; font-weight: 400; }
+.body-6 { font-size: 14px; line-height: 20px; font-weight: 400; }
+.button-md { font-size: 16px; line-height: 24px; font-weight: 600; }
+.button-sm { font-size: 14px; line-height: 20px; font-weight: 600; }
+.caption-3 { font-size: 12px; line-height: 16px; font-weight: 600; }
+.caption-5 { font-size: 12px; line-height: 16px; font-weight: 400; }
+.muted { color: var(--muted); }
+.dim { color: var(--dim); }
+@media (max-width: 720px) {
+  .heading-1 { font-size: 36px; line-height: 40px; }
+  .heading-2 { font-size: 30px; line-height: 36px; }
+  .heading-3 { font-size: 30px; line-height: 36px; }
+}
+
+.skip { position: absolute; left: 16px; top: -48px; background: var(--text); color: var(--bg); padding: 8px 12px;
+  border-radius: 8px; z-index: 100; transition: transform 300ms var(--ease); }
+.skip:focus { transform: translateY(64px); }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 8px; }
+
+.wrap { max-width: 1120px; margin: 0 auto; padding: 0 24px; }
+section { padding: 96px 0; }
+@media (max-width: 720px) { section { padding: 64px 0; } .wrap { padding: 0 16px; } }
+
+/* Buttons */
+.btn { display: inline-flex; align-items: center; gap: 8px; padding: 8px 12px; border-radius: 12px; cursor: pointer;
+  border: 1px solid transparent; transition: transform 300ms var(--ease), background-color 300ms var(--ease), border-color 300ms var(--ease); }
+.btn:hover { transform: translateY(-1px); }
+.btn:active { transform: translateY(1px) scale(0.98); }
+.btn-primary { background: var(--text); color: var(--bg); }
+.btn-primary:hover { background: #E5E5E5; }
+.btn-ghost { border-color: var(--line); color: var(--text); background: var(--surface); }
+.btn-ghost:hover { background: var(--surface-3); }
+.btn-lg { padding: 12px 16px; }
+
+/* Navigation */
+.nav { position: fixed; top: 16px; left: 50%; transform: translateX(-50%); z-index: 50; display: flex; align-items: center;
+  gap: 24px; padding: 8px 8px 8px 16px; border: 1px solid var(--line); border-radius: 16px;
+  background: rgba(24, 24, 24, 0.72); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); width: max-content; max-width: calc(100% - 32px); }
+.brand { font-family: Georgia, "Times New Roman", serif; font-weight: 700; font-size: 18px; line-height: 28px; color: var(--accent); white-space: nowrap; }
+.nav-links { display: flex; gap: 4px; }
+.nav-links a { padding: 4px 12px; border-radius: 8px; color: var(--muted); transition: color 300ms var(--ease), background-color 300ms var(--ease); }
+.nav-links a:hover, .nav-links a[aria-current="true"] { color: var(--text); background: var(--surface-3); }
+.menu-toggle { display: none; width: 40px; height: 40px; border-radius: 8px; border: 1px solid var(--line); background: var(--surface);
+  position: relative; cursor: pointer; }
+.menu-toggle span { position: absolute; left: 12px; width: 16px; height: 2px; background: var(--text); border-radius: 2px;
+  transition: transform 500ms var(--ease), opacity 300ms var(--ease); }
+.menu-toggle span:nth-child(1) { top: 14px; } .menu-toggle span:nth-child(2) { top: 19px; } .menu-toggle span:nth-child(3) { top: 24px; }
+.menu-open .menu-toggle span:nth-child(1) { transform: translateY(5px) rotate(45deg); }
+.menu-open .menu-toggle span:nth-child(2) { opacity: 0; }
+.menu-open .menu-toggle span:nth-child(3) { transform: translateY(-5px) rotate(-45deg); }
+.mobile-menu { position: fixed; inset: 0; z-index: 40; background: rgba(0, 0, 0, 0.92); backdrop-filter: blur(24px);
+  -webkit-backdrop-filter: blur(24px); display: flex; flex-direction: column; gap: 8px; padding: 96px 24px 24px;
+  opacity: 0; pointer-events: none; transition: opacity 300ms var(--ease); }
+.menu-open .mobile-menu { opacity: 1; pointer-events: auto; }
+.mobile-menu a { font-size: 30px; line-height: 36px; font-weight: 600; padding: 8px 0; opacity: 0; transform: translateY(24px);
+  transition: opacity 500ms var(--ease), transform 500ms var(--ease); }
+.menu-open .mobile-menu a { opacity: 1; transform: none; }
+@media (max-width: 860px) {
+  .nav-links, .nav .btn-primary { display: none; }
+  .menu-toggle { display: block; }
+  .nav { left: 16px; right: 16px; transform: none; width: auto; justify-content: space-between; }
+}
+
+/* Hero */
+.hero { padding: 160px 0 96px; text-align: center; }
+.eyebrow { display: inline-flex; align-items: center; gap: 8px; padding: 4px 12px; border: 1px solid var(--line);
+  border-radius: 999px; background: var(--surface); color: var(--muted); margin-bottom: 24px; }
+.eyebrow .dot { width: 8px; height: 8px; border-radius: 999px; background: var(--ok); }
+.hero h1 { max-width: 680px; margin: 0 auto; background: linear-gradient(90deg, #FFFFFF, #9B9B9B);
+  -webkit-background-clip: text; background-clip: text; color: transparent; }
+.hero .sub { max-width: 680px; margin: 24px auto 0; }
+.hero .ctas { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; margin-top: 32px; }
+.proof { margin-top: 24px; display: flex; gap: 24px; justify-content: center; flex-wrap: wrap; }
+.proof span { display: inline-flex; gap: 8px; align-items: center; }
+@media (max-width: 720px) { .hero { padding: 128px 0 64px; } }
+
+/* Terminal */
+.terminal { margin: 64px auto 0; max-width: 960px; text-align: left; border: 1px solid var(--line); border-radius: 16px;
+  background: var(--surface); overflow: hidden; }
+.term-bar { display: flex; align-items: center; gap: 16px; padding: 8px 12px; border-bottom: 1px solid var(--line); background: var(--surface-2); }
+.lights { display: flex; gap: 8px; }
+.lights i { width: 12px; height: 12px; border-radius: 999px; background: var(--surface-3); display: block; }
+.tabs { display: flex; gap: 4px; overflow-x: auto; }
+.tab { font-family: var(--mono); font-size: 12px; line-height: 16px; padding: 8px 12px; border-radius: 8px; border: 1px solid transparent;
+  background: none; color: var(--muted); cursor: pointer; white-space: nowrap; transition: color 300ms var(--ease), background-color 300ms var(--ease); }
+.tab:hover { color: var(--text); }
+.tab[aria-selected="true"] { color: var(--text); background: var(--surface-3); border-color: var(--line); }
+.term-body { font-family: var(--mono); font-size: 14px; line-height: 20px; padding: 24px; min-height: 400px; overflow-x: auto; }
+.term-body pre { margin: 0; white-space: pre-wrap; font-family: inherit; }
+.panel[hidden] { display: none; }
+.prompt { color: var(--accent); }
+.cite { color: #93C5FD; }
+.k-high { color: var(--high); } .k-med { color: var(--medium); } .k-low { color: var(--low); } .k-ok { color: var(--ok); }
+@media (max-width: 720px) { .term-body { font-size: 12px; line-height: 16px; padding: 16px; min-height: 360px; } }
+
+/* Tagline reveal */
+.tagline { padding: 128px 0; }
+.tagline p { max-width: 880px; margin: 0 auto; text-align: center; }
+.tagline .w { color: rgba(255, 255, 255, 0.28); transition: color 500ms var(--ease); }
+.tagline .w.on { color: var(--text); }
+
+/* Section headings */
+.sec-head { max-width: 680px; margin-bottom: 48px; }
+.sec-head .label { color: var(--accent); margin-bottom: 12px; display: block; text-transform: none; }
+.sec-head p { margin-top: 16px; }
+
+/* Feature grid */
+.grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+.card { border: 1px solid var(--line); border-radius: 16px; background: var(--surface); padding: 24px;
+  transition: transform 500ms var(--ease), border-color 300ms var(--ease); }
+.card:hover { transform: translateY(-2px); border-color: #4A4A4A; }
+.card .icon { width: 40px; height: 40px; border-radius: 8px; background: var(--surface-3); display: grid; place-items: center;
+  font-size: 20px; margin-bottom: 16px; }
+.card h3 { margin-bottom: 8px; }
+.card.wide { grid-column: span 2; }
+.card.full { grid-column: 1 / -1; }
+@media (max-width: 900px) { .grid { grid-template-columns: 1fr 1fr; } }
+@media (max-width: 640px) { .grid { grid-template-columns: 1fr; } .card.wide, .card.full { grid-column: auto; } }
+
+/* Rules table */
+.rules { display: grid; grid-template-columns: 1fr 1fr; gap: 48px; align-items: start; }
+.rule-list { border: 1px solid var(--line); border-radius: 16px; overflow: hidden; background: var(--surface); }
+.rule { display: flex; justify-content: space-between; gap: 16px; padding: 12px 16px; border-bottom: 1px solid var(--line); }
+.rule:last-child { border-bottom: 0; }
+.tag { font-family: var(--mono); font-size: 12px; line-height: 16px; padding: 2px 8px; border-radius: 8px; background: var(--surface-3); color: var(--muted); white-space: nowrap; align-self: center; }
+.checks { list-style: none; padding: 0; margin: 24px 0 0; display: grid; gap: 12px; }
+.checks li { display: flex; gap: 12px; }
+.checks i { color: var(--ok); font-size: 20px; flex: none; }
+@media (max-width: 860px) { .rules { grid-template-columns: 1fr; } }
+
+/* Steps */
+.steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; counter-reset: step; }
+.step { border: 1px solid var(--line); border-radius: 16px; padding: 24px; background: var(--surface); }
+.step .n { font-family: var(--mono); color: var(--accent); margin-bottom: 16px; display: block; }
+.step code { display: block; margin-top: 16px; font-family: var(--mono); font-size: 12px; line-height: 16px; padding: 12px;
+  border-radius: 8px; background: var(--bg); border: 1px solid var(--line); color: var(--muted); overflow-x: auto; white-space: pre; }
+@media (max-width: 860px) { .steps { grid-template-columns: 1fr; } }
+
+/* Numbers */
+.stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; }
+.stat { border: 1px solid var(--line); border-radius: 16px; padding: 24px; background: var(--surface); }
+.stat .v { font-size: 36px; line-height: 40px; font-weight: 600; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.stat .l { margin-top: 8px; }
+@media (max-width: 860px) { .stats { grid-template-columns: 1fr 1fr; } }
+
+/* Honest limits */
+.limits { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.limit { border: 1px solid var(--line); border-radius: 16px; padding: 24px; background: var(--surface); }
+.limit h3 { display: flex; gap: 8px; align-items: center; margin-bottom: 16px; }
+.limit ul { margin: 0; padding-left: 20px; display: grid; gap: 8px; color: var(--muted); }
+@media (max-width: 720px) { .limits { grid-template-columns: 1fr; } }
+
+/* FAQ */
+.faq { max-width: 760px; }
+details { border-bottom: 1px solid var(--line); }
+summary { list-style: none; cursor: pointer; padding: 24px 0; display: flex; justify-content: space-between; gap: 16px; align-items: center; }
+summary::-webkit-details-marker { display: none; }
+summary i { transition: transform 500ms var(--ease); font-size: 20px; color: var(--muted); flex: none; }
+details[open] summary i { transform: rotate(45deg); }
+details p { padding: 0 0 24px; }
+details code { font-family: var(--mono); font-size: 14px; background: var(--surface-3); padding: 2px 4px; border-radius: 4px; }
+
+/* Final CTA */
+.final { text-align: center; border: 1px solid var(--line); border-radius: 24px; background: var(--surface); padding: 80px 24px; }
+.final h2 { max-width: 680px; margin: 0 auto; }
+.final p { max-width: 560px; margin: 16px auto 0; }
+.final .ctas { margin-top: 32px; display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; }
+
+footer { border-top: 1px solid var(--line); padding: 48px 0; }
+.foot { display: flex; justify-content: space-between; gap: 32px; flex-wrap: wrap; }
+.foot nav { display: flex; gap: 24px; flex-wrap: wrap; }
+.foot nav a { color: var(--muted); transition: color 300ms var(--ease); }
+.foot nav a:hover { color: var(--text); }
+.disclaimer { margin-top: 24px; max-width: 760px; }
+
+/* Scroll reveal */
+.reveal { opacity: 0; transform: translateY(32px); transition: opacity 700ms var(--ease), transform 700ms var(--ease); }
+.reveal.in { opacity: 1; transform: none; }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition-duration: 200ms !important; scroll-behavior: auto !important; }
+  .reveal { transform: none; }
+  .mobile-menu a { transform: none; }
+  .tagline .w { color: var(--text); }
+  .btn:hover, .card:hover { transform: none; }
+}
+</style>
+</head>
+<body>
+<a class="skip button-sm" href="#main">Skip to content</a>
+
+<header>
+  <nav class="nav" aria-label="Main">
+    <a class="brand" href="#top" aria-label="Your AI Lawyer, back to top">Your AI Lawyer</a>
+    <div class="nav-links title-4">
+      <a href="#features">Features</a>
+      <a href="#rules">Lease checks</a>
+      <a href="#how">How it works</a>
+      <a href="#faq">FAQ</a>
+    </div>
+    <a class="btn btn-primary button-sm" href="https://github.com/arnabdeypolimi/your-ai-lawyer"><i class="ph ph-github-logo" aria-hidden="true"></i>GitHub</a>
+    <button class="menu-toggle" aria-label="Open menu" aria-expanded="false" aria-controls="mobile-menu"><span></span><span></span><span></span></button>
+  </nav>
+  <div class="mobile-menu" id="mobile-menu">
+    <a href="#features">Features</a>
+    <a href="#rules">Lease checks</a>
+    <a href="#how">How it works</a>
+    <a href="#faq">FAQ</a>
+    <a href="https://github.com/arnabdeypolimi/your-ai-lawyer">GitHub</a>
+  </div>
+</header>
+
+<main id="main">
+  <section class="hero" id="top">
+    <div class="wrap">
+      <span class="eyebrow caption-5"><span class="dot" aria-hidden="true"></span>Open source · MIT · Spain, national and regional law</span>
+      <h1 class="heading-1">Spanish law,<br>cited to the article</h1>
+      <p class="sub body-3 muted" style="font-size:18px;line-height:28px">Ask a legal question, review a lease or work out a deadline from inside Claude Code. Every answer points to the BOE article it comes from, and every citation is checked against the law before you see it.</p>
+      <div class="ctas">
+        <a class="btn btn-primary btn-lg button-md" href="https://github.com/arnabdeypolimi/your-ai-lawyer/blob/main/docs/getting-started.md"><i class="ph ph-terminal-window" aria-hidden="true"></i>Get started on GitHub</a>
+      </div>
+      <div class="proof caption-5 muted">
+        <span><i class="ph ph-books" aria-hidden="true"></i>12,244 laws from the BOE</span>
+        <span><i class="ph ph-list-numbers" aria-hidden="true"></i>336,659 articles indexed one by one</span>
+        <span><i class="ph ph-key" aria-hidden="true"></i>No API key, runs in your Claude Code</span>
+      </div>
+
+      <div class="terminal" role="region" aria-label="Example sessions">
+        <div class="term-bar">
+          <div class="lights" aria-hidden="true"><i></i><i></i><i></i></div>
+          <div class="tabs" role="tablist" aria-label="Commands">
+            <button class="tab" role="tab" aria-selected="true" aria-controls="p-qa" id="t-qa">/qa</button>
+            <button class="tab" role="tab" aria-selected="false" aria-controls="p-review" id="t-review" tabindex="-1">/review-contract</button>
+            <button class="tab" role="tab" aria-selected="false" aria-controls="p-calc" id="t-calc" tabindex="-1">/calc</button>
+          </div>
+        </div>
+        <div class="term-body">
+          <div class="panel" role="tabpanel" id="p-qa" aria-labelledby="t-qa"><pre><span class="prompt">›</span> /qa ¿Cuánto puede pedir el casero de fianza en un alquiler de vivienda?
+
+<span class="dim">Searching 336,659 articles · reading Ley 29/1994, Art. 36</span>
+
+For a lease of a dwelling the cash deposit (fianza) is <b>one month's rent</b>,
+and it is mandatory <span class="cite">[BOE-A-1994-26003, Art. 36]</span>.
+
+On top of it the landlord may ask for an extra guarantee, such as a bank
+guarantee or a second deposit. For leases of up to five years, or seven
+with a company landlord, it may not exceed <b>two months' rent</b>
+<span class="cite">[BOE-A-1994-26003, Art. 36]</span>.
+
+If the deposit is not returned within a month of handing back the keys,
+it earns the legal interest rate <span class="cite">[BOE-A-1994-26003, Art. 36]</span>.
+
+<span class="dim">Sources</span>
+<span class="dim">· Ley 29/1994, de Arrendamientos Urbanos · in force · updated 2023-05-25</span>
+<span class="dim">  https://www.boe.es/buscar/act.php?id=BOE-A-1994-26003</span></pre></div>
+
+          <div class="panel" role="tabpanel" id="p-review" aria-labelledby="t-review" hidden><pre><span class="prompt">›</span> /review-contract ~/Downloads/contrato-alquiler.pdf
+
+<span class="dim">Passages: 15 (pages: 2, skipped: 0)</span>
+
+<span class="dim">Facts read:</span>
+- monthly_rent = 900.0     <span class="dim">(passage 9: "900 €")</span>
+- deposit_months = 2.0     <span class="dim">(passage 12: "dos mensualidades")</span>
+- guarantee_months = 2.0   <span class="dim">(passage 13: "dos mensualidades")</span>
+- term_months = 36.0       <span class="dim">(passage 8: "tres años")</span>
+- signing_date = 2023-09-11
+- landlord_type = company  <span class="dim">(passage 4: "S.L.")</span>
+
+<span class="dim">Rule findings: 2</span>
+<span class="k-high">● high</span>  passage 13  Extra guarantee above two months' rent    <span class="cite">[Art. 36]</span>
+<span class="k-high">● high</span>  passage 10  More than one month's rent in advance     <span class="cite">[Art. 17]</span>
+
+<span class="dim">Then Claude reviews every clause against the indexed laws,</span>
+<span class="dim">checks each citation, and writes the highlighted copy:</span>
+
+<span class="k-ok">Wrote contrato-alquiler.reviewed.pdf</span></pre></div>
+
+          <div class="panel" role="tabpanel" id="p-calc" aria-labelledby="t-calc" hidden><pre><span class="prompt">›</span> /calc 20 working days from a court notice served on 25 July 2025
+
+Deadline: <b>2025-09-22</b>
+
+Formula: working days from the day after notification, excluding
+weekends, holidays, August and 24 Dec to 6 Jan
+
+Steps:
+- Counting starts the day after 2025-07-25.
+- 20 working days end on 2025-09-22; 39 non-working days skipped.
+- Skipped 2025-08-01 to 2025-08-31: August <span class="cite">(LEC art. 130.2)</span>
+- Skipped 2025-08-15: national holiday (Asunción de la Virgen)
+
+Law:
+- <span class="cite">[BOE-A-2000-323, Art. 133]</span> start the day after; non-working days excluded
+- <span class="cite">[BOE-A-2000-323, Art. 130]</span> weekends, holidays, August, 24 Dec to 6 Jan
+
+<span class="k-med">Check:</span> regional and local holidays are not known unless you give them.
+A missing holiday can only make this date too early, never too late.</pre></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="tagline" aria-label="Why it exists">
+    <div class="wrap">
+      <p class="heading-2" data-words>An answer you cannot check is not worth having. Every claim here comes with the article, the law's status and a link to the official text.</p>
+    </div>
+  </section>
+
+  <section id="features">
+    <div class="wrap">
+      <div class="sec-head reveal">
+        <span class="label caption-3">What it does</span>
+        <h2 class="heading-3">Research, review and the sums around them</h2>
+        <p class="body-3 muted">Six commands in Claude Code, all working from the same index of Spanish national and regional law.</p>
+      </div>
+      <div class="grid">
+        <article class="card wide reveal">
+          <div class="icon"><i class="ph ph-quotes" aria-hidden="true"></i></div>
+          <h3 class="title-2">Answers cited to the article</h3>
+          <p class="body-6 muted"><code style="font-family:var(--mono)">/qa</code> searches every article of every law, reads the ones that match and answers with <span class="cite">[BOE, Art. N]</span> citations, the law's in force status and the date its text was last updated. A repealed law is flagged next to every claim that relies on it.</p>
+        </article>
+        <article class="card reveal">
+          <div class="icon"><i class="ph ph-file-magnifying-glass" aria-hidden="true"></i></div>
+          <h3 class="title-2">Contract review on the PDF</h3>
+          <p class="body-6 muted">Clauses that conflict with the law come back highlighted red, orange or yellow by confidence, each with the explanation and the article.</p>
+        </article>
+        <article class="card reveal">
+          <div class="icon"><i class="ph ph-scales" aria-hidden="true"></i></div>
+          <h3 class="title-2">Fixed lease checks</h3>
+          <p class="body-6 muted">Seven rules test a residential lease against the LAU, using the version of the law in force on the day it was signed.</p>
+        </article>
+        <article class="card reveal">
+          <div class="icon"><i class="ph ph-calculator" aria-hidden="true"></i></div>
+          <h3 class="title-2">Legal calculators</h3>
+          <p class="body-6 muted">Deposit interest, rent updates with the 2022 to 2024 caps, legal interest, dismissal pay and deadlines. Each shows its formula and articles.</p>
+        </article>
+        <article class="card reveal">
+          <div class="icon"><i class="ph ph-chat-circle-text" aria-hidden="true"></i></div>
+          <h3 class="title-2">Plain language mode</h3>
+          <p class="body-6 muted">For tenants and clients: what it means, what to do next and when to see a lawyer, with the sources at the end.</p>
+        </article>
+        <article class="card full reveal">
+          <div class="icon"><i class="ph ph-hard-drives" aria-hidden="true"></i></div>
+          <h3 class="title-2">Your index stays on your machine</h3>
+          <p class="body-6 muted">The laws, the embeddings and the search index live locally. The reasoning runs through your own Claude Code session, so there is no separate API key and no extra service holding your contracts. Answers come in English, Spanish, Catalan, French, Italian, German or Portuguese.</p>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <section id="rules">
+    <div class="wrap rules">
+      <div class="reveal">
+        <span class="label caption-3" style="color:var(--accent);display:block;margin-bottom:12px">Lease checks</span>
+        <h2 class="heading-3">Seven rules that do not guess</h2>
+        <p class="body-3 muted" style="margin-top:16px">Before Claude reads a residential lease, fixed rules read the rent, deposit, term, signing date and landlord type, and test them against the Ley de Arrendamientos Urbanos.</p>
+        <ul class="checks body-3">
+          <li><i class="ph ph-check-circle" aria-hidden="true"></i><span>The wording of the law in force on the signing date, from the BOE reform history.</span></li>
+          <li><i class="ph ph-check-circle" aria-hidden="true"></i><span>A fact it cannot read becomes “could not check” in the report, never an assumption.</span></li>
+          <li><i class="ph ph-check-circle" aria-hidden="true"></i><span>Scored on 32 test leases, 12 of them written blind from the spec.</span></li>
+        </ul>
+      </div>
+      <div class="rule-list reveal" role="list">
+        <div class="rule" role="listitem"><span class="body-6">Deposit above one month's rent</span><span class="tag">Art. 36.1</span></div>
+        <div class="rule" role="listitem"><span class="body-6">Extra guarantees above two months</span><span class="tag">Art. 36.5</span></div>
+        <div class="rule" role="listitem"><span class="body-6">Agency fees charged to the tenant</span><span class="tag">Art. 20.1</span></div>
+        <div class="rule" role="listitem"><span class="body-6">More than one month's rent in advance</span><span class="tag">Art. 17.2</span></div>
+        <div class="rule" role="listitem"><span class="body-6">Waiver of the mandatory extension</span><span class="tag">Arts. 6, 9.1</span></div>
+        <div class="rule" role="listitem"><span class="body-6">Early termination penalty above the limit</span><span class="tag">Art. 11</span></div>
+        <div class="rule" role="listitem"><span class="body-6">Rent update above the IPC</span><span class="tag">Art. 18.1</span></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="how">
+    <div class="wrap">
+      <div class="sec-head reveal">
+        <span class="label caption-3">How it works</span>
+        <h2 class="heading-3">From clone to first answer in three steps</h2>
+      </div>
+      <div class="steps">
+        <div class="step reveal">
+          <span class="n caption-3">01</span>
+          <h3 class="title-2">Get the code and the laws</h3>
+          <p class="body-6 muted" style="margin-top:8px">The Spanish laws come as a git submodule, under 1 GB of consolidated BOE text.</p>
+          <code>git clone …/your-ai-lawyer
+uv sync
+git submodule update --init</code>
+        </div>
+        <div class="step reveal">
+          <span class="n caption-3">02</span>
+          <h3 class="title-2">Build or download the index</h3>
+          <p class="body-6 muted" style="margin-top:8px">Build it once on your laptop in about two hours, or download a prebuilt one.</p>
+          <code>uv run python -m src.indexer.fetch</code>
+        </div>
+        <div class="step reveal">
+          <span class="n caption-3">03</span>
+          <h3 class="title-2">Ask inside Claude Code</h3>
+          <p class="body-6 muted" style="margin-top:8px">Pick your language and who the answers are for, then ask.</p>
+          <code>/setup es client
+/qa ¿Puede el casero quedarse la fianza?</code>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section aria-label="By the numbers">
+    <div class="wrap">
+      <div class="stats">
+        <div class="stat reveal"><div class="v">12,244</div><div class="l body-6 muted">laws from the BOE and the regional journals</div></div>
+        <div class="stat reveal"><div class="v">336,659</div><div class="l body-6 muted">articles indexed one by one, plus 86,074 dispositions</div></div>
+        <div class="stat reveal"><div class="v">71</div><div class="l body-6 muted">gold questions checked against the law text for evaluation</div></div>
+        <div class="stat reveal"><div class="v">7</div><div class="l body-6 muted">languages for answers and compiled notes</div></div>
+      </div>
+    </div>
+  </section>
+
+  <section aria-labelledby="limits-h">
+    <div class="wrap">
+      <div class="sec-head reveal">
+        <span class="label caption-3">Use it well</span>
+        <h2 class="heading-3" id="limits-h">What it is for, and what it is not</h2>
+        <p class="body-3 muted">The Spanish bar council asks lawyers to treat AI as an aid under human review and to check every output against reliable legal sources. This tool is built for that.</p>
+      </div>
+      <div class="limits">
+        <div class="limit reveal">
+          <h3 class="title-2"><i class="ph ph-check-circle" style="color:var(--ok)" aria-hidden="true"></i>Good for</h3>
+          <ul class="body-6">
+            <li>Finding the laws and articles on a question, with links to check them</li>
+            <li>A first pass over a lease to see which clauses need a closer look</li>
+            <li>The routine sums: deposit interest, rent updates, dismissal pay, deadlines</li>
+          </ul>
+        </div>
+        <div class="limit reveal">
+          <h3 class="title-2"><i class="ph ph-warning-circle" style="color:var(--medium)" aria-hidden="true"></i>Not for</h3>
+          <ul class="body-6">
+            <li>Advice on your particular case, or filing anything without a lawyer's review</li>
+            <li>Case law: no judgments are indexed yet</li>
+            <li>Laws outside the index. A contract with no highlights is not a sound contract</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="faq">
+    <div class="wrap">
+      <div class="sec-head reveal">
+        <span class="label caption-3">FAQ</span>
+        <h2 class="heading-3">Questions people ask first</h2>
+      </div>
+      <div class="faq">
+        <details><summary class="title-2">Is it free?<i class="ph ph-plus" aria-hidden="true"></i></summary>
+          <p class="body-3 muted">The code is open source under the MIT license. It runs inside Claude Code, so you need a Claude Code account; the model work counts against that account's plan. There is no separate API key or subscription.</p></details>
+        <details><summary class="title-2">Where does my contract go?<i class="ph ph-plus" aria-hidden="true"></i></summary>
+          <p class="body-3 muted">The laws, embeddings and search index stay on your machine. The text of a contract you review, and the questions you ask, are read by Claude through your Claude Code session, under that account's data terms. Keep contracts outside the repository folder so they never end up in a commit.</p></details>
+        <details><summary class="title-2">Which laws does it cover?<i class="ph ph-plus" aria-hidden="true"></i></summary>
+          <p class="body-3 muted">Spanish national law and the regional laws of the autonomous communities, 12,244 laws in total, from the consolidated texts the BOE publishes. Other countries can be added as more law repositories become available.</p></details>
+        <details><summary class="title-2">How do I know an answer is right?<i class="ph ph-plus" aria-hidden="true"></i></summary>
+          <p class="body-3 muted">Open the cited article with its official link and read it. Check the law's status and last updated date shown with each source. Citations in a contract review are checked against the index before the PDF is written, so an invented reference stops the run, but that proves the article exists, not that it supports the point. Treat the output as a starting point for your own review.</p></details>
+        <details><summary class="title-2">Can a tenant use it without a lawyer?<i class="ph ph-plus" aria-hidden="true"></i></summary>
+          <p class="body-3 muted">Yes, with <code>/setup es client</code> answers are written in plain language with a “when to see a lawyer” section. It is general information about the law, not advice on a particular case.</p></details>
+        <details><summary class="title-2">What does the lease review catch?<i class="ph ph-plus" aria-hidden="true"></i></summary>
+          <p class="body-3 muted">Seven fixed checks against the LAU (deposit, extra guarantees, agency fees, advance rent, extension waiver, early termination penalty, rent update), then a clause by clause review by Claude against the indexed laws. Scanned PDFs without a text layer are not supported.</p></details>
+        <details><summary class="title-2">How accurate are the calculators?<i class="ph ph-plus" aria-hidden="true"></i></summary>
+          <p class="body-3 muted">Each one applies the article it cites and shows its formula and inputs. Rates come from the budget laws with their BOE references. The deadline calculator only knows national holidays, so give your region's and town's holidays or treat its date as the earliest possible one.</p></details>
+        <details><summary class="title-2">Do I need to know how to code?<i class="ph ph-plus" aria-hidden="true"></i></summary>
+          <p class="body-3 muted">You need to run a few commands in a terminal to install it. After that, everything is a slash command typed into Claude Code. The getting started guide walks through each step in English and Spanish.</p></details>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <div class="wrap">
+      <div class="final reveal">
+        <h2 class="heading-3">Check Spanish law against the source, not a summary</h2>
+        <p class="body-3 muted">Free and open source. Set it up in an afternoon with the step by step guide.</p>
+        <div class="ctas">
+          <a class="btn btn-primary btn-lg button-md" href="https://github.com/arnabdeypolimi/your-ai-lawyer/blob/main/docs/getting-started.md"><i class="ph ph-terminal-window" aria-hidden="true"></i>Get started on GitHub</a>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <div class="foot">
+      <a class="brand" href="#top">Your AI Lawyer</a>
+      <nav aria-label="Footer" class="body-6">
+        <a href="https://github.com/arnabdeypolimi/your-ai-lawyer">GitHub</a>
+        <a href="https://github.com/arnabdeypolimi/your-ai-lawyer/blob/main/docs/getting-started.md">Getting started</a>
+        <a href="https://github.com/arnabdeypolimi/your-ai-lawyer/blob/main/docs/getting-started.es.md">Primeros pasos</a>
+        <a href="https://github.com/arnabdeypolimi/your-ai-lawyer/blob/main/LICENSE">MIT license</a>
+        <a href="https://github.com/arnabdeypolimi/your-ai-lawyer/issues">Report an issue</a>
+      </nav>
+    </div>
+    <p class="disclaimer caption-5 dim">Not legal advice. Your AI Lawyer is an automated research and review aid working from the laws in its index; check every answer against the official text and consult a lawyer before acting on it. This page sets no cookies and uses no analytics.</p>
+  </div>
+</footer>
+
+<script>
+(() => {
+  const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  // Mobile menu
+  const body = document.body, toggle = document.querySelector(".menu-toggle");
+  const links = [...document.querySelectorAll(".mobile-menu a")];
+  const setMenu = open => {
+    body.classList.toggle("menu-open", open);
+    toggle.setAttribute("aria-expanded", String(open));
+    toggle.setAttribute("aria-label", open ? "Close menu" : "Open menu");
+    links.forEach((a, i) => { a.style.transitionDelay = open ? `${Math.min(i * 60, 400)}ms` : "0ms"; });
+  };
+  toggle.addEventListener("click", () => setMenu(!body.classList.contains("menu-open")));
+  links.forEach(a => a.addEventListener("click", () => setMenu(false)));
+  addEventListener("keydown", e => { if (e.key === "Escape") setMenu(false); });
+
+  // Terminal tabs
+  const tabs = [...document.querySelectorAll('[role="tab"]')];
+  const select = tab => tabs.forEach(t => {
+    const on = t === tab;
+    t.setAttribute("aria-selected", String(on));
+    t.tabIndex = on ? 0 : -1;
+    document.getElementById(t.getAttribute("aria-controls")).hidden = !on;
+  });
+  tabs.forEach((t, i) => {
+    t.addEventListener("click", () => select(t));
+    t.addEventListener("keydown", e => {
+      const d = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
+      if (d) { const n = tabs[(i + d + tabs.length) % tabs.length]; select(n); n.focus(); }
+    });
+  });
+
+  // Current section in the nav
+  const navLinks = [...document.querySelectorAll(".nav-links a")];
+  const spy = new IntersectionObserver(entries => entries.forEach(e => {
+    if (e.isIntersecting) navLinks.forEach(a => a.setAttribute("aria-current", String(a.hash === "#" + e.target.id)));
+  }), { rootMargin: "-45% 0px -50% 0px" });
+  navLinks.forEach(a => { const s = document.querySelector(a.hash); if (s) spy.observe(s); });
+
+  // Scroll reveals, once
+  const io = new IntersectionObserver(entries => entries.forEach(e => {
+    if (e.isIntersecting) { e.target.classList.add("in"); io.unobserve(e.target); }
+  }), { threshold: 0.15 });
+  document.querySelectorAll(".reveal").forEach(el => reduce ? el.classList.add("in") : io.observe(el));
+
+  // Tagline: words light up one by one as they cross the trigger line
+  const tag = document.querySelector("[data-words]");
+  tag.innerHTML = tag.textContent.trim().split(/\s+/).map(w => `<span class="w">${w}</span>`).join(" ");
+  const words = [...tag.querySelectorAll(".w")];
+  if (reduce) { words.forEach(w => w.classList.add("on")); return; }
+  let ticking = false;
+  const update = () => {
+    const line = innerHeight * 0.62;
+    words.forEach(w => w.classList.toggle("on", w.getBoundingClientRect().top < line));
+    ticking = false;
+  };
+  addEventListener("scroll", () => { if (!ticking) { ticking = true; requestAnimationFrame(update); } }, { passive: true });
+  update();
+})();
+</script>
+</body>
+</html>
