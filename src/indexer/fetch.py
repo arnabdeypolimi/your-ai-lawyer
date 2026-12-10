@@ -13,6 +13,8 @@ only at the end moves data/chroma into place.
   tracker (data/index.json, data/manifest.json) gets entries only for laws it does not know yet.
 - Any failure before the final move leaves the repository unchanged; a failed move puts the old index
   back.
+- The keyword (BM25) index is not shipped: it is rebuilt from the new data/chroma (about 2 minutes),
+  so it always matches it.
 
 Disk space: the parts (the compressed archive) plus the unpacked index, at the same time.
 """
@@ -259,6 +261,17 @@ def main() -> None:
     except (FetchError, OSError) as exc:
         console.print(str(exc), style="red", markup=False, highlight=False, soft_wrap=True)
         sys.exit(1)
+    from src.indexer import keyword
+    from src.store import open_chroma
+    console.print("Building the keyword index (about 2 minutes)...", markup=False, highlight=False)
+    try:
+        n = keyword.build(open_chroma(chroma).get_collection("raw_chunks"))
+    except Exception as exc:
+        console.print(f"The index was installed in {chroma}, but building the keyword index failed: {exc}. "
+                      "Retry with: uv run python -m src.indexer.embed --keyword-only",
+                      style="red", markup=False, highlight=False, soft_wrap=True)
+        sys.exit(1)
+    console.print(f"Keyword index: {n} docs.", markup=False, highlight=False)
     console.print(f"Index ready in {chroma}. Try: /qa ¿Cuánto puede ser la fianza de un alquiler?",
                   markup=False, highlight=False)
 

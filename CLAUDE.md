@@ -27,7 +27,9 @@ No API key required. `/compile` and `/qa` run entirely within Claude Code using 
 | `/compile es --force` | Recompile even if unchanged |
 | `/index` | Build/update ChromaDB from compiled notes + raw chunks |
 | `/index --compiled-only` | Skip raw chunk indexing |
-| `/search housing rights --country es --n 10` | Semantic search |
+| `/index --keyword-only` | Rebuild only the BM25 keyword index from the indexed chunks (~2 min) |
+| `/index --rebuild` | Delete and re-embed both collections with the multilingual model (hours; not with `--*-only`) |
+| `/search housing rights --country es --n 10` | Keyword + vector search |
 | `/qa What are tenant rights in Spain?` | RAG answer with citations |
 | `/review-contract ~/lease.pdf` | Check a contract PDF against the indexed laws; writes lease.reviewed.pdf |
 | `/contract-qa ~/lease.pdf <question>` | Follow-up questions about a reviewed contract |
@@ -71,11 +73,11 @@ knowledge/laws/<country>/        # compiled Obsidian notes with wikilinks
 knowledge/concepts/              # concept index files (backlinks aggregated here)
 knowledge/jurisdictions/         # per-country overview note
     │
-    ▼ src/indexer/embed.py       # ChromaDB upsert (local ONNX embeddings, no API key)
+    ▼ src/indexer/embed.py       # ChromaDB upsert (local multilingual ONNX embeddings) + BM25 keyword index
     │
 data/chroma/                     # persistent vector store (gitignored)
     │
-    ▼ src/query/search.py        # cosine similarity → ranked results + citations
+    ▼ src/query/search.py        # BM25 + vector hits, rank fusion → ranked results + citations
 ```
 
 ### Tracking files (`data/`)
@@ -107,11 +109,14 @@ git submodule add <url> legalize-fr
 Each `knowledge/laws/<country>/<identifier>.md` has YAML frontmatter (identifier, title, country, jurisdiction, rank, status, compiled_at) then sections: Summary, Key Provisions, Cross-References, Supersedes, Implements, Concepts (Obsidian `[[wikilinks]]`), Source path. The `knowledge/` directory is itself an Obsidian vault.
 
 ### ChromaDB collections
-Two collections in `data/chroma/` using local ONNX embeddings (no API key). Always open the store with `src/store.py::open_chroma`, which switches ChromaDB's anonymous telemetry off; a test fails if any module calls `chromadb.PersistentClient` directly:
+Two collections in `data/chroma/` using local ONNX embeddings (no API key). Open the collections with `src/store.py::get_collections`: a new collection is created with `intfloat/multilingual-e5-small` (`src/indexer/embedding.py`, pinned revision and SHA-256, downloaded once from Hugging Face, `passage: `/`query: ` prefixes, 256 tokens) and records `embedding_model` in its metadata; an existing one is reopened with the model its metadata names (ChromaDB 1.5 does not restore a custom model itself). Collections without that key were built with ChromaDB's default English model: `/index` refuses to add documents to them (mixed vector spaces) until `--rebuild` (an empty one is recreated with the multilingual model), and once a keyword index exists search gives their vectors no weight. `/index` loads the model once before indexing and stops on a failed download. Raw documents are embedded as `<law title>\n<text>`; the stored text is unchanged. Always open the store with `src/store.py::open_chroma`, which switches ChromaDB's anonymous telemetry off; a test fails if any module calls `chromadb.PersistentClient` directly:
 - `compiled` — one doc per compiled note
 - `raw_chunks` — one doc per article or disposition (`raw:<id>:art<N>`, with metadata `article_num`, `article_label`, `article_title`), plus 2000-char chunks of the law's unattached text (`raw:<id>:chunk<N>`, empty `article_num`)
 
-Document IDs: `compiled:<id>`, `raw:<id>:art<N>` (spaces removed: `art54bis`, `artdt4`), `raw:<id>:chunk<N>`. An article longer than one document continues as `art<N>#2`, `#3`…; a number repeated in the same law gets `@2`, `@3`. Re-indexing a law writes its current docs first and then deletes its docs that are no longer produced, so stale ids never linger and a failed write leaves the previous docs in place. Search queries both collections, deduplicates, returns top-N by cosine similarity.
+Document IDs: `compiled:<id>`, `raw:<id>:art<N>` (spaces removed: `art54bis`, `artdt4`), `raw:<id>:chunk<N>`. An article longer than one document continues as `art<N>#2`, `#3`…; a number repeated in the same law gets `@2`, `@3`. Re-indexing a law writes its current docs first and then deletes its docs that are no longer produced, so stale ids never linger and a failed write leaves the previous docs in place. Search (`src/query/search.py`) takes the top `POOL` (50) hits from the BM25 keyword index and from the vector index, merges them by weighted reciprocal-rank fusion (`DENSE_WEIGHTS` by `embedding_model`), scales each by a mild prior (`RANK_WEIGHTS`: laws and codes 1.0, decrees 0.9, orders and resolutions 0.75; not in force ×0.7) and returns one result per law and article. Without a keyword index it falls back to vector search and prints how to build one.
+
+### Keyword index (`src/indexer/keyword.py`)
+BM25 (`bm25s`, Snowball Spanish stemmer, Spanish stopwords) over every `raw_chunks` document as `<law title>\n<text>`, in `data/bm25/` (git-ignored; built in `data/bm25.new/` and swapped in, and removed when the collection is empty; search reloads it when `docs.json` changes). It is rebuilt from the Chroma collection at the end of every `/index` run, by `python -m src.indexer.embed --keyword-only` (about 2 minutes for Spain), and after `fetch` (not shipped in the prebuilt index). `docs.json` holds each document's Chroma id and the filter fields (`identifier`, `article_num`, `country`, `rank`, `status`); a filter on another field raises `KeyError`. Retrieval scores are in `eval/README.md`.
 
 ### Article parsing (`parser.py`)
 `parse_law` splits a law into `articles` (articles and disposiciones) and `unattached` text (preamble, chapter headings, annexes, signatures). A heading is a line, with or without `#` marks or `**` emphasis, that starts with `Artículo`/`Articulo`/`Art.` or `Disposición adicional|transitoria|final|derogatoria`, followed by a number and then nothing, punctuation, or a capitalised title. Recognised numbers: `36`, `3.º`, `10º`, `54 bis` / `48.bis` / `9 quáter` (and `ter`…`novodecies`, `sexvicies`), `213-1`, `1.1-1`, Roman `IV`, and spelled-out `primero`, `decimoctavo`, `ciento uno`, `único`, `vigésima primera`. Prose such as `Artículo 5 de la Ley…` or `Artículo 99, apartado o).` is not a heading. Neither is anything inside quoted text of another law: a `«` that stays open across paragraphs hides headings until its `»`, a markdown `#` heading, or `QUOTE_SPAN` (60) paragraphs, whichever comes first (unclosed quotes are common in the source). Structural headings (`TÍTULO`, `CAPÍTULO`, `ANEXO`, markdown `#`–`####`, `Dado en…`) end the current article.
