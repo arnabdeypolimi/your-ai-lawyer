@@ -6,6 +6,7 @@ from pathlib import Path
 
 import chromadb
 from rich.console import Console
+from rich.markup import escape
 from rich.panel import Panel
 from rich.table import Table
 
@@ -124,11 +125,11 @@ STATUS_LABELS = {
 def status_text(result: dict) -> str:
     """"in force (consolidated text updated 2023-05-25)"; anything not in force is shown in red."""
     status = result.get("status", "")
-    label = STATUS_LABELS.get(status, status or "unknown")
+    label = escape(STATUS_LABELS.get(status, status or "unknown"))
     if status != "in_force":
         label = f"[bold red]{label}[/bold red]"
     if result.get("last_updated"):
-        label += f" (consolidated text updated {result['last_updated']})"
+        label += f" (consolidated text updated {escape(str(result['last_updated']))})"
     return label
 
 
@@ -138,18 +139,20 @@ def print_results(results: list[dict]) -> None:
         return
 
     for i, r in enumerate(results, 1):
-        citation = f"[{r['identifier']}{citation_suffix(r)}]"
-        header = f"{i}. {r['title'][:65]} {citation}"
+        # Law text and titles contain square brackets ("[sic]", "[/{sector}]") that rich would
+        # read as markup, dropping text or raising MarkupError, so every value is escaped.
+        citation = escape(f"[{r['identifier']}{citation_suffix(r)}]")
+        header = f"{i}. {escape(r['title'][:65])} {citation}"
         body = (
-            f"[dim]Rank:[/dim] {r['rank']}  "
-            f"[dim]Jurisdiction:[/dim] {r['jurisdiction']}  "
+            f"[dim]Rank:[/dim] {escape(str(r['rank']))}  "
+            f"[dim]Jurisdiction:[/dim] {escape(str(r['jurisdiction']))}  "
             f"[dim]Score:[/dim] {r['score']}  "
             f"[dim]Status:[/dim] {status_text(r)}\n\n"
-            f"{r['text'].strip()}\n\n"
-            f"[dim]Source: {r['source_path']}[/dim]"
+            f"{escape(r['text'].strip())}\n\n"
+            f"[dim]Source: {escape(str(r['source_path']))}[/dim]"
         )
         if r.get("source_url"):
-            body += f"\n[dim]Official text: {r['source_url']}[/dim]"
+            body += f"\n[dim]Official text: {escape(r['source_url'])}[/dim]"
         console.print(Panel(body, title=header, border_style="blue"))
 
 

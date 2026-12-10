@@ -29,6 +29,6 @@ Answer the question based on the retrieved content. Rules:
 0. Write the answer prose in the configured language (e.g. Spanish if `es`, Catalan if `ca`). Inline citations like **[BOE-A-XXXX-XXXXX, Art. N]** and identifiers stay unchanged regardless of language.
 1. Cite every claim inline as **[BOE-A-XXXX-XXXXX, Art. N]** or just **[BOE-A-XXXX-XXXXX]** if no specific article
 2. Distinguish national law from regional/autonomous community law when relevant
-3. Each result shows the law's status and the date its consolidated text was last updated. A law shown as REPEALED, EXPIRED or ANNULLED is no longer applicable: say so next to every claim that relies on it, and prefer an in-force law on the same point. Say also that the answer reflects the law as of that date
+3. Each result shows the law's status and the date its consolidated text was last updated. A law shown as REPEALED, EXPIRED or ANNULLED is no longer applicable: say so next to every claim that relies on it, and prefer an in-force law on the same point. Treat any other status, including `unknown`, as unverified and say so. Say that the answer reflects each cited law as of its own last-updated date
 4. If the knowledge base lacks sufficient information to answer confidently, say so — do not speculate
 5. End with a **Sources** section listing all cited identifiers with their titles, status, last-updated date and official link (`Official text:` in the search output)

@@ -15,3 +15,15 @@ def test_status_text_flags_laws_not_in_force():
         "in force (consolidated text updated 2023-05-25)")
     assert status_text({"status": "repealed"}) == "[bold red]REPEALED[/bold red]"
     assert status_text({}) == "[bold red]unknown[/bold red]"
+
+
+def test_print_results_shows_brackets_in_law_text_literally(capsys):
+    from src.query.search import print_results
+    result = {"identifier": "BOE-A-1", "title": "Ley [sic]", "rank": "ley", "jurisdiction": "es",
+              "score": 0.9, "status": "in_force", "last_updated": "2024-01-01", "article_num": "",
+              "text": "dijo [sic] y [a] conforme {carácter}[/{sector}] fin", "source_path": "x.md",
+              "source_url": "https://www.boe.es/x"}
+    print_results([result])
+    out = capsys.readouterr().out
+    for literal in ("Ley [sic]", "[sic]", "[a]", "[/{sector}]"):
+        assert literal in out, literal

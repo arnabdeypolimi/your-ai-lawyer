@@ -101,7 +101,7 @@ def _check_citation(citation, loc: str, index: CitationIndex, problems: list[str
     article = citation.get("article")
     if article is not None:
         if not isinstance(article, (str, int)) or isinstance(article, bool) or not str(article).strip():
-            problems.append(f"{loc}: article must be a non-empty string; leave it out to cite the whole law")
+            problems.append(f"{loc}: article must be a non-empty string or integer; leave it out to cite the whole law")
         elif not index.has_articles():
             problems.append(
                 f"{loc}: {ident} Art. {article} cannot be checked: the raw article index "
