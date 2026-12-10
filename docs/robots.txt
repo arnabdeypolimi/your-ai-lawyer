@@ -21,4 +21,4 @@ Allow: /
 User-agent: Bingbot
 Allow: /
 
-Sitemap: https://arnabdeypolimi.github.io/your-ai-lawyer/sitemap.xml
+Sitemap: https://www.arnabdey.co/your-ai-lawyer/sitemap.xml
