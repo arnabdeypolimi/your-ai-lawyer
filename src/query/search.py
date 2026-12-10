@@ -6,6 +6,7 @@ from pathlib import Path
 
 import chromadb
 from rich.console import Console
+from rich.markup import escape
 from rich.panel import Panel
 from rich.table import Table
 
@@ -61,6 +62,8 @@ def search(
                 "jurisdiction": meta.get("jurisdiction", ""),
                 "rank": meta.get("rank", ""),
                 "status": meta.get("status", ""),
+                "last_updated": meta.get("last_updated", ""),
+                "source_url": meta.get("source_url", ""),
                 "source_path": meta.get("source_path", ""),
                 "article_num": "",
                 "article_label": "",
@@ -83,6 +86,8 @@ def search(
                 "jurisdiction": meta.get("jurisdiction", ""),
                 "rank": meta.get("rank", ""),
                 "status": meta.get("status", ""),
+                "last_updated": meta.get("last_updated", ""),
+                "source_url": meta.get("source_url", ""),
                 "source_path": meta.get("source_path", ""),
                 "article_num": meta.get("article_num", ""),
                 "article_label": meta.get("article_label", ""),
@@ -109,22 +114,45 @@ def citation_suffix(result: dict) -> str:
     return f", {label}" if number in label else f", {label} ({number})"
 
 
+STATUS_LABELS = {
+    "in_force": "in force",
+    "repealed": "REPEALED",
+    "expired": "EXPIRED",
+    "annulled": "ANNULLED",
+}
+
+
+def status_text(result: dict) -> str:
+    """"in force (consolidated text updated 2023-05-25)"; anything not in force is shown in red."""
+    status = result.get("status", "")
+    label = escape(STATUS_LABELS.get(status, status or "unknown"))
+    if status != "in_force":
+        label = f"[bold red]{label}[/bold red]"
+    if result.get("last_updated"):
+        label += f" (consolidated text updated {escape(str(result['last_updated']))})"
+    return label
+
+
 def print_results(results: list[dict]) -> None:
     if not results:
         console.print("[yellow]No results found.[/yellow]")
         return
 
     for i, r in enumerate(results, 1):
-        citation = f"[{r['identifier']}{citation_suffix(r)}]"
-        header = f"{i}. {r['title'][:65]} {citation}"
+        # Law text and titles contain square brackets ("[sic]", "[/{sector}]") that rich would
+        # read as markup, dropping text or raising MarkupError, so every value is escaped.
+        citation = escape(f"[{r['identifier']}{citation_suffix(r)}]")
+        header = f"{i}. {escape(r['title'][:65])} {citation}"
         body = (
-            f"[dim]Rank:[/dim] {r['rank']}  "
-            f"[dim]Jurisdiction:[/dim] {r['jurisdiction']}  "
+            f"[dim]Rank:[/dim] {escape(str(r['rank']))}  "
+            f"[dim]Jurisdiction:[/dim] {escape(str(r['jurisdiction']))}  "
             f"[dim]Score:[/dim] {r['score']}  "
-            f"[dim]Status:[/dim] {r['status']}\n\n"
-            f"{r['text'].strip()}\n\n"
-            f"[dim]Source: {r['source_path']}[/dim]"
+            f"[dim]Status:[/dim] {status_text(r)}\n\n"
+            f"{escape(r['text'].strip())}\n\n"
+            f"[dim]Source: {escape(str(r['source_path']))}[/dim]"
         )
+        if r.get("source_url"):
+            body += f"\n[dim]Official text: {escape(r['source_url'])}[/dim]"
         console.print(Panel(body, title=header, border_style="blue"))
 
 

@@ -154,7 +154,7 @@ def test_blank_or_malformed_article_is_rejected(article):
     review = make_review()
     review["findings"][0]["citations"][0]["article"] = article
     problems = validate(review, IDS, StubIndex())
-    assert "findings[0].citations[0]: article must be a non-empty string; leave it out to cite the whole law" in problems
+    assert "findings[0].citations[0]: article must be a non-empty string or integer; leave it out to cite the whole law" in problems
 
 
 def test_chroma_citation_index_never_matches_a_blank_article_to_preamble_chunks(tmp_path):
