@@ -39,7 +39,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--ipc", type=float, help="yearly IPC change, %%")
     p.add_argument("--igc", type=float, help="yearly Índice de Garantía de Competitividad change, %%")
     p.add_argument("--reference", type=float, help="INE rent reference index (LAU DA 11), %%")
-    p.add_argument("--large-landlord", action="store_true", help="landlord is a gran tenedor")
+    p.add_argument("--large-landlord", action="store_true", help="landlord is a gran tenedor (Ley 12/2023 art. 3.k: >10 residential properties or >1,500 m2)")
     p.add_argument("--new-agreement", action="store_true", help="parties agreed the update anew")
 
     p = sub.add_parser("interest", help="legal interest on a debt (CC art. 1108)")

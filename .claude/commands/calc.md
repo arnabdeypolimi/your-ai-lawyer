@@ -21,7 +21,7 @@ If none fits, say which calculators exist and stop. Do not compute by hand.
 Options per calculator: `uv run python -m src.calc <calculator> --help`. Dates are `YYYY-MM-DD`.
 
 - Ask for any required input the request does not give. Never invent a date or an amount.
-- `rent-update`: ask for the signing date and the index changes (IPC, and IGC for updates due 2022-03-31 to 2023-12-31, or the INE reference index from 2025) and whether the landlord is a large landlord (more than ten urban properties). These figures come from the INE; ask the user for them rather than quoting them from memory.
+- `rent-update`: ask for the signing date and the index changes (IPC, and IGC for updates due 2022-03-31 to 2023-12-31, or the INE reference index from 2025) and whether the landlord is a large landlord: Ley 12/2023 art. 3.k (BOE-A-2023-12203) defines a gran tenedor as an owner of more than ten urban residential properties or more than 1,500 m² of residential floor space (garages and storerooms excluded), or of five or more residential properties in a declared tensioned area where the region has set that lower threshold. These figures come from the INE; ask the user for them rather than quoting them from memory.
 - `deadline`: ask whether it is a court (`court`), administrative (`administrative`) or civil (`civil`) time limit, and for the regional and local holidays of the place, passed as `--holiday YYYY-MM-DD` (one per holiday). If the user does not know them, run without and stress the warning.
 - `dismissal`: the salary is the gross annual pay including pro-rated extra payments.
 

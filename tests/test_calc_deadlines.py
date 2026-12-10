@@ -38,6 +38,16 @@ def test_court_days_before_reform_only_24_and_31_december():
     assert deadline(date(2021, 12, 22), 5).value == date(2021, 12, 30)
 
 
+def test_court_saturdays_counted_before_ley_13_2009():
+    # Before 2010-05-04 LEC art. 130.2 excluded only Sundays, holidays and August.
+    # Notified Thursday 2008-11-13: 14, 15 (Saturday), 17, 18, 19 count; 16 is Sunday.
+    assert deadline(date(2008, 11, 13), 5).value == date(2008, 11, 19)
+    # The same count after the reform skips the Saturday.
+    assert deadline(date(2025, 11, 13), 5).value == date(2025, 11, 20)
+    # 24 December 2009 was still a working day.
+    assert deadline(date(2009, 12, 23), 1).value == date(2009, 12, 24)
+
+
 def test_administrative_counts_august():
     # Ley 39/2015 art. 30.2: August is working; 15 August 2025 is a holiday.
     assert deadline(date(2025, 8, 1), 10, mode="administrative").value == date(2025, 8, 18)

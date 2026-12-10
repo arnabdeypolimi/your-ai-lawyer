@@ -17,12 +17,15 @@ UNITS = ("days", "months", "years")
 # LO 14/2022 (BOE-A-2022-21800), in force 2023-01-12: 24 Dec to 6 Jan non-working for courts.
 # Before it, only 24 and 31 December.
 CHRISTMAS_REFORM = date(2023, 1, 12)
+# Ley 13/2009 (BOE-A-2009-17493), in force 2010-05-04: Saturdays and 24 and 31 December became
+# non-working for courts. Before it, LEC art. 130.2 excluded only Sundays, holidays and August.
+LEY_13_2009 = date(2010, 5, 4)
 
 
 def non_working_reason(day: date, mode: str, extra: set[date]) -> str | None:
     if mode == "civil":
         return None
-    if day.weekday() == 5:
+    if day.weekday() == 5 and (mode != "court" or day >= LEY_13_2009):
         return "Saturday"
     if day.weekday() == 6:
         return "Sunday"
@@ -37,7 +40,7 @@ def non_working_reason(day: date, mode: str, extra: set[date]) -> str | None:
         if day >= CHRISTMAS_REFORM:
             if (day.month == 12 and day.day >= 24) or (day.month == 1 and day.day <= 6):
                 return "24 December to 6 January (LEC art. 130.2)"
-        elif day.month == 12 and day.day in (24, 31):
+        elif day >= LEY_13_2009 and day.month == 12 and day.day in (24, 31):
             return f"{day.day} December (LEC art. 130.2, before LO 14/2022)"
     return None
 
