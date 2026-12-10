@@ -90,10 +90,15 @@ def test_chroma_citation_index(tmp_path):
     index = ChromaCitationIndex(tmp_path / "chroma")
     assert index.has_law("BOE-A-1") and not index.has_law("BOE-A-2")
     assert not index.has_articles()
-    raw.add(ids=["raw:BOE-A-2:art9 bis"], embeddings=[[0.1, 0.2, 0.3]], documents=["x"], metadatas=[{"identifier": "BOE-A-2"}])
+    raw.add(ids=["raw:BOE-A-2:art9bis", "raw:BOE-A-2:artdt4"], embeddings=[[0.1, 0.2, 0.3]] * 2,
+            documents=["x", "y"], metadatas=[{"identifier": "BOE-A-2", "article_num": "9 bis"},
+                                             {"identifier": "BOE-A-2", "article_num": "dt4"}])
     index = ChromaCitationIndex(tmp_path / "chroma")
     assert index.has_law("BOE-A-2") and index.has_articles()
-    assert index.has_article("BOE-A-2", "9 bis") and not index.has_article("BOE-A-2", "9")
+    for cited in ("9 bis", "9bis", "Art. 9 bis", "dt4", "disposición transitoria cuarta"):
+        assert index.has_article("BOE-A-2", cited), cited
+    for cited in ("9", "dt3", "disposición adicional cuarta"):
+        assert not index.has_article("BOE-A-2", cited), cited
 
 
 def test_chroma_citation_index_without_an_index(tmp_path):
@@ -142,3 +147,36 @@ def test_load_review_rejects_non_utf8(tmp_path):
     (tmp_path / "findings.json").write_bytes(b'{"summary": "caf\xe9"}')
     with pytest.raises(FindingsError, match="not valid JSON"):
         load_review(tmp_path / "findings.json")
+
+
+@pytest.mark.parametrize("article", ["", "   ", [], True])
+def test_blank_or_malformed_article_is_rejected(article):
+    review = make_review()
+    review["findings"][0]["citations"][0]["article"] = article
+    problems = validate(review, IDS, StubIndex())
+    assert "findings[0].citations[0]: article must be a non-empty string; leave it out to cite the whole law" in problems
+
+
+def test_chroma_citation_index_never_matches_a_blank_article_to_preamble_chunks(tmp_path):
+    client = chromadb.PersistentClient(path=str(tmp_path / "chroma"))
+    raw = client.get_or_create_collection("raw_chunks", metadata={"hnsw:space": "cosine"})
+    raw.add(ids=["raw:BOE-A-5:chunk0"], embeddings=[[0.1, 0.2, 0.3]], documents=["preamble"],
+            metadatas=[{"identifier": "BOE-A-5", "article_num": "", "source_path": "missing.md"}])
+    index = ChromaCitationIndex(tmp_path / "chroma")
+    for article in ("", "  "):
+        assert not index.has_article("BOE-A-5", article)
+
+
+def test_chroma_citation_index_skips_the_file_scan_for_laws_indexed_by_article(tmp_path, monkeypatch):
+    law = tmp_path / "legalize-es" / "es" / "BOE-A-6.md"
+    law.parent.mkdir(parents=True)
+    law.write_text("Artículo 1. Uno.\n\nArtículo 5 de la Ley 2/2000 dice algo.\n")
+    monkeypatch.setattr(search, "ROOT", tmp_path)
+    client = chromadb.PersistentClient(path=str(tmp_path / "chroma"))
+    raw = client.get_or_create_collection("raw_chunks", metadata={"hnsw:space": "cosine"})
+    raw.add(ids=["raw:BOE-A-6:art1"], embeddings=[[0.1, 0.2, 0.3]], documents=["x"],
+            metadatas=[{"identifier": "BOE-A-6", "article_num": "1", "parser_version": 2,
+                        "source_path": "legalize-es/es/BOE-A-6.md"}])
+    index = ChromaCitationIndex(tmp_path / "chroma")
+    assert index.has_article("BOE-A-6", "1")
+    assert not index.has_article("BOE-A-6", "5")  # the prose line must not count as a heading

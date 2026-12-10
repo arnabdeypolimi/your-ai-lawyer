@@ -55,7 +55,7 @@ uv run python -m src.query.search "<query>" --country <cc> --n 8
 
 - Write the query **in the language of the laws** (Spanish for `es`), using the legal terms a statute would use. The local search matches poorly across languages.
 - If the search says the index was not found, tell the user to run `/index` and stop.
-- For each promising result, read the source before judging. A result whose `Source:` is a raw law file (under `legalize-*/`) is a piece of the law's text: open that file, find the passage, and read the whole article it belongs to, noting the number in its `Artículo N` heading. Most results show only `[BOE-...]` with no article number, so the heading in the file is where the number comes from. A result whose `Source:` is under `knowledge/laws/` is a compiled note: read the note, and if the raw file named in its Source section exists, read the relevant articles there.
+- For each promising result, read the source before judging. A result whose `Source:` is a raw law file (under `legalize-*/`) is a piece of the law's text: open that file, find the passage, and read the whole article it belongs to, noting the number in its `Artículo N` heading. Results from a law's articles show the article in the citation (`[BOE-..., Artículo 36]`, or `[BOE-..., Disposición transitoria cuarta (dt4)]`); results from preambles and annexes show only `[BOE-...]`, so take the number from the heading in the file. A result whose `Source:` is under `knowledge/laws/` is a compiled note: read the note, and if the raw file named in its Source section exists, read the relevant articles there.
 - Note each result's jurisdiction and status. A regional law applies only if the contract is tied to that region.
 
 If you have to stop before the last passage, record the passages you did not reach in `unreviewed`. Never present a partial review as complete.
@@ -97,7 +97,7 @@ Confidence is how sure you are that the clause conflicts with the cited law:
 
 Rules:
 1. Cite only laws you retrieved and read in this run. Nothing from memory. Every identifier is checked against the index and an unknown one is rejected.
-2. Write `article` as the number printed in the law's own heading (`Artículo 9 bis.` -> `"9 bis"`). Leave `article` out when you only have the compiled note. The article is checked against the law's text, and one that is not there is rejected.
+2. Write `article` as the number printed in the law's own heading (`Artículo 9 bis.` -> `"9 bis"`; a disposition as its code, `Disposición transitoria cuarta` -> `"dt4"`). Leave `article` out when you only have the compiled note. The article is checked against the law's text, and one that is not there is rejected.
 3. If the knowledge base has nothing on a point, do not guess: add it to `not_covered`. If no search returned anything useful at all, open the `summary` by saying the knowledge base did not cover this contract.
 4. A law whose status is not `in_force` caps the finding at `medium`, and the comment says the law may be repealed or superseded.
 5. Say whether a cited law is national or regional when it matters.
