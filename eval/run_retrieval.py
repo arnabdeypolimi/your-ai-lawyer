@@ -10,6 +10,7 @@ import argparse
 import json
 from collections import defaultdict
 from pathlib import Path
+from src.store import open_chroma
 
 import chromadb
 
@@ -43,7 +44,7 @@ def check_index(items: list[dict]) -> list[str]:
     """
     if not CHROMA_DIR.exists():
         raise IndexNotReady("Index not found. Run /index first.")
-    client = chromadb.PersistentClient(path=str(CHROMA_DIR))
+    client = open_chroma(CHROMA_DIR)
     names = {c.name for c in client.list_collections()}
     if "raw_chunks" not in names or client.get_collection("raw_chunks").count() == 0:
         raise IndexNotReady("The raw_chunks collection is empty. Run /index first.")

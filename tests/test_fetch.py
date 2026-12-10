@@ -5,6 +5,7 @@ import io
 import json
 import tarfile
 from pathlib import Path
+from src.store import open_chroma
 
 import chromadb
 import pytest
@@ -19,7 +20,7 @@ spec.loader.exec_module(pack_index)
 @pytest.fixture
 def built(tmp_path):
     src = tmp_path / "src"
-    client = chromadb.PersistentClient(path=str(src / "data" / "chroma"))
+    client = open_chroma(src / "data" / "chroma")
     client.get_or_create_collection("raw_chunks").add(ids=["a"], documents=["fianza"], embeddings=[[0.1, 0.2]])
     (src / "knowledge" / "laws").mkdir(parents=True)
     (src / "knowledge" / "laws" / "note.md").write_text("# Note\n")
@@ -41,7 +42,7 @@ def test_fetch_round_trip(built, tmp_path):
     dest.mkdir()
     fetch(str(archive), root=dest)
     assert (dest / "knowledge" / "laws" / "note.md").exists()
-    client = chromadb.PersistentClient(path=str(dest / "data" / "chroma"))
+    client = open_chroma(dest / "data" / "chroma")
     assert client.get_collection("raw_chunks").count() == 1
 
 
@@ -68,7 +69,7 @@ def test_fetch_keeps_existing_notes(built, tmp_path):
 
 def test_pack_leaves_out_obsidian_workspace(tmp_path):
     src = tmp_path / "src"
-    chromadb.PersistentClient(path=str(src / "data" / "chroma")).get_or_create_collection("raw_chunks")
+    open_chroma(src / "data" / "chroma").get_or_create_collection("raw_chunks")
     (src / "knowledge" / ".obsidian").mkdir(parents=True)
     (src / "knowledge" / ".obsidian" / "workspace.json").write_text("{}")
     (src / "knowledge" / ".obsidian" / "app.json").write_text("{}")
@@ -122,7 +123,7 @@ def test_fetch_rejects_paths_outside_index(tmp_path):
 
 def test_fetch_adds_tracker_entries_for_new_laws_only(tmp_path):
     src = tmp_path / "src"
-    chromadb.PersistentClient(path=str(src / "data" / "chroma")).get_or_create_collection("raw_chunks")
+    open_chroma(src / "data" / "chroma").get_or_create_collection("raw_chunks")
     (src / "knowledge" / "laws").mkdir(parents=True)
     (src / "data" / "index.json").write_text(json.dumps({"A": {"status": "compiled"}, "B": {"status": "compiled"}}))
     path, _ = pack_index.pack(src, tmp_path / "dist", "index-es")

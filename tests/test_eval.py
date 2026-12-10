@@ -1,4 +1,5 @@
 from pathlib import Path
+from src.store import open_chroma
 
 import pytest
 
@@ -60,6 +61,6 @@ def test_check_index_fails_on_missing_or_empty_index(tmp_path, monkeypatch):
     monkeypatch.setattr(run_retrieval, "CHROMA_DIR", tmp_path / "chroma")
     with pytest.raises(IndexNotReady, match="Index not found"):
         check_index([])
-    chromadb.PersistentClient(path=str(tmp_path / "chroma")).get_or_create_collection("raw_chunks")
+    open_chroma(tmp_path / "chroma").get_or_create_collection("raw_chunks")
     with pytest.raises(IndexNotReady, match="empty"):
         check_index([])

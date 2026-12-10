@@ -9,6 +9,7 @@ from rich.console import Console
 from rich.markup import escape
 from rich.panel import Panel
 
+from src.store import open_chroma
 from src.query.links import law_url
 
 ROOT = Path(__file__).parents[2]
@@ -35,7 +36,7 @@ def search(
         console.print("[red]Index not found. Run /index first.[/red]")
         sys.exit(1)
 
-    client = chromadb.PersistentClient(path=str(CHROMA_DIR))
+    client = open_chroma(CHROMA_DIR)
     compiled_col, raw_col = _get_collections(client)
 
     where: dict = {}

@@ -2,6 +2,7 @@
 
 import chromadb
 import pytest
+from src.store import open_chroma
 
 from conftest import StubIndex, make_review
 from src.query import search
@@ -83,7 +84,7 @@ def test_load_review_rejects_bad_json(tmp_path):
 
 
 def test_chroma_citation_index(tmp_path):
-    client = chromadb.PersistentClient(path=str(tmp_path / "chroma"))
+    client = open_chroma(tmp_path / "chroma")
     compiled = client.get_or_create_collection("compiled", metadata={"hnsw:space": "cosine"})
     raw = client.get_or_create_collection("raw_chunks", metadata={"hnsw:space": "cosine"})
     compiled.add(ids=["compiled:BOE-A-1"], embeddings=[[0.1, 0.2, 0.3]], documents=["x"], metadatas=[{"identifier": "BOE-A-1"}])
@@ -122,7 +123,7 @@ def test_chroma_citation_index_finds_articles_written_as_plain_lines(tmp_path, m
         "Artículo 621-1.\n\nSeiscientos.\n"
     )
     monkeypatch.setattr(search, "ROOT", tmp_path)
-    client = chromadb.PersistentClient(path=str(tmp_path / "chroma"))
+    client = open_chroma(tmp_path / "chroma")
     raw = client.get_or_create_collection("raw_chunks", metadata={"hnsw:space": "cosine"})
     raw.add(ids=["raw:BOE-A-3:chunk0"], embeddings=[[0.1, 0.2, 0.3]], documents=["x"],
             metadatas=[{"identifier": "BOE-A-3", "source_path": "legalize-es/es-ct/BOE-A-3.md"}])
@@ -158,7 +159,7 @@ def test_blank_or_malformed_article_is_rejected(article):
 
 
 def test_chroma_citation_index_never_matches_a_blank_article_to_preamble_chunks(tmp_path):
-    client = chromadb.PersistentClient(path=str(tmp_path / "chroma"))
+    client = open_chroma(tmp_path / "chroma")
     raw = client.get_or_create_collection("raw_chunks", metadata={"hnsw:space": "cosine"})
     raw.add(ids=["raw:BOE-A-5:chunk0"], embeddings=[[0.1, 0.2, 0.3]], documents=["preamble"],
             metadatas=[{"identifier": "BOE-A-5", "article_num": "", "source_path": "missing.md"}])
@@ -172,7 +173,7 @@ def test_chroma_citation_index_skips_the_file_scan_for_laws_indexed_by_article(t
     law.parent.mkdir(parents=True)
     law.write_text("Artículo 1. Uno.\n\nArtículo 5 de la Ley 2/2000 dice algo.\n")
     monkeypatch.setattr(search, "ROOT", tmp_path)
-    client = chromadb.PersistentClient(path=str(tmp_path / "chroma"))
+    client = open_chroma(tmp_path / "chroma")
     raw = client.get_or_create_collection("raw_chunks", metadata={"hnsw:space": "cosine"})
     raw.add(ids=["raw:BOE-A-6:art1"], embeddings=[[0.1, 0.2, 0.3]], documents=["x"],
             metadatas=[{"identifier": "BOE-A-6", "article_num": "1", "parser_version": 2,
