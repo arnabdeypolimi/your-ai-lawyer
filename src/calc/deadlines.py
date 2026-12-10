@@ -20,12 +20,21 @@ CHRISTMAS_REFORM = date(2023, 1, 12)
 # Ley 13/2009 (BOE-A-2009-17493), in force 2010-05-04: Saturdays and 24 and 31 December became
 # non-working for courts. Before it, LEC art. 130.2 excluded only Sundays, holidays and August.
 LEY_13_2009 = date(2010, 5, 4)
+# LO 19/2003 (BOE-A-2003-23644) already made Saturdays and 24/31 December non-working in LOPJ art. 182
+# from January 2004, while LEC art. 130.2 still counted them until Ley 13/2009. For those dates the
+# helper follows the LEC (the earlier date) and warns.
+LO_19_2003 = date(2004, 1, 15)  # in-force day not in the corpus text; LO published 2003-12-26
+# Ley 39/2015 (BOE-A-2015-10565), in force 2016-10-02: Saturdays non-working for administrative time
+# limits. Before it, Ley 30/1992 art. 48.1 excluded only Sundays and holidays.
+LEY_39_2015 = date(2016, 10, 2)
 
 
 def non_working_reason(day: date, mode: str, extra: set[date]) -> str | None:
     if mode == "civil":
         return None
-    if day.weekday() == 5 and (mode != "court" or day >= LEY_13_2009):
+    if day.weekday() == 5 and (
+        (mode == "court" and day >= LEY_13_2009) or (mode == "administrative" and day >= LEY_39_2015)
+    ):
         return "Saturday"
     if day.weekday() == 6:
         return "Sunday"
@@ -104,6 +113,13 @@ def deadline(notified: date, amount: int, unit: str = "days", mode: str = "court
         "keeps them, and the Monday after a national holiday on a Sunday are not known unless given with "
         "--holiday. A missing holiday can only make this date too early, never too late.",
     ]
+    if mode == "court" and LO_19_2003 <= notified < LEY_13_2009:
+        warnings.append("Between January 2004 and 2010-05-03 LOPJ art. 182 (LO 19/2003) made Saturdays and 24/31 "
+                        "December non-working while LEC art. 130.2 still counted them. This date follows the LEC "
+                        "and may be earlier than the one a court applied.")
+    if mode == "administrative" and notified < LEY_39_2015:
+        warnings.append("Before 2016-10-02 administrative time limits followed Ley 30/1992 art. 48: Saturdays were "
+                        "working days. Applied here.")
     if mode == "court":
         warnings.append("Urgent proceedings count August (LEC art. 131.3, 133.2). Labour-court limits (LRJS art. 43) "
                         "are not covered: August counts for dismissal claims.")

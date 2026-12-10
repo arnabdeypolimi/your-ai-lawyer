@@ -6,6 +6,7 @@ from src.calc.common import LAU, RDL_6_2022, Citation, Result, load_table, money
 
 RDL_7_2019 = date(2019, 3, 6)       # Art. 18.1: update capped by the IPC
 REFERENCE_INDEX_FROM = date(2025, 1, 1)  # LAU DA 11: INE reference index defined before 31 Dec 2024
+LEY_12_2023 = date(2023, 5, 26)
 
 
 def rent_update(rent: float, update_date: date, agreed_change_pct: float, signed: date | None = None,
@@ -21,6 +22,9 @@ def rent_update(rent: float, update_date: date, agreed_change_pct: float, signed
     if signed is None or signed >= RDL_7_2019:
         if ipc_change_pct is not None:
             caps.append((ipc_change_pct, "IPC change (LAU art. 18.1)"))
+            if signed is None:
+                warnings.append("Signing date not given: the IPC cap was applied, which assumes a lease signed on "
+                                "or after 2019-03-06 (art. 18.1). For an older lease the agreed update applies.")
         elif signed is not None:
             warnings.append("Signed on or after 2019-03-06: the update may not exceed the IPC change "
                             "(art. 18.1). Give --ipc to apply that cap.")
@@ -51,6 +55,9 @@ def rent_update(rent: float, update_date: date, agreed_change_pct: float, signed
         citations.append(Citation(LAU, "da11", "INE reference index as the limit for the yearly update"))
         if reference_index_pct is not None:
             caps.append((reference_index_pct, "INE reference index (LAU DA 11)"))
+            if signed is None or signed < LEY_12_2023:
+                warnings.append("The INE reference index cap was applied. Whether it binds leases signed before "
+                                "26 May 2023 is disputed; for such a lease the result may be lower than what is due.")
         else:
             warnings.append("From 2025 the INE publishes a reference index that LAU DA 11 sets as the limit for "
                             "the yearly update; give --reference to apply it. Whether it binds leases signed "

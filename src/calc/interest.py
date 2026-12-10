@@ -44,7 +44,15 @@ def accrue(principal: float, start: date, end: date) -> tuple[float, list[str], 
     return money(total), steps, cites, warnings
 
 
+def _check(amount: float, start: date, end: date, what: str) -> None:
+    if amount < 0:
+        raise ValueError(f"the {what} cannot be negative")
+    if end < start:
+        raise ValueError("the end date is before the start date")
+
+
 def legal_interest(principal: float, start: date, end: date) -> Result:
+    _check(principal, start, end, "principal")
     interest, steps, cites, warnings = accrue(principal, start, end)
     warnings.append("Uses the legal interest rate (CC art. 1108) unless the parties agreed another; "
                     "after a court judgment the rate is two points higher (LEC art. 576), not applied here.")
@@ -62,6 +70,7 @@ def legal_interest(principal: float, start: date, end: date) -> Result:
 def deposit_return(balance: float, keys_returned: date, paid_on: date) -> Result:
     """LAU art. 36.4: the deposit balance earns legal interest once a month has passed since the keys
     were handed back without it being returned."""
+    _check(balance, keys_returned, paid_on, "deposit balance")
     starts = add_months(keys_returned, 1)
     interest, steps, cites, warnings = accrue(balance, starts, paid_on)
     if paid_on <= starts:

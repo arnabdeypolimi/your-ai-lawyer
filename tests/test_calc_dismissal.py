@@ -26,10 +26,10 @@ def test_unfair_capped_at_24_months():
 
 
 def test_unfair_mixed_pre_2012():
-    # 2008-03-01 to 2012-02-11: 48 months × 45/12 = 180 days; 2012-02-12 to 2024-06-30: 149 months × 33/12
-    # = 409.75 days; 589.75 days × 30,000/365.
+    # Whole span 2008-03-01 to 2024-06-30: 196 months. Before 2012-02-12: 48 months (the started
+    # February counts) × 45/12 = 180 days; after: 148 months × 33/12 = 407 days; 587 days × 30,000/365.
     r = severance("unfair", date(2008, 3, 1), date(2024, 6, 30), 30000)
-    assert r.value == round(589.75 * 30000 / 365, 2)
+    assert r.value == round(587 * 30000 / 365, 2)
 
 
 def test_unfair_pre_2012_part_above_720_days_sets_the_cap():
@@ -47,3 +47,10 @@ def test_objective():
 def test_bad_kind():
     with pytest.raises(ValueError):
         severance("disciplinary", date(2022, 1, 1), date(2023, 1, 1), 1)
+
+
+def test_impossible_inputs_are_rejected():
+    with pytest.raises(ValueError):
+        severance("unfair", date(2020, 1, 1), date(2019, 1, 1), 36500)
+    with pytest.raises(ValueError):
+        severance("objective", date(2020, 1, 1), date(2021, 1, 1), -1)

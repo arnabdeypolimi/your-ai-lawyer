@@ -58,3 +58,13 @@ def test_data_table_is_ordered_and_sourced():
     starts = [p["from"] for p in table["periods"]]
     assert starts == sorted(starts)
     assert all(p["source"].startswith("BOE-A-") and 0 < p["rate"] < 10 for p in table["periods"])
+
+
+def test_impossible_inputs_are_rejected():
+    import pytest
+    with pytest.raises(ValueError):
+        legal_interest(-1, date(2024, 1, 1), date(2024, 2, 1))
+    with pytest.raises(ValueError):
+        legal_interest(100, date(2024, 2, 1), date(2024, 1, 1))
+    with pytest.raises(ValueError):
+        deposit_return(100, date(2024, 2, 1), date(2024, 1, 1))

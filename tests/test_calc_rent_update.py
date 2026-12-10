@@ -39,3 +39,13 @@ def test_reference_index_from_2025():
     r = rent_update(1000, date(2025, 6, 1), 2.8, signed=date(2023, 6, 1), ipc_change_pct=2.8, reference_index_pct=2.2)
     assert r.value == 1022.0
     assert any(c.article == "da11" for c in r.citations)
+
+
+def test_disputed_reference_cap_is_flagged():
+    r = rent_update(1000, date(2025, 6, 1), 2.8, signed=date(2020, 6, 1), ipc_change_pct=2.8, reference_index_pct=2.2)
+    assert any("disputed" in w for w in r.warnings)
+
+
+def test_ipc_cap_without_signing_date_is_flagged():
+    r = rent_update(1000, date(2021, 3, 1), 4.5, ipc_change_pct=2.5)
+    assert r.value == 1025.0 and any("assumes a lease signed" in w for w in r.warnings)

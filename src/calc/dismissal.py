@@ -26,6 +26,10 @@ def severance(kind: str, start: date, end: date, annual_salary: float) -> Result
     """kind: 'unfair' (despido improcedente, art. 56.1) or 'objective' (causas objetivas, art. 53.1.b)."""
     if kind not in ("unfair", "objective"):
         raise ValueError("kind must be 'unfair' or 'objective'")
+    if end < start:
+        raise ValueError("the end of service is before its start")
+    if annual_salary <= 0:
+        raise ValueError("the annual salary must be positive")
     daily = annual_salary / 365
     monthly = annual_salary / 12
     steps = [f"Daily salary: {annual_salary:.2f} / 365 = {daily:.4f}"]
@@ -51,8 +55,11 @@ def severance(kind: str, start: date, end: date, annual_salary: float) -> Result
     else:
         citations.append(Citation(ET, "56", "apartado 1: 33 days per year, at most 24 months' pay"))
         if start < REFORM_2012:
-            before = service_months(start, REFORM_2012 - timedelta(days=1))
-            after = service_months(REFORM_2012, end) if end >= REFORM_2012 else 0
+            # Round the whole span once, so the month holding 12 February 2012 is not counted on both
+            # sides; the pre-2012 part keeps its started month (at 45 days) and the rest is after.
+            total = service_months(start, end)
+            before = min(total, service_months(start, min(end, REFORM_2012 - timedelta(days=1))))
+            after = total - before
             days_before = 45 * before / 12
             days_after = 33 * after / 12
             days = days_before + days_after
@@ -64,6 +71,8 @@ def severance(kind: str, start: date, end: date, annual_salary: float) -> Result
                 steps.append(f"Capped at {cap:.2f} days (720 days, or the pre-2012 days if more, never above 42 months' pay)")
                 days = cap
             citations.append(Citation(ET, "dt11", "45 days per year for service before 2012-02-12"))
+            warnings.append("The started month that spans 12 February 2012 is counted once, at 45 days. Some "
+                            "calculations round each period separately; check against the court's method.")
             formula = ("45 days' pay per year before 2012-02-12 + 33 days per year after, pro-rated by months; "
                        "at most 720 days unless the pre-2012 part is larger, never above 42 months' pay")
         else:

@@ -48,6 +48,16 @@ def test_court_saturdays_counted_before_ley_13_2009():
     assert deadline(date(2009, 12, 23), 1).value == date(2009, 12, 24)
 
 
+def test_administrative_saturdays_counted_before_ley_39_2015():
+    # Ley 30/1992 art. 48.1: only Sundays and holidays excluded. 2014-05-01 is a holiday (notification day).
+    assert deadline(date(2014, 5, 1), 10, mode="administrative").value == date(2014, 5, 13)
+
+
+def test_court_warning_between_2004_and_2010():
+    r = deadline(date(2008, 11, 13), 5)
+    assert any("LO 19/2003" in w for w in r.warnings)
+
+
 def test_administrative_counts_august():
     # Ley 39/2015 art. 30.2: August is working; 15 August 2025 is a holiday.
     assert deadline(date(2025, 8, 1), 10, mode="administrative").value == date(2025, 8, 18)

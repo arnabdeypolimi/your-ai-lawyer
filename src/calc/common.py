@@ -70,7 +70,7 @@ class Result:
 
 
 def load_table(name: str) -> dict:
-    return json.loads((DATA_DIR / name).read_text())
+    return json.loads((DATA_DIR / name).read_text(encoding="utf-8"))
 
 
 def parse_date(text: str) -> date:
