@@ -52,12 +52,17 @@ uv run python -m eval.run_retrieval --json out.json  # per-question rows
 | v0.2.0 (old parser) | n/a | not measured | | | ≤ 0.04 | ≤ 0.04 | ≤ 0.04 |
 | v0.4.0 (2026-12-10) | raw, Spain, 655,519 docs | 0.09 | 0.25 | 0.32 | 0.04 | 0.10 | 0.11 |
 | BM25 + law title + prior (2026-12-10) | raw, Spain, 685,216 docs, English vectors unweighted | 0.34 | 0.63 | 0.69 | 0.17 | 0.39 | 0.49 |
+| BM25 + multilingual-e5-small, fused (2026-12-10) | raw, Spain, 685,216 docs | 0.44 | 0.72 | 0.78 | 0.31 | 0.56 | 0.66 |
 
 The v0.4.0 row used vector search only, with ChromaDB's default English model. On a 1,678-law
 sample (all gold laws, the laws that beat them in that run, and random laws), keyword search scored
 article@10 0.56, multilingual-e5-small vectors 0.78, and both fused 0.82. The rank and in-force
 prior was chosen while looking at these questions and adds about 0.02; the other changes have no
 parameters tuned on them.
+
+On the full index the fused search is weakest on civil questions (article@1 0.09): the Código
+Civil competes with many regional and sectoral laws that use the same words. Re-embedding Spain
+(685,216 docs) took 4 h 41 min on a laptop CPU.
 
 The v0.2.0 bound comes from the parser alone: only 3 of the 71 expected articles were
 indexed as articles, so no search could have returned the rest with an article number.
