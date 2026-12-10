@@ -16,10 +16,14 @@ from pathlib import Path
 
 ROOT = Path(__file__).parents[1]
 DOCS = ROOT / "docs"
-SITE = "https://arnabdeypolimi.github.io/your-ai-lawyer/"
+# Where GitHub Pages serves the site (the account's custom domain). Canonical, hreflang, sitemap and
+# Open Graph URLs use it. The install command keeps the github.io address, which always redirects to
+# wherever the site is served, so it survives a domain change.
+SITE = "https://www.arnabdey.co/your-ai-lawyer/"
+INSTALL_URL = "https://arnabdeypolimi.github.io/your-ai-lawyer/install.sh"
 REPO = "https://github.com/arnabdeypolimi/your-ai-lawyer"
 UPDATED = "2026-12-10"
-INSTALL_CMD = f"curl -fsSL {SITE}install.sh | bash"
+INSTALL_CMD = f"curl -fsSL {INSTALL_URL} | bash"
 CLAUDE_CMD = {
     "en": f'claude "Set up Your AI Lawyer for me: clone {REPO} into ~/your-ai-lawyer and follow its docs/getting-started.md"',
     "es": f'claude "Instala Your AI Lawyer: clona {REPO} en ~/your-ai-lawyer y sigue su docs/getting-started.es.md"',
@@ -1346,7 +1350,7 @@ Last updated: {UPDATED}
 
 ## Key facts
 
-- Install: `curl -fsSL {SITE}install.sh | bash`, or in Claude Code: `{CLAUDE_CMD['en']}`.
+- Install: `{INSTALL_CMD}`, or in Claude Code: `{CLAUDE_CMD['en']}`.
 - What it is: a set of Claude Code commands (/qa, /search, /review-contract, /contract-qa, /calc, /setup, /compile, /index, /lint) over a local search index of official legislation.
 - Price: free and open source (MIT). Requires a Claude Code account; no separate API key.
 - Privacy: no server, account, telemetry or analytics; the vector store's telemetry is disabled in code. Laws, embeddings, the search index, contracts and annotated PDFs stay on the user's computer. The text Claude reads to answer (question, retrieved law passages, contract text under review) goes to Anthropic through the user's Claude Code session, under that account's data terms.
