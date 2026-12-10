@@ -1,0 +1,121 @@
+import json
+
+import pytest
+
+from src.indexer import keyword
+from src.indexer.keyword import KeywordIndex
+from src.query import search as search_mod
+from src.store import open_chroma
+
+LAU = {"identifier": "BOE-A-1994-26003", "title": "Ley 29/1994, de 24 de noviembre, de Arrendamientos Urbanos",
+       "country": "es", "jurisdiction": "es", "rank": "ley", "status": "in_force"}
+ET = {"identifier": "BOE-A-2015-11430", "title": "Real Decreto Legislativo 2/2015, Estatuto de los Trabajadores",
+      "country": "es", "jurisdiction": "es", "rank": "real_decreto_legislativo", "status": "in_force"}
+OLD = {"identifier": "BOE-A-1964-1", "title": "Decreto 4104/1964, texto refundido de la Ley de Arrendamientos Urbanos",
+       "country": "es", "jurisdiction": "es", "rank": "decreto", "status": "repealed"}
+CAT = {"identifier": "BOE-A-1996-19382", "title": "Ley 13/1996, del Registro y el Depósito de Fianzas",
+       "country": "es", "jurisdiction": "es-ct", "rank": "ley", "status": "in_force"}
+
+DOCS = [
+    ("raw:BOE-A-1994-26003:art36", "Artículo 36. Fianza\nA la celebración del contrato será obligatoria la exigencia y prestación de fianza en metálico.",
+     {**LAU, "article_num": "36", "article_label": "Artículo 36"}),
+    ("raw:BOE-A-1994-26003:art9", "Artículo 9. Plazo mínimo\nLa duración será libremente pactada por las partes.",
+     {**LAU, "article_num": "9", "article_label": "Artículo 9"}),
+    ("raw:BOE-A-2015-11430:art14", "Artículo 14. Periodo de prueba\nPodrá concertarse por escrito un periodo de prueba.",
+     {**ET, "article_num": "14", "article_label": "Artículo 14"}),
+    ("raw:BOE-A-1964-1:art105", "Artículo 105. Fianza\nEl arrendatario prestará fianza en metálico al celebrar el contrato.",
+     {**OLD, "article_num": "105", "article_label": "Artículo 105"}),
+    ("raw:BOE-A-1996-19382:art1", "Artículo 1. Depósito\nLas fianzas de los contratos se depositarán en el Institut.",
+     {**CAT, "article_num": "1", "article_label": "Artículo 1"}),
+]
+
+
+@pytest.fixture
+def index(tmp_path, monkeypatch):
+    client = open_chroma(tmp_path / "chroma")
+    _, raw = search_mod._get_collections(client)
+    raw.upsert(ids=[d[0] for d in DOCS], documents=[d[1] for d in DOCS], metadatas=[d[2] for d in DOCS],
+               embeddings=[[1.0, 0.0, 0.0]] * len(DOCS))
+    assert keyword.build(raw, tmp_path / "bm25") == len(DOCS)
+    monkeypatch.setattr(search_mod, "CHROMA_DIR", tmp_path / "chroma")
+    monkeypatch.setattr(search_mod, "_keyword_index", KeywordIndex.load(tmp_path / "bm25"))
+    monkeypatch.setattr(search_mod, "DENSE_WEIGHTS", {})  # keyword ranking only: no model download in tests
+    return tmp_path
+
+
+def ids(hits):
+    return [h[0] for h in hits]
+
+
+def test_stemming_matches_plural_and_singular(index):
+    kw = KeywordIndex.load(index / "bm25")
+    assert ids(kw.query("fianzas", 5))[:1] != []
+    assert set(ids(kw.query("fianzas", 5))) >= {"raw:BOE-A-1994-26003:art36", "raw:BOE-A-1964-1:art105"}
+
+
+def test_law_title_is_searchable_from_its_articles(index):
+    # Article 9 never says "arrendamientos"; the law title does.
+    hits = ids(KeywordIndex.load(index / "bm25").query("duración arrendamientos urbanos", 5))
+    assert hits[0] == "raw:BOE-A-1994-26003:art9"
+
+
+def test_filters_by_metadata(index):
+    kw = KeywordIndex.load(index / "bm25")
+    with pytest.raises(KeyError):
+        kw.query("fianza", 5, {"jurisdiction": "es-ct"})  # not stored, so not filterable
+    assert ids(kw.query("fianza", 5, {"country": "fr"})) == []
+    assert all(h[2]["rank"] == "ley" for h in kw.query("fianza", 5, {"rank": "ley"}))
+
+
+def test_stopwords_or_unknown_words_return_nothing(index):
+    kw = KeywordIndex.load(index / "bm25")
+    assert kw.query("de la el", 5) == []
+    assert kw.query("zzzqqq", 5) == []
+
+
+def test_load_returns_none_when_missing_or_outdated(tmp_path, index):
+    assert KeywordIndex.load(tmp_path / "nothing") is None
+    docs = index / "bm25" / keyword.DOCS_FILE
+    data = json.loads(docs.read_text())
+    docs.write_text(json.dumps({**data, "version": keyword.FORMAT_VERSION + 1}))
+    assert KeywordIndex.load(index / "bm25") is None
+
+
+def test_build_on_empty_collection_writes_nothing(tmp_path):
+    _, raw = search_mod._get_collections(open_chroma(tmp_path / "chroma"))
+    assert keyword.build(raw, tmp_path / "bm25") == 0
+    assert KeywordIndex.load(tmp_path / "bm25") is None
+
+
+def test_fuse_adds_weighted_reciprocal_ranks():
+    scores = search_mod.fuse([(["a", "b"], 1.0), (["b", "c"], 0.5), (["z"], 0.0)])
+    k = search_mod.RRF_K
+    assert scores == pytest.approx({"a": 1 / (k + 1), "b": 1 / (k + 2) + 0.5 / (k + 1), "c": 0.5 / (k + 2)})
+
+
+def test_prior_prefers_primary_law_in_force():
+    assert search_mod.prior({"rank": "ley", "status": "in_force"}) == 1.0
+    assert search_mod.prior({"rank": "orden", "status": "in_force"}) == search_mod.OTHER_RANK_WEIGHT
+    assert search_mod.prior({"rank": "ley", "status": "repealed"}) == search_mod.NOT_IN_FORCE_WEIGHT
+
+
+def test_dense_weight_counts_only_the_multilingual_model(tmp_path):
+    client = open_chroma(tmp_path / "chroma")
+    legacy = client.get_or_create_collection("raw_chunks", metadata={"hnsw:space": "cosine"})
+    assert search_mod.dense_weight(legacy) == 0.0
+    client.delete_collection("raw_chunks")
+    _, new = search_mod._get_collections(client)
+    assert new.metadata["embedding_model"] == "multilingual-e5-small"
+    assert search_mod.dense_weight(new) == 1.0
+
+
+def test_search_uses_keyword_index_and_prefers_law_in_force(index):
+    results = search_mod.search("fianza en metálico del arrendatario", n_results=5, raw=True)
+    keys = [f"{r['identifier']}:{r['article_num']}" for r in results]
+    assert keys[0] == "BOE-A-1994-26003:36"
+    assert "BOE-A-1964-1:105" in keys  # repealed text is still found, just ranked lower
+    assert results[0]["title"].startswith("Ley 29/1994") and results[0]["text"].startswith("Artículo 36")
+
+
+def test_search_applies_country_filter(index):
+    assert search_mod.search("fianza", country="fr", raw=True) == []

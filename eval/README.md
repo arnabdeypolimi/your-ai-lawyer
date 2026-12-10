@@ -50,7 +50,14 @@ uv run python -m eval.run_retrieval --json out.json  # per-question rows
 | Version | Index | law@1 | law@5 | law@10 | article@1 | article@5 | article@10 |
 |---|---|---|---|---|---|---|---|
 | v0.2.0 (old parser) | n/a | not measured | | | ≤ 0.04 | ≤ 0.04 | ≤ 0.04 |
-| v0.3.0 | raw, Spain | _pending_ | | | | | |
+| v0.4.0 (2026-12-10) | raw, Spain, 655,519 docs | 0.09 | 0.25 | 0.32 | 0.04 | 0.10 | 0.11 |
+| BM25 + law title + prior (2026-12-10) | raw, Spain, 685,216 docs, English vectors unweighted | 0.34 | 0.63 | 0.69 | 0.17 | 0.39 | 0.49 |
+
+The v0.4.0 row used vector search only, with ChromaDB's default English model. On a 1,678-law
+sample (all gold laws, the laws that beat them in that run, and random laws), keyword search scored
+article@10 0.56, multilingual-e5-small vectors 0.78, and both fused 0.82. The rank and in-force
+prior was chosen while looking at these questions and adds about 0.02; the other changes have no
+parameters tuned on them.
 
 The v0.2.0 bound comes from the parser alone: only 3 of the 71 expected articles were
 indexed as articles, so no search could have returned the rest with an article number.

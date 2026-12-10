@@ -51,7 +51,7 @@ España está lista (12 000+ leyes del BOE). 27 países más están a un `git su
 
 ### Qué se ejecuta dónde
 
-- **Se queda en tu máquina:** las leyes originales, las notas compiladas, los embeddings (un modelo ONNX local) y el índice ChromaDB. No hay servidor, cuenta, telemetría ni analítica; la telemetría anónima de ChromaDB está desactivada en el código (`src/store.py`).
+- **Se queda en tu máquina:** las leyes originales, las notas compiladas, los embeddings (un modelo ONNX multilingüe local, descargado una vez de Hugging Face), el índice ChromaDB y el índice de palabras clave. No hay servidor, cuenta, telemetría ni analítica; la telemetría anónima de ChromaDB está desactivada en el código (`src/store.py`).
 - **Va a Anthropic a través de Claude Code:** el texto legal que lee `/compile`, tus consultas de `/qa` y `/search` junto con los pasajes que recuperan, y el texto de cualquier contrato que pases a `/review-contract` o `/contract-qa`. Se aplican las condiciones de datos de tu cuenta de Claude Code.
 
 Si quieres buscar sin ningún modelo de por medio, ejecútalo directamente: `uv run python -m src.query.search "derecho a la vivienda" --country es`.
@@ -180,7 +180,7 @@ Necesita el índice del paso anterior y solo funciona con PDF con texto. [Revisi
 | `/setup [<código-idioma>] [lawyer\|client]` | Selecciona idioma de salida y público (lenguaje llano para no juristas) |
 | `/compile <jurisdicción> [--limit N] [--rank R] [--force]` | Compila leyes originales en el grafo de conocimiento |
 | `/index [--country X] [--compiled-only] [--raw-only]` | Construye / actualiza el índice vectorial ChromaDB |
-| `/search <consulta> [--country X] [--rank R] [--n N]` | Búsqueda semántica con resultados ordenados |
+| `/search <consulta> [--country X] [--rank R] [--n N]` | Búsqueda por palabras clave y semántica con resultados ordenados |
 | `/qa <pregunta>` | Respuesta RAG con citas en línea |
 | `/lint [--jurisdiction X] [--broken-links]` | Revisión de salud de la base de conocimiento |
 | `/review-contract <pdf> [--country X] [--force]` | Revisa un contrato en PDF contra las leyes; devuelve una copia resaltada |
