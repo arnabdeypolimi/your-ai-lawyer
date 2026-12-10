@@ -233,7 +233,7 @@ Every comment also starts with `[HIGH]`, `[MEDIUM]` or `[LOW]`, so the colour is
 - **It only knows the laws in your index.** A contract with few highlights is not necessarily a sound contract; check the "not covered" list.
 - **Red findings need the raw laws.** Article-level citations are checked against the law files in `legalize-<country>/`. With only compiled notes indexed, findings stop at orange.
 - **Text PDFs only.** Scanned and rotated pages are skipped. There is no OCR.
-- **The tool's own labels are in English** (`[HIGH]`, the summary headings). The review text follows your `/setup` language.
+- **The tool's own labels are in English** (`[HIGH]`, the summary headings). The review text follows your `/setup` language; the rule-based findings are in English or Spanish only.
 - **`*.review/` and `*.reviewed.pdf` are git-ignored; the contract itself is not.** Keep contracts outside this repository, or out of your commits.
 
 ---

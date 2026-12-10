@@ -37,6 +37,7 @@ This runs fixed checks of Spanish residential leases against the LAU (deposit, e
 - `annotate` adds the rule findings to the PDF by itself, marked as rule-based. Do **not** copy them into `findings.json`. A finding of yours on the same passage, citing the same LAU article and quoting the same words, is dropped as a duplicate; a finding of yours about a different problem in that passage is kept.
 - If a fact it printed is wrong (for example it read the deposit from the wrong clause), say so in the `summary` and review that clause yourself.
 - Checks it could not run are listed in the PDF note. Review those clauses yourself as usual.
+- Rule findings are written in English or Spanish only. If the output language is another one, say in the `summary` (in that language) what each rule finding means.
 
 ## Step 3 — Output language and audience
 
@@ -136,7 +137,7 @@ uv run python -m src.contract.annotate "<pdf>"
 
 If the audience is `client`, write `<dir>/<stem>.summary.md` in the output language, for a reader without legal training:
 
-The first line must be exactly `<!-- your-ai-lawyer: contract summary -->`: `extract` only ever deletes a summary that starts with it, so a file of the user's with the same name is left alone. In client mode `--status` reports `incomplete` until this summary exists and is newer than `findings.json`.
+If `<dir>/<stem>.summary.md` already exists and its first line is not that marker, it is the user's own file: do not overwrite it; write the summary to `<dir>/<stem>.yal-summary.md` instead and say so. The first line must be exactly `<!-- your-ai-lawyer: contract summary -->`: `extract` only ever deletes a summary that starts with it, so a file of the user's with the same name is left alone. In client mode `--status` reports `incomplete` until this summary exists and is newer than `findings.json`.
 
 ```markdown
 <!-- your-ai-lawyer: contract summary -->

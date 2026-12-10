@@ -246,7 +246,9 @@ def review_status(pdf: Path) -> str:
         return "incomplete"
     if get_audience() == "client":
         summary = summary_md(pdf)
-        if not (summary.exists() and is_our_summary(summary)) or summary.stat().st_mtime < findings.stat().st_mtime:
+        if summary.exists() and not is_our_summary(summary):
+            return "reviewed"  # a file of the user's with that name: never required, never overwritten
+        if not summary.exists() or summary.stat().st_mtime < findings.stat().st_mtime:
             return "incomplete"  # client mode also needs an up-to-date plain-language summary
     return "reviewed"
 

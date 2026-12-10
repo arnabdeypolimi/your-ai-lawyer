@@ -25,6 +25,7 @@ import sys
 import tarfile
 import tempfile
 import urllib.error
+import urllib.parse
 import urllib.request
 from datetime import datetime
 from pathlib import Path, PurePosixPath
@@ -62,6 +63,34 @@ def _download(url: str, dest: Path) -> str:
     if total and sys.stderr.isatty():
         sys.stderr.write("\n")
     return final
+
+
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, *args, **kwargs):
+        return None
+
+
+def _pin_release(url: str, opener=None) -> str:
+    """Turn `.../releases/latest/download/<file>` into `.../releases/download/<tag>/<file>`.
+
+    Only the first redirect is followed: GitHub then sends release assets on to a signed CDN address
+    whose path cannot be used to find the other parts. Pinning the tag also keeps every part from the
+    same release.
+    """
+    if "/releases/latest/download/" not in url:
+        return url
+    opener = opener or urllib.request.build_opener(_NoRedirect)
+    request = urllib.request.Request(url, method="HEAD", headers={"User-Agent": "your-ai-lawyer-fetch"})
+    try:
+        opener.open(request, timeout=60)
+    except urllib.error.HTTPError as exc:
+        location = exc.headers.get("Location", "") if exc.code in (301, 302, 303, 307, 308) else ""
+        if "/releases/download/" in location:
+            return urllib.parse.urljoin(url, location)
+        if exc.code == 404:
+            raise FetchError(f"No prebuilt index is published at {url} yet. Build it with /index instead.")
+        raise
+    return url
 
 
 def _sha256(path: Path) -> str:
@@ -106,8 +135,9 @@ class _Chain:
 def _download_parts(url: str, tmp: Path) -> list[Path]:
     """Download the manifest and its parts into `tmp` and check every checksum."""
     manifest_path = tmp / "manifest.json"
+    url = _pin_release(url)
     try:
-        final_url = _download(url, manifest_path)
+        _download(url, manifest_path)
     except urllib.error.HTTPError as exc:
         if exc.code == 404:
             raise FetchError(f"No prebuilt index is published at {url} yet. Build it with /index instead.")
@@ -120,7 +150,9 @@ def _download_parts(url: str, tmp: Path) -> list[Path]:
         raise FetchError(f"{url} is not an index manifest.")
     # Parts come from the release the manifest was served from ("latest" resolved once), so a release
     # published during the download cannot mix two indexes.
-    base = final_url.rsplit("/", 1)[0] if "/" in final_url else "."
+    # Parts sit beside the manifest in the same release (the URL is pinned to a tag above). Never use
+    # the address after redirects: for GitHub that is a signed CDN URL, not the release folder.
+    base = url.rsplit("/", 1)[0] if "/" in url else "."
     whole, paths = hashlib.sha256(), []
     for name, size, digest in parts:
         local = tmp / name
@@ -197,8 +229,6 @@ def fetch(url: str, root: Path = ROOT, force: bool = False) -> Path:
         _unpack(_download_parts(url, tmp), staging)
         if not (staging / "data" / "chroma").is_dir():
             raise FetchError("The archive has no data/chroma. Nothing was changed.")
-        added, kept = _merge_missing(staging / "knowledge", root / "knowledge")
-        tracked = sum(_merge_tracker(staging / f, root / f) for f in TRACKER_FILES)
         moved = None
         if chroma.exists():
             moved = chroma.with_name(f"chroma.old-{datetime.now():%Y%m%d-%H%M%S}")
@@ -209,6 +239,9 @@ def fetch(url: str, root: Path = ROOT, force: bool = False) -> Path:
             if moved is not None:
                 moved.rename(chroma)
             raise FetchError(f"Could not move the new index into place ({exc}); the old index was kept.")
+        # Notes and tracker entries only once the index is in place, so a failed swap changes nothing.
+        added, kept = _merge_missing(staging / "knowledge", root / "knowledge")
+        tracked = sum(_merge_tracker(staging / f, root / f) for f in TRACKER_FILES)
     if moved is not None:
         console.print(f"Moved the old index to {moved}", markup=False, highlight=False)
     console.print(f"Compiled notes: {added} added, {kept} existing kept unchanged; tracker entries added: {tracked}.",

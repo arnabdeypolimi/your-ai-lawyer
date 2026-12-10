@@ -451,7 +451,7 @@ def rent_update(ctx: Context) -> list:
         return [finding(rule, p, m.group(0), "high",
             ctx.msg({"en": "Rent update above the IPC", "es": "Actualización de renta superior al IPC"}),
             ctx.msg({"en": "The contract updates the rent by the IPC plus {n} points.",
-                     "es": "El contrato actualiza la renta con el IPC más {n} puntos."}, n=m.group(1)) + ctx.msg(law),
+                     "es": "El contrato actualiza la renta con el IPC más {n} puntos."}, n=_fmt(parse_number(m.group(1)) or 0)) + ctx.msg(law),
             "18")]
     if kind == "greater":
         return [finding(rule, p, m.group(0), "medium",

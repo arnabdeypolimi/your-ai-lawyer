@@ -151,3 +151,47 @@ def test_repack_removes_old_parts(built, tmp_path):
     src = tmp_path / "src"
     pack_index.pack(src, tmp_path / "dist", "index-es", part_bytes=4096)
     assert not stale.exists()
+
+
+class _FakeOpener:
+    def __init__(self, location, code=302):
+        self.location, self.code = location, code
+
+    def open(self, request, timeout=None):
+        import urllib.error
+        from email.message import Message
+        headers = Message()
+        if self.location:
+            headers["Location"] = self.location
+        raise urllib.error.HTTPError(request.full_url, self.code, "redirect", headers, None)
+
+
+def test_latest_is_pinned_to_the_release_tag_not_the_cdn():
+    from src.indexer.fetch import _pin_release
+    latest = "https://github.com/o/r/releases/latest/download/index-es.json"
+    pinned = _pin_release(latest, _FakeOpener("https://github.com/o/r/releases/download/v0.4.0/index-es.json"))
+    assert pinned == "https://github.com/o/r/releases/download/v0.4.0/index-es.json"
+    assert pinned.rsplit("/", 1)[0].endswith("/releases/download/v0.4.0")
+
+
+def test_missing_release_gives_clear_error():
+    from src.indexer.fetch import _pin_release
+    with pytest.raises(FetchError, match="No prebuilt index"):
+        _pin_release("https://github.com/o/r/releases/latest/download/index-es.json", _FakeOpener("", 404))
+
+
+def test_failed_swap_adds_no_notes(built, tmp_path, monkeypatch):
+    from pathlib import Path as P
+    path, _ = built
+    dest = tmp_path / "clone"
+    real_rename = P.rename
+
+    def flaky(self, target):
+        if str(target).endswith("data/chroma") and ".fetch-" in str(self):
+            raise OSError("disk full")
+        return real_rename(self, target)
+
+    monkeypatch.setattr(P, "rename", flaky)
+    with pytest.raises(FetchError, match="old index was kept"):
+        fetch(str(path), root=dest)
+    assert not (dest / "knowledge" / "laws" / "note.md").exists()

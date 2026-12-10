@@ -300,3 +300,10 @@ def test_a_markdown_heading_ends_an_unclosed_quote(tmp_path):
 def test_more_heading_variants(tmp_path, heading, number):
     doc = _write(tmp_path, f"---\nidentifier: V\n---\n{heading}\n\nTexto.\n")
     assert numbers(doc) == [number]
+
+
+def test_normalize_article_ref_without_space_after_dot():
+    from src.compiler.parser import normalize_article_ref
+    assert normalize_article_ref("Art.36") == "36"
+    assert normalize_article_ref("art36") == "36"
+    assert normalize_article_ref("Artículo 36") == "36"

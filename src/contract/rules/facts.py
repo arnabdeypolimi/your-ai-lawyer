@@ -129,7 +129,11 @@ _OTHER_USE = re.compile(
 )
 
 
-_PROHIBITED = re.compile(r"prohib|no\s+podr[aá]|queda\s+excluid|en\s+ning[uú]n\s+caso|no\s+se\s+permit", re.IGNORECASE)
+_PROHIBITED = re.compile(
+    r"prohib|no\s+podr[aá]|queda\s+excluid|en\s+ning[uú]n\s+caso|no\s+se\s+permit|se\s+obliga\s+a\s+no"
+    r"|abstener|no\s+(?:\w+\s+){0,3}?destin|no\s+(?:est[aá]|ser[aá])\s+permitid|excluye|salvo\s+autorizaci[oó]n",
+    re.IGNORECASE,
+)
 
 
 def _use(sents) -> Fact | None:
