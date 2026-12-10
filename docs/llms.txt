@@ -22,10 +22,10 @@ Last updated: 2026-12-10
 
 ## Pages
 
-- [Home (English)](https://arnabdeypolimi.github.io/your-ai-lawyer/)
-- [Inicio (español)](https://arnabdeypolimi.github.io/your-ai-lawyer/es/)
-- [Documentation](https://arnabdeypolimi.github.io/your-ai-lawyer/documentation/)
-- [Documentación](https://arnabdeypolimi.github.io/your-ai-lawyer/es/documentation/)
+- [Home (English)](https://www.arnabdey.co/your-ai-lawyer/)
+- [Inicio (español)](https://www.arnabdey.co/your-ai-lawyer/es/)
+- [Documentation](https://www.arnabdey.co/your-ai-lawyer/documentation/)
+- [Documentación](https://www.arnabdey.co/your-ai-lawyer/es/documentation/)
 - [Source code](https://github.com/arnabdeypolimi/your-ai-lawyer)
 - [Lease check specification](https://github.com/arnabdeypolimi/your-ai-lawyer/blob/main/docs/rules/lau.md)
 - [Calculator specification](https://github.com/arnabdeypolimi/your-ai-lawyer/blob/main/docs/rules/calc.md)

@@ -134,5 +134,5 @@ printf '    claude\n\n'
 printf '  Then, inside Claude Code:\n\n'
 printf '    /setup es client        %s# answer language, and plain language for non-lawyers%s\n' "$D" "$N"
 printf '    /qa ¿Puede el casero quedarse la fianza?\n\n'
-printf '  %sDocumentation: https://arnabdeypolimi.github.io/your-ai-lawyer/documentation/%s\n' "$D" "$N"
+printf '  %sDocumentation: https://www.arnabdey.co/your-ai-lawyer/documentation/%s\n' "$D" "$N"
 printf '  %sNot legal advice: check every answer against the official text.%s\n' "$D" "$N"
