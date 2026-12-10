@@ -22,14 +22,15 @@ def built(tmp_path):
     client.get_or_create_collection("raw_chunks").add(ids=["a"], documents=["fianza"], embeddings=[[0.1, 0.2]])
     (src / "knowledge" / "laws").mkdir(parents=True)
     (src / "knowledge" / "laws" / "note.md").write_text("# Note\n")
-    archive, manifest = pack_index.pack(src, tmp_path / "dist", "index-es")
-    return archive, manifest
+    # Tiny parts so the test covers splitting and joining.
+    return pack_index.pack(src, tmp_path / "dist", "index-es", part_bytes=4096)
 
 
-def test_pack_writes_archive_checksum_and_manifest(built):
-    archive, manifest = built
-    assert archive.exists()
-    assert (archive.parent / "index-es.tar.gz.sha256").read_text().startswith(manifest["sha256"])
+def test_pack_writes_manifest_and_parts(built):
+    path, manifest = built
+    assert len(manifest["parts"]) > 1
+    assert all((path.parent / p["file"]).stat().st_size <= 4096 for p in manifest["parts"])
+    assert not (path.parent / "index-es.tar.gz").exists()
     assert manifest["collections"] == {"raw_chunks": 1}
 
 
@@ -54,11 +55,12 @@ def test_fetch_refuses_existing_index_without_force(built, tmp_path):
     assert list((dest / "data").glob("chroma.old-*/old"))  # moved aside, not deleted
 
 
-def test_fetch_rejects_bad_checksum(built, tmp_path):
-    archive, _ = built
-    (archive.parent / (archive.name + ".sha256")).write_text("0" * 64 + "  x\n")
+def test_fetch_rejects_corrupt_part(built, tmp_path):
+    path, manifest = built
+    part = path.parent / manifest["parts"][0]["file"]
+    part.write_bytes(b"x" + part.read_bytes()[1:])
     with pytest.raises(FetchError, match="Checksum mismatch"):
-        fetch(str(archive), root=tmp_path / "clone")
+        fetch(str(path), root=tmp_path / "clone")
 
 
 def test_fetch_rejects_paths_outside_index(tmp_path):
@@ -69,6 +71,12 @@ def test_fetch_rejects_paths_outside_index(tmp_path):
         info.size = len(data)
         tar.addfile(info, io.BytesIO(data))
     import hashlib
-    (tmp_path / "evil.tar.gz.sha256").write_text(hashlib.sha256(archive.read_bytes()).hexdigest() + "\n")
+    import json
+    data = archive.read_bytes()
+    part = tmp_path / "evil.tar.gz.part00"
+    part.write_bytes(data)
+    digest = hashlib.sha256(data).hexdigest()
+    manifest = tmp_path / "evil.json"
+    manifest.write_text(json.dumps({"sha256": digest, "parts": [{"file": part.name, "bytes": len(data), "sha256": digest}]}))
     with pytest.raises(FetchError, match="Unexpected path"):
-        fetch(str(archive), root=tmp_path / "clone")
+        fetch(str(manifest), root=tmp_path / "clone")

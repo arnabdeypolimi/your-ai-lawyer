@@ -50,8 +50,8 @@ uv run python -m eval.run_rules                               # rule precision/r
 uv run python -m src.compiler.jurisdictions es
 uv run python -m src.calc deadline --notified 2025-07-25 --amount 20 [--mode court|administrative|civil] [--holiday YYYY-MM-DD]
 uv run python -m src.calc {deposit|interest|rent-update|dismissal} --help
-uv run python -m src.indexer.fetch [--url <archive>] [--force]  # download a prebuilt index (checks sha256)
-uv run python scripts/pack_index.py [--out dist]              # pack data/chroma + knowledge for a release
+uv run python -m src.indexer.fetch [--url <archive>] [--force]  # download a prebuilt index (manifest + <2 GB parts, sha256-checked)
+uv run python scripts/pack_index.py [--out dist]              # pack data/chroma + knowledge into release-sized parts
 uv run pytest                                                 # run the test suite
 ```
 

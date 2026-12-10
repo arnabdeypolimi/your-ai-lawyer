@@ -30,8 +30,8 @@ git submodule update --init --recursive    # las leyes españolas, menos de 1 GB
 uv run python -m src.indexer.fetch
 ```
 
-Descarga `index-es.tar.gz` de la última versión, comprueba su suma SHA-256 y lo descomprime en
-`data/chroma/` y `knowledge/`. Si ya tienes un índice, se detiene; `--force` mueve antes el anterior a
+Descarga el índice de la última versión (en partes de menos de 2 GB), comprueba cada suma SHA-256 y
+lo descomprime en `data/chroma/` y `knowledge/`. Si ya tienes un índice, se detiene; `--force` mueve antes el anterior a
 `data/chroma.old-<fecha>`.
 
 **Lento: constrúyelo tú.** Dentro de Claude Code ejecuta `/index`, o:

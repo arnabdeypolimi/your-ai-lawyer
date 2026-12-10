@@ -3,13 +3,15 @@
     uv run python -m src.indexer.fetch                 # latest release of this repository
     uv run python -m src.indexer.fetch --url <archive URL or path> [--force]
 
-Downloads <name>.tar.gz and its .sha256 file, checks the checksum, and unpacks data/chroma/ and
+Downloads the manifest <name>.json, then each archive part it lists (GitHub limits a release asset
+to 2 GiB), checks every part's and the whole archive's SHA-256, and unpacks data/chroma/ and
 knowledge/ into the repository. An existing data/chroma is kept unless --force, which moves it to
 data/chroma.old-<timestamp> (nothing is deleted).
 """
 
 import argparse
 import hashlib
+import json
 import shutil
 import sys
 import tarfile
@@ -21,7 +23,7 @@ from pathlib import Path
 from rich.console import Console
 
 ROOT = Path(__file__).parents[2]
-RELEASE_URL = "https://github.com/arnabdeypolimi/your-ai-lawyer/releases/latest/download/index-es.tar.gz"
+RELEASE_URL = "https://github.com/arnabdeypolimi/your-ai-lawyer/releases/latest/download/index-es.json"
 ALLOWED = ("data/chroma", "knowledge")
 
 console = Console()
@@ -69,15 +71,29 @@ def fetch(url: str, root: Path = ROOT, force: bool = False) -> Path:
     if chroma.exists() and any(chroma.iterdir()) and not force:
         raise FetchError(f"{chroma} already exists. Use --force to move it aside and replace it.")
     with tempfile.TemporaryDirectory() as tmp:
+        manifest_path = Path(tmp) / "manifest.json"
+        _download(url, manifest_path)
+        try:
+            manifest = json.loads(manifest_path.read_text())
+            parts = manifest["parts"]
+        except (ValueError, KeyError, TypeError):
+            raise FetchError(f"{url} is not an index manifest.")
+        base = url.rsplit("/", 1)[0] if "/" in url else "."
         archive = Path(tmp) / "index.tar.gz"
-        checksum = Path(tmp) / "index.sha256"
-        console.print(f"Downloading {url}", markup=False, highlight=False)
-        _download(url, archive)
-        _download(url + ".sha256", checksum)
-        expected = checksum.read_text().split()[0].strip().lower()
+        with archive.open("wb") as out:
+            for part in parts:
+                name = Path(part["file"]).name
+                local = Path(tmp) / name
+                console.print(f"Downloading {name} ({part['bytes'] / 1e9:.2f} GB)", markup=False, highlight=False)
+                _download(f"{base}/{name}", local)
+                if _sha256(local) != part["sha256"]:
+                    raise FetchError(f"Checksum mismatch in {name}. Not unpacked; run the fetch again.")
+                with local.open("rb") as f:
+                    shutil.copyfileobj(f, out)
+                local.unlink()
         actual = _sha256(archive)
-        if actual != expected:
-            raise FetchError(f"Checksum mismatch: expected {expected}, got {actual}. Not unpacked.")
+        if actual != manifest["sha256"]:
+            raise FetchError(f"Checksum mismatch: expected {manifest['sha256']}, got {actual}. Not unpacked.")
         with tarfile.open(archive, "r:gz") as tar:
             _check_members(tar)
             if chroma.exists():
@@ -90,7 +106,7 @@ def fetch(url: str, root: Path = ROOT, force: bool = False) -> Path:
 
 def main() -> None:
     parser = argparse.ArgumentParser(prog="fetch")
-    parser.add_argument("--url", default=RELEASE_URL, help="archive URL or local path (its .sha256 must sit beside it)")
+    parser.add_argument("--url", default=RELEASE_URL, help="manifest URL or local path (the parts must sit beside it)")
     parser.add_argument("--force", action="store_true", help="replace an existing data/chroma (moved aside, not deleted)")
     args = parser.parse_args()
     try:

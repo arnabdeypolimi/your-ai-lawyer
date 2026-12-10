@@ -30,8 +30,8 @@ git submodule update --init --recursive    # the Spanish laws, under 1 GB
 uv run python -m src.indexer.fetch
 ```
 
-It downloads `index-es.tar.gz` from the latest release, checks its SHA-256 checksum and unpacks it
-into `data/chroma/` and `knowledge/`. If you already have an index, it stops; `--force` moves the old
+It downloads the index from the latest release (in parts of under 2 GB), checks every SHA-256
+checksum and unpacks it into `data/chroma/` and `knowledge/`. If you already have an index, it stops; `--force` moves the old
 one to `data/chroma.old-<date>` first.
 
 **Slow: build it yourself.** Inside Claude Code run `/index`, or:
