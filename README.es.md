@@ -48,14 +48,42 @@ España está lista (12 000+ leyes del BOE). 27 países más están a un `git su
 
 ### Qué se ejecuta dónde
 
-- **Se queda en tu máquina:** las leyes originales, las notas compiladas, los embeddings (un modelo ONNX local) y el índice ChromaDB.
+- **Se queda en tu máquina:** las leyes originales, las notas compiladas, los embeddings (un modelo ONNX local) y el índice ChromaDB. No hay servidor, cuenta, telemetría ni analítica; la telemetría anónima de ChromaDB está desactivada en el código (`src/store.py`).
 - **Va a Anthropic a través de Claude Code:** el texto legal que lee `/compile`, tus consultas de `/qa` y `/search` junto con los pasajes que recuperan, y el texto de cualquier contrato que pases a `/review-contract` o `/contract-qa`. Se aplican las condiciones de datos de tu cuenta de Claude Code.
 
 Si quieres buscar sin ningún modelo de por medio, ejecútalo directamente: `uv run python -m src.query.search "derecho a la vivienda" --country es`.
 
+### Para qué sirve y para qué no
+
+**Sirve para:** encontrar las leyes y artículos españoles sobre una cuestión, una primera revisión de un contrato (sobre todo un arrendamiento de vivienda) para saber qué cláusulas mirar, y los cálculos habituales que las acompañan (intereses de la fianza, actualización de renta, indemnización por despido, plazos).
+
+**No sirve para:** asesorar sobre tu caso concreto, presentar nada ante un juzgado o una administración sin revisión de un abogado, jurisprudencia (aún no hay sentencias indexadas) ni leyes que no estén en el índice. No conoce los hechos que no le cuentes, y un contrato sin resaltados no es un contrato correcto.
+
+**Cómo comprobar una respuesta.** La Abogacía Española pide tratar la IA como una función auxiliar bajo supervisión humana, contrastar siempre sus resultados con fuentes jurídicas fiables antes de usarlos y mantener toda la responsabilidad sobre el trabajo ([circular del CGAE, abril de 2026](https://www.abogacia.es/actualidad/noticias/la-abogacia-espanola-advierte-de-los-riesgos-de-usar-la-ia-generativa-en-textos-profesionales/); [decálogo del CGAE, mayo de 2026](https://www.abogacia.es/actualidad/noticias/la-abogacia-espanola-lanza-un-decalogo-sobre-el-uso-etico-de-la-ia-en-la-practica-juridica/)). Con esta herramienta:
+
+1. Abre cada ley citada con su enlace oficial y lee el artículo. Comprueba que dice lo que afirma la respuesta.
+2. Revisa el estado y la fecha de actualización de cada ley. Una ley derogada o un texto consolidado antiguo puede no valer hoy.
+3. Revisa la normativa autonómica cuando los hechos estén ligados a una comunidad; puede no estar en el índice.
+4. En un cálculo, comprueba cada dato y las advertencias de «Check:», y rehaz cualquier cifra que vayas a presentar.
+5. Anota cuándo y para qué usaste la herramienta, e informa a tu cliente cuando hayan intervenido herramientas automatizadas.
+
 ---
 
 ## Inicio Rápido
+
+**Con un comando** (macOS, Linux, WSL). Comprueba git, uv y Claude Code, clona en `~/your-ai-lawyer`, descarga las leyes y las dependencias, y el índice ya hecho cuando esté publicado ([lee el script](docs/install.sh)):
+
+```bash
+curl -fsSL https://arnabdeypolimi.github.io/your-ai-lawyer/install.sh | bash
+```
+
+O deja que tu propio Claude Code lo instale, pidiendo permiso antes de cada paso:
+
+```bash
+claude "Instala Your AI Lawyer: clona https://github.com/arnabdeypolimi/your-ai-lawyer en ~/your-ai-lawyer y sigue su docs/getting-started.es.md"
+```
+
+¿Primera vez? [docs/getting-started.es.md](docs/getting-started.es.md) lo explica paso a paso, incluida la descarga de un índice precompilado en lugar de construirlo (`uv run python -m src.indexer.fetch`).
 
 ### Instalación
 
@@ -83,6 +111,13 @@ claude .
 De serie: `en`, `es`, `ca`, `fr`, `it`, `de`, `pt`. Cualquier otro código BCP-47 también funciona, simplemente se pasa al modelo tal cual.
 
 La elección se guarda en `.claude/settings.json` como `env.OUTPUT_LANGUAGE`. Los nuevos `/compile` y las respuestas de `/qa` lo recogen al momento. Las notas ya compiladas se quedan en el idioma en el que se escribieron — es a propósito. Cambia el ajuste, ejecuta `/compile <jurisdicción> --force` y las reescribes.
+
+`/setup` también pregunta quién lee las respuestas (`/setup es client` fija ambas cosas):
+
+- `lawyer` (por defecto): registro jurídico, citas en línea.
+- `client`: lenguaje llano para personas sin formación jurídica. `/qa` y `/contract-qa` responden con una respuesta breve, qué significa para ti, qué puedes hacer, cuándo acudir a un abogado y las fuentes al final. `/review-contract` añade una línea «In plain words» a cada hallazgo y escribe `lease.summary.md` junto al contrato.
+
+Se guarda como `env.YAL_AUDIENCE` (`uv run python -m src.config set_audience client`).
 
 ### Compilar algunas leyes
 
@@ -139,7 +174,7 @@ Necesita el índice del paso anterior y solo funciona con PDF con texto. [Revisi
 
 | Comando | Descripción |
 |---------|-------------|
-| `/setup [<código-idioma>]` | Selecciona idioma de salida para notas compiladas y `/qa` |
+| `/setup [<código-idioma>] [lawyer\|client]` | Selecciona idioma de salida y público (lenguaje llano para no juristas) |
 | `/compile <jurisdicción> [--limit N] [--rank R] [--force]` | Compila leyes originales en el grafo de conocimiento |
 | `/index [--country X] [--compiled-only] [--raw-only]` | Construye / actualiza el índice vectorial ChromaDB |
 | `/search <consulta> [--country X] [--rank R] [--n N]` | Búsqueda semántica con resultados ordenados |
@@ -147,6 +182,7 @@ Necesita el índice del paso anterior y solo funciona con PDF con texto. [Revisi
 | `/lint [--jurisdiction X] [--broken-links]` | Revisión de salud de la base de conocimiento |
 | `/review-contract <pdf> [--country X] [--force]` | Revisa un contrato en PDF contra las leyes; devuelve una copia resaltada |
 | `/contract-qa <pdf> <pregunta>` | Preguntas de seguimiento sobre un contrato ya revisado |
+| `/calc <petición>` | Calculadoras: devolución de fianza con intereses, actualización de renta, interés legal, plazos (orientativo, a comprobar), indemnización por despido. Muestra fórmula, datos y artículos ([fuentes](docs/rules/calc.md)) |
 
 Códigos regionales de España: `es` para nacional, más `es-ct`, `es-md`, `es-an`, `es-pv`, `es-ga`, `es-vc`, `es-ib`, `es-ar`, `es-cn`, `es-cl`, `es-cm`, `es-cb`, `es-as`, `es-ri`, `es-nc`, `es-mc` para las 17 comunidades autónomas.
 
@@ -163,6 +199,8 @@ Códigos regionales de España: `es` para nacional, más `es-ct`, `es-md`, `es-a
 
 Claude lee el contrato cláusula a cláusula, busca en el índice la ley aplicable a cada punto, lee el artículo y anota dónde chocan.
 
+En un arrendamiento de vivienda español se aplican además **reglas fijas**: fianza y garantías adicionales (art. 36 LAU), gastos de gestión inmobiliaria (art. 20.1), pago anticipado de más de una mensualidad (art. 17.2), renuncia a la prórroga obligatoria (arts. 6 y 9), penalizaciones por desistimiento (art. 11) y actualizaciones de renta por encima del IPC (art. 18). Cada regla lee los datos que necesita (renta, fianza, duración, fecha de firma, tipo de arrendador) y aplica la redacción de la ley vigente en la fecha de firma. Si falta un dato, la regla aparece como «no aplicada» en lugar de suponerlo. Los hallazgos de las reglas llevan la marca `rule-based check` en su comentario. Los umbrales y sus fuentes en el BOE están en [`docs/rules/lau.md`](docs/rules/lau.md).
+
 ### Qué recibes
 
 | Archivo | Contenido |
@@ -170,6 +208,8 @@ Claude lee el contrato cláusula a cláusula, busca en el índice la ley aplicab
 | `lease.reviewed.pdf` | Una copia del contrato con un resaltado por hallazgo. Cada resaltado lleva un comentario: el problema, la explicación y la cita. En la esquina superior derecha de la página 1 va adjunta una nota de resumen, que se ve como un pequeño cuadrado azul |
 | `lease.review/findings.json` | La revisión en sí: hallazgos, términos que faltan y temas que la base de conocimiento no cubre |
 | `lease.review/passages.txt` | El contrato dividido en pasajes numerados, a los que se refieren los hallazgos y `/contract-qa` (`[¶14, p.2]`) |
+| `lease.summary.md` | Solo en modo `client`: resumen en lenguaje llano (qué se encontró, qué hacer, cuándo acudir a un abogado). Ignorado por git |
+| `lease.review/rules.json` | Los datos que leyeron las reglas fijas y sus hallazgos (como referencia; el PDF los recalcula) |
 
 ### Qué significan los colores
 
@@ -193,7 +233,7 @@ Cada comentario empieza además por `[HIGH]`, `[MEDIUM]` o `[LOW]`, así que el 
 - **Solo conoce las leyes que tengas en el índice.** Un contrato con pocos resaltados no es necesariamente un contrato correcto; revisa la lista de temas no cubiertos.
 - **Los hallazgos en rojo necesitan las leyes originales.** Las citas a artículos se comprueban contra los archivos de ley en `legalize-<país>/`. Si solo están indexadas las notas compiladas, los hallazgos se quedan en naranja.
 - **Solo PDF con texto.** Las páginas escaneadas y las giradas se omiten. No hay OCR.
-- **Las etiquetas de la herramienta están en inglés** (`[HIGH]`, los encabezados del resumen). El texto de la revisión sigue el idioma de `/setup`.
+- **Las etiquetas de la herramienta están en inglés** (`[HIGH]`, los encabezados del resumen). El texto de la revisión sigue el idioma de `/setup`; los hallazgos de las reglas fijas solo están en inglés o español.
 - **`*.review/` y `*.reviewed.pdf` están en `.gitignore`; el contrato no.** Guarda los contratos fuera de este repositorio, o fuera de tus commits.
 
 ---

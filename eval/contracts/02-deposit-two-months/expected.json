@@ -1,0 +1,13 @@
+{
+  "note": "",
+  "facts": {
+    "deposit_months": 2,
+    "term_months": 12
+  },
+  "flags": [
+    {
+      "rule": "lau.deposit",
+      "passage": 11
+    }
+  ]
+}

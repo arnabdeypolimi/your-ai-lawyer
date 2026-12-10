@@ -48,14 +48,42 @@ Spain is wired up (12,000+ laws from the BOE). 27 more countries are one `git su
 
 ### What runs where
 
-- **Stays on your machine:** the raw laws, the compiled notes, the embeddings (a local ONNX model) and the ChromaDB index.
+- **Stays on your machine:** the raw laws, the compiled notes, the embeddings (a local ONNX model) and the ChromaDB index. There is no server, account, telemetry or analytics; ChromaDB's own anonymous telemetry is switched off in code (`src/store.py`).
 - **Goes to Anthropic through Claude Code:** the law text `/compile` reads, your `/qa` and `/search` queries along with the passages they pull up, and the text of any contract you pass to `/review-contract` or `/contract-qa`. Whatever data terms apply to your Claude Code account apply here.
 
 If you want a search with no model in the loop, run it directly: `uv run python -m src.query.search "right to housing" --country es`.
 
+### What it is for, and what it is not for
+
+**For:** finding the Spanish laws and articles on a question, a first pass over a contract (above all a residential lease) to see which clauses to look at, and the routine sums around them (deposit interest, rent updates, dismissal compensation, time limits).
+
+**Not for:** advice on your particular case, filing anything with a court or an authority without a lawyer's review, case law (no judgments are indexed yet), or laws outside the index. It does not know the facts you leave out, and a contract with no highlights is not a sound contract.
+
+**How to check an answer.** The Spanish bar council asks lawyers to treat AI as an aid under human supervision, to check every output against reliable legal sources before using it, and to keep full responsibility for the work ([CGAE circular, April 2026](https://www.abogacia.es/actualidad/noticias/la-abogacia-espanola-advierte-de-los-riesgos-de-usar-la-ia-generativa-en-textos-profesionales/); [CGAE decálogo, May 2026](https://www.abogacia.es/actualidad/noticias/la-abogacia-espanola-lanza-un-decalogo-sobre-el-uso-etico-de-la-ia-en-la-practica-juridica/)). With this tool:
+
+1. Open every cited law with its official link and read the article itself. Check the citation says what the answer says.
+2. Check the status and last-updated date shown with each law. A repealed law or an old consolidated text can be wrong today.
+3. Check regional law where the facts are tied to a region; the index may not hold it.
+4. For a calculation, check every input and the warnings under "Check:", and recompute anything that will be filed.
+5. Note when and for what you used the tool, and tell your client when automated tools were involved.
+
 ---
 
 ## Quick Start
+
+**One command** (macOS, Linux, WSL). It checks for git, uv and Claude Code, clones into `~/your-ai-lawyer`, downloads the laws and dependencies, and fetches the prebuilt index when one is published ([read the script](docs/install.sh)):
+
+```bash
+curl -fsSL https://arnabdeypolimi.github.io/your-ai-lawyer/install.sh | bash
+```
+
+Or let your own Claude Code set it up, asking before each step:
+
+```bash
+claude "Set up Your AI Lawyer for me: clone https://github.com/arnabdeypolimi/your-ai-lawyer into ~/your-ai-lawyer and follow its docs/getting-started.md"
+```
+
+New here? [docs/getting-started.md](docs/getting-started.md) walks through everything step by step, including downloading a prebuilt index instead of building it (`uv run python -m src.indexer.fetch`).
 
 ### Install
 
@@ -83,6 +111,13 @@ claude .
 Built-in: `en`, `es`, `ca`, `fr`, `it`, `de`, `pt`. Any other BCP-47 code works too, it just goes straight to the model.
 
 The choice lives in `.claude/settings.json` as `env.OUTPUT_LANGUAGE`. New `/compile` runs and `/qa` answers pick it up immediately. Existing notes stay in whatever language they were compiled in, which is deliberate — change the setting, run `/compile <jurisdiction> --force`, and you'll rewrite them.
+
+`/setup` also asks who reads the answers (`/setup es client` sets both at once):
+
+- `lawyer` (default): legal register, citations inline.
+- `client`: plain language for people without legal training. `/qa` and `/contract-qa` answer with a short answer, what it means for you, what to do next, when to see a lawyer, and the sources at the end. `/review-contract` adds an "In plain words" line to each finding and writes `lease.summary.md` beside the contract.
+
+It is stored as `env.YAL_AUDIENCE` (`uv run python -m src.config set_audience client`).
 
 ### Compile some laws
 
@@ -139,7 +174,7 @@ It needs the index from the previous step and works on text PDFs only. [Contract
 
 | Command | Description |
 |---------|-------------|
-| `/setup [<language-code>]` | Pick output language for compiled notes + `/qa` |
+| `/setup [<language-code>] [lawyer\|client]` | Pick output language and audience (plain language for non-lawyers) |
 | `/compile <jurisdiction> [--limit N] [--rank R] [--force]` | Compile raw laws into knowledge graph |
 | `/index [--country X] [--compiled-only] [--raw-only]` | Build / update ChromaDB vector index |
 | `/search <query> [--country X] [--rank R] [--n N]` | Semantic search with ranked results |
@@ -147,6 +182,7 @@ It needs the index from the previous step and works on text PDFs only. [Contract
 | `/lint [--jurisdiction X] [--broken-links]` | Health check on knowledge base |
 | `/review-contract <pdf> [--country X] [--force]` | Check a contract PDF against the laws; returns a highlighted copy |
 | `/contract-qa <pdf> <question>` | Ask follow-up questions about a reviewed contract |
+| `/calc <request>` | Calculators: deposit return with interest, rent update, legal interest, deadlines (a helper to check), dismissal compensation. Shows formula, inputs and articles ([sources](docs/rules/calc.md)) |
 
 Spain's regional codes: `es` for national, plus `es-ct`, `es-md`, `es-an`, `es-pv`, `es-ga`, `es-vc`, `es-ib`, `es-ar`, `es-cn`, `es-cl`, `es-cm`, `es-cb`, `es-as`, `es-ri`, `es-nc`, `es-mc` for the 17 autonomous communities.
 
@@ -163,6 +199,8 @@ Spain's regional codes: `es` for national, plus `es-ct`, `es-md`, `es-an`, `es-p
 
 Claude reads the contract clause by clause, searches the index for the law on each point, reads the article itself, and records where the two conflict.
 
+For a Spanish residential lease, fixed **rule checks** run as well: deposit and extra guarantees (LAU Art. 36), agency fees (Art. 20.1), more than one month's rent in advance (Art. 17.2), a waiver of the mandatory extension (Arts. 6 and 9), early-termination penalties (Art. 11) and rent updates above the IPC (Art. 18). Each rule reads the facts it needs (rent, deposit, term, signing date, landlord type) and applies the version of the law in force on the signing date. A rule whose facts are missing is listed as "not run" rather than guessed. Rule findings are marked `rule-based check` in their comment. The thresholds and their BOE sources are in [`docs/rules/lau.md`](docs/rules/lau.md).
+
 ### What you get back
 
 | File | Contents |
@@ -170,6 +208,8 @@ Claude reads the contract clause by clause, searches the index for the law on ea
 | `lease.reviewed.pdf` | A copy of the contract with one highlight per finding. Each highlight carries a comment: the issue, the explanation and the citation. A summary note is attached at the top right of page 1, shown as a small blue square |
 | `lease.review/findings.json` | The review itself: findings, missing terms, and topics the knowledge base does not cover |
 | `lease.review/passages.txt` | The contract split into numbered passages, which is what the findings and `/contract-qa` refer to (`[¶14, p.2]`) |
+| `lease.summary.md` | Client mode only: a plain-language summary (what was found, what to do, when to see a lawyer). Git-ignored |
+| `lease.review/rules.json` | The facts the rule checks read and their findings (for reference; the PDF recomputes them) |
 
 ### What the colours mean
 
@@ -193,7 +233,7 @@ Every comment also starts with `[HIGH]`, `[MEDIUM]` or `[LOW]`, so the colour is
 - **It only knows the laws in your index.** A contract with few highlights is not necessarily a sound contract; check the "not covered" list.
 - **Red findings need the raw laws.** Article-level citations are checked against the law files in `legalize-<country>/`. With only compiled notes indexed, findings stop at orange.
 - **Text PDFs only.** Scanned and rotated pages are skipped. There is no OCR.
-- **The tool's own labels are in English** (`[HIGH]`, the summary headings). The review text follows your `/setup` language.
+- **The tool's own labels are in English** (`[HIGH]`, the summary headings). The review text follows your `/setup` language; the rule-based findings are in English or Spanish only.
 - **`*.review/` and `*.reviewed.pdf` are git-ignored; the contract itself is not.** Keep contracts outside this repository, or out of your commits.
 
 ---

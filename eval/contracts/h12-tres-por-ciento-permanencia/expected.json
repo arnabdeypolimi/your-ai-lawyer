@@ -1,0 +1,14 @@
+{
+  "note": "Company landlord 2024: fixed 3% yearly update; tenant barred from withdrawing during the first 12 months",
+  "facts": {},
+  "flags": [
+    {
+      "rule": "lau.rent_update",
+      "passage": 9
+    },
+    {
+      "rule": "lau.withdrawal_penalty",
+      "passage": 11
+    }
+  ]
+}

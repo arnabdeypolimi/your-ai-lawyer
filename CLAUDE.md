@@ -11,6 +11,8 @@ git submodule update --init --recursive    # initialize law submodules
 
 Then run `/setup` inside Claude Code to pick an output language (en/es/ca/fr/it/de/pt). The choice is stored in `.claude/settings.json → env.OUTPUT_LANGUAGE` and every `/compile` + `/qa` reads it via `uv run python -m src.config get_language`. Already-compiled notes are not retroactively translated — use `/compile --force` to re-localize.
 
+`/setup` also sets the audience, `env.YAL_AUDIENCE` = `lawyer` (default) or `client`, read via `uv run python -m src.config get_audience` (a `YAL_AUDIENCE` variable is used only when settings.json has none). In `client` mode `/qa` and `/contract-qa` use a plain-language template (short answer, what it means, what to do next, when to see a lawyer, sources last), and `/review-contract` adds an optional `plain` field to each finding and omission (validated as a non-empty string, shown as "In plain words:" in the PDF) and writes `<stem>.summary.md` beside the contract. Its first line is a marker comment (`paths.SUMMARY_MARKER`): `extract` deletes it when the contract changes only if the marker is there, and in client mode `--status` is `incomplete` until it exists and is newer than `findings.json`. It is git-ignored.
+
 No API key required. `/compile` and `/qa` run entirely within Claude Code using its own intelligence and local ChromaDB embeddings.
 
 ## Slash commands (primary interface)
@@ -18,6 +20,7 @@ No API key required. `/compile` and `/qa` run entirely within Claude Code using 
 | Command | Effect |
 |---------|--------|
 | `/setup es` | Pick output language (en/es/ca/fr/it/de/pt) for compiled notes + `/qa` |
+| `/setup es client` | Also set the audience: `lawyer` (default) or `client` (plain language) |
 | `/compile es` | Compile all Spain laws (national + all regions) |
 | `/compile es-ct --limit 10` | Compile up to 10 Cataluña laws |
 | `/compile es --rank ley --limit 20` | Compile only `ley`-rank laws |
@@ -28,6 +31,7 @@ No API key required. `/compile` and `/qa` run entirely within Claude Code using 
 | `/qa What are tenant rights in Spain?` | RAG answer with citations |
 | `/review-contract ~/lease.pdf` | Check a contract PDF against the indexed laws; writes lease.reviewed.pdf |
 | `/contract-qa ~/lease.pdf <question>` | Follow-up questions about a reviewed contract |
+| `/calc <request>` | Legal calculators: deposit interest, rent update, legal interest, deadlines, dismissal compensation |
 
 Supported region codes for Spain: `es` (national), `es-ct` (Cataluña), `es-md` (Madrid), `es-an` (Andalucía), `es-pv` (País Vasco), `es-ga` (Galicia), `es-vc` (Valencia), and 11 more.
 
@@ -41,7 +45,14 @@ uv run python -m src.indexer.embed --country es --compiled-only
 uv run python -m src.query.search "right to housing" --country es
 uv run python -m src.contract.extract <pdf> [--status]
 uv run python -m src.contract.annotate <pdf> [--check]
+uv run python -m src.contract.rules <pdf>                     # rental rule checks (facts + findings)
+uv run python -m eval.run_rules                               # rule precision/recall on eval/contracts
 uv run python -m src.compiler.jurisdictions es
+uv run python -m src.calc deadline --notified 2025-07-25 --amount 20 [--mode court|administrative|civil] [--holiday YYYY-MM-DD]
+uv run python -m src.calc {deposit|interest|rent-update|dismissal} --help
+uv run python -m src.indexer.fetch [--url <manifest>] [--force] # download a prebuilt index (manifest + <2 GB parts, sha256-checked)
+uv run python scripts/pack_index.py [--out dist]              # pack data/chroma + knowledge into release-sized parts
+uv run python scripts/build_site.py                          # regenerate the GitHub Pages site in docs/ (EN + ES)
 uv run pytest                                                 # run the test suite
 ```
 
@@ -96,16 +107,24 @@ git submodule add <url> legalize-fr
 Each `knowledge/laws/<country>/<identifier>.md` has YAML frontmatter (identifier, title, country, jurisdiction, rank, status, compiled_at) then sections: Summary, Key Provisions, Cross-References, Supersedes, Implements, Concepts (Obsidian `[[wikilinks]]`), Source path. The `knowledge/` directory is itself an Obsidian vault.
 
 ### ChromaDB collections
-Two collections in `data/chroma/` using local ONNX embeddings (no API key):
+Two collections in `data/chroma/` using local ONNX embeddings (no API key). Always open the store with `src/store.py::open_chroma`, which switches ChromaDB's anonymous telemetry off; a test fails if any module calls `chromadb.PersistentClient` directly:
 - `compiled` — one doc per compiled note
-- `raw_chunks` — one doc per article (or 2000-char paragraph chunk for laws without article headers)
+- `raw_chunks` — one doc per article or disposition (`raw:<id>:art<N>`, with metadata `article_num`, `article_label`, `article_title`), plus 2000-char chunks of the law's unattached text (`raw:<id>:chunk<N>`, empty `article_num`)
 
-Document IDs: `compiled:<id>` and `raw:<id>:art<N>` / `raw:<id>:chunk<N>`. Search queries both collections, deduplicates, returns top-N by cosine similarity.
+Document IDs: `compiled:<id>`, `raw:<id>:art<N>` (spaces removed: `art54bis`, `artdt4`), `raw:<id>:chunk<N>`. An article longer than one document continues as `art<N>#2`, `#3`…; a number repeated in the same law gets `@2`, `@3`. Re-indexing a law writes its current docs first and then deletes its docs that are no longer produced, so stale ids never linger and a failed write leaves the previous docs in place. Search queries both collections, deduplicates, returns top-N by cosine similarity.
 
 ### Article parsing (`parser.py`)
-`_ARTICLE_RE` matches `###`–`######` headers containing `Artículo N`. Laws without this pattern (older texts, short orders) produce `articles=[]` and are chunked by paragraph in the indexer. Jurisdiction is inferred from the parent directory name when not in frontmatter.
+`parse_law` splits a law into `articles` (articles and disposiciones) and `unattached` text (preamble, chapter headings, annexes, signatures). A heading is a line, with or without `#` marks or `**` emphasis, that starts with `Artículo`/`Articulo`/`Art.` or `Disposición adicional|transitoria|final|derogatoria`, followed by a number and then nothing, punctuation, or a capitalised title. Recognised numbers: `36`, `3.º`, `10º`, `54 bis` / `48.bis` / `9 quáter` (and `ter`…`novodecies`, `sexvicies`), `213-1`, `1.1-1`, Roman `IV`, and spelled-out `primero`, `decimoctavo`, `ciento uno`, `único`, `vigésima primera`. Prose such as `Artículo 5 de la Ley…` or `Artículo 99, apartado o).` is not a heading. Neither is anything inside quoted text of another law: a `«` that stays open across paragraphs hides headings until its `»`, a markdown `#` heading, or `QUOTE_SPAN` (60) paragraphs, whichever comes first (unclosed quotes are common in the source). Structural headings (`TÍTULO`, `CAPÍTULO`, `ANEXO`, markdown `#`–`####`, `Dado en…`) end the current article.
 
-Known limitation: the pattern expects a line break straight after the article number, so `##### Artículo 36. Fianza.` and plain-line headings (`Artículo 15.`, the norm in regional laws) do not match. Almost every law is therefore indexed as `raw:<id>:chunk<N>` docs with an empty `article_num`, and a law where only a few headings happen to match is indexed from those articles alone (the Código Civil has 2,000 article headings and yields 2 docs). Search results rarely carry an article number; contract review takes article numbers from the raw law file instead (see below).
+Every `Article` has a canonical `number` (`"36"`, `"54 bis"`, `"213-1"`, `"101"` for `ciento uno`, `"1"` for `único`; dispositions are `da<N>`, `dt<N>`, `df<N>`, `dd<N>`), the `label` as written (`Artículo ciento uno`, `Disposición final única`), a `title` and `text`. `normalize_article_ref` maps a citation as people write it (`Art. 36`, `54bis`, `disposición transitoria cuarta`, `DF1`) to that canonical number. Jurisdiction is inferred from the parent directory name when not in frontmatter.
+
+Coverage on `legalize-es` (12,244 laws): 336,659 articles and 86,074 dispositions in 11,007 laws (the Código Civil yields 1,999 units). The 1,237 laws with none are mostly resoluciones, órdenes and instrucciones, which have no articles; they are indexed from `unattached` text only. A number can repeat in one law (a decree's own `Artículo 1` followed by the code it approves); both are kept. Not recognised: the tax-law style `Artículo 12 cuarto.` and headings with source typos (`Artículo 21 modificación…`); their text stays in the previous article. Every raw doc carries `parser_version` (`parser.PARSER_VERSION`); bump it when parsing changes which articles a law has.
+
+### Calculators (`src/calc/`)
+`/calc` runs `python -m src.calc <calculator>`: `deposit` (LAU art. 36.4), `interest` (CC art. 1108), `rent-update` (LAU art. 18, RDL 6/2022 art. 46 caps, LAU DA 11 reference index), `deadline` (CC art. 5, LEC arts. 130/133, LOPJ 182–185, Ley 39/2015 art. 30) and `dismissal` (ET arts. 53.1.b, 56.1, DT 11ª). Each returns a `Result` (value, formula, inputs, steps, citations, warnings), printed as text or `--json`. Rates live in `src/calc/data/*.json` with BOE sources and a `valid_until` date; a date after it adds a warning. National holidays are computed from RD 2001/1983 art. 45.1 a–c (`holidays.py`); regional and local ones are inputs (`--holiday`), so a missing one can only make a deadline earlier. IPC, IGC and the INE reference index are inputs, not tables. Spec and sources: `docs/rules/calc.md`. The deadline calculator is labelled a helper that needs checking.
+
+### Prebuilt index (`scripts/pack_index.py`, `src/indexer/fetch.py`)
+`pack_index` tars `data/chroma`, `knowledge/` (without Obsidian `workspace*` files) and the compile tracker files (`data/index.json`, `data/manifest.json`), clears parts of any earlier pack, splits the archive into parts under GitHub's 2 GiB release-asset limit, and writes `<name>.json`: the whole archive's SHA-256, each part with its size and SHA-256, the collection counts and `parser_version`. Upload the manifest and the parts as release assets. `fetch` downloads the manifest (default: the latest release's `index-es.json`) and takes the parts from the release it resolved to, into a temp folder under `data/`; it checks every part's checksum and the whole archive's, then unpacks the parts in one streaming pass into staging, rejecting members outside `data/chroma`/`knowledge`/the tracker files, links, absolute paths and `..`. Existing `knowledge/` files are never overwritten (only missing notes are added) and the tracker gets entries only for laws it lacks. `data/chroma` is moved in last: an existing index stops it unless `--force`, which moves the old one to `data/chroma.old-<timestamp>`, and a failed move puts it back. Disk needed: the compressed parts plus the unpacked index.
 
 ### `extractor.py` (optional, API-based alternative)
 Calls `claude-sonnet-4-6` with prompt caching (`cache_control: ephemeral`) to extract law knowledge programmatically. Used by `batch.py` for automated bulk compilation without Claude Code. Requires `ANTHROPIC_API_KEY`. Truncates law body to 6000 chars.
@@ -113,12 +132,14 @@ Calls `claude-sonnet-4-6` with prompt caching (`cache_control: ephemeral`) to ex
 ### Contract review (`src/contract/`)
 `/review-contract` runs three steps: `extract.py` splits the PDF into numbered passages with word-level PDF coordinates (`passages.json`, `passages.txt`), Claude writes `findings.json`, then `annotate.py` validates it and paints highlights plus a page-1 summary note onto `<stem>.reviewed.pdf`. For `<dir>/<stem>.pdf` everything lands beside it: `<stem>.review/{passages.json,passages.txt,findings.json}` and `<stem>.reviewed.pdf`; the original is never modified.
 
-Findings carry `confidence` of `high` (red), `medium` (orange) or `low` (yellow). `high` requires a citation with an `article`; `medium`/`high` require at least one citation. `findings.py::validate` checks every citation through `ChromaCitationIndex` before the PDF is written: the identifier must be in the Chroma index, and an `article` must exist either as a `raw:<id>:art<N>` doc or as an `Artículo N` heading line in the law's raw source file (located via the `source_path` of its indexed chunks). An unknown identifier or article fails `--check` and the annotate run.
+Findings carry `confidence` of `high` (red), `medium` (orange) or `low` (yellow). `high` requires a citation with an `article`; `medium`/`high` require at least one citation. `findings.py::validate` checks every citation through `ChromaCitationIndex` before the PDF is written: the identifier must be in the Chroma index, and an `article` must exist either as a raw-chunk doc of that law whose `article_num` equals `normalize_article_ref(article)`, or, only for a law indexed before `parser_version` existed, as an `Artículo N` heading line in the law's raw source file (located via the `source_path` of its indexed chunks). A law indexed by the current parser never falls back to the file scan, which would also match prose lines. An unknown identifier or article fails `--check` and the annotate run.
 
 CLIs: `extract <pdf>` extracts; `--status` prints `no-review`/`incomplete`/`reviewed`/`changed` (`reviewed` only once the annotated PDF exists and is newer than `findings.json`). `annotate <pdf>` validates + writes the PDF; `--check` validates without writing. Both exit 1 with one red line on error (missing file, no review data, changed contract, bad findings).
 
 Passage splitting (`extract.py::_split_passages`): a new passage starts at a page break, at a gap clearly larger than the page's own line spacing, after a sentence-ending line followed by a paragraph-sized gap, at a clause number (`1.`, `2.1.`, `3)`), at a change of font size, or when `MAX_PASSAGE_CHARS` would be exceeded. Scanned and rotated pages are skipped and reported in `skipped_pages`.
 
-Placement (`annotate.py`): a finding's `quote` is matched on whole words, ignoring case, punctuation and line-break hyphens; if it cannot be found the whole passage is highlighted. Highlights and the page-1 summary note carry their own appearance streams (macOS Quick Look draws nothing without them). With zero findings the note is shown open and says that no highlights does not mean the contract is sound.
+Placement (`annotate.py`): a finding's `quote` is matched on whole words, ignoring case, punctuation and line-break hyphens; if it cannot be found the whole passage is highlighted. Highlights and the page-1 summary note carry their own appearance streams (macOS Quick Look draws nothing without them). With zero findings the note is shown open and says that no highlights does not mean the contract is sound. The note ends with the official-text link of every cited law (`src/query/links.py::law_url`: the BOE consolidated text, which hosts both `BOE-A-` and regional-journal ids such as `BOJA-b-…`, else the law's `source` URL). Links never carry an article anchor: BOE anchor ids are truncated and de-duplicated (LAU Art. 41 is `#a4-2`), so one built from the number can land on the wrong article.
 
-Staleness: `findings.json` is deleted by `extract` whenever the contract's md5 or the extracted passages change, so findings never point at the wrong text. The contract PDF itself is not git-ignored (only `*.review/` and `*.reviewed.pdf` are); `/review-contract` warns when it sits inside the repo.
+Rule checks (`src/contract/rules/`): `facts.py` reads rent, deposit, extra guarantees, term, advance payment, signing date, landlord type and use (dwelling or other) from the passages with regular expressions; a fact not found is left out, never guessed. `lau.py` holds one function per rule (deposit, guarantee, agency_fees, advance_rent, extension_waiver, withdrawal_penalty, rent_update), each citing its LAU article and applying the wording in force on the signing date (reform dates in `base.py`, sources in `docs/rules/lau.md`). A rule returns findings in the `findings.json` shape plus `source: "rule"` and `rule: <id>`, or an `Unchecked` note when a fact it needs is missing. Rules run only when the contract is a dwelling lease. `annotate` reruns the rules from `passages.json` (so `rules.json` is only a reference copy), validates their citations like Claude's (if the LAU is not indexed the rule findings are left out with a warning), and merges them: a Claude finding on the same passage, citing the same law and article and quoting overlapping words, is dropped as a duplicate; one about another problem in the passage is kept. Rule findings are labelled `rule-based check` in the PDF; the checks that could not run are listed in the summary note. `eval/contracts/` holds synthetic leases with `expected.json`; `eval.run_rules` reports precision and recall.
+
+Staleness: `findings.json` (and `rules.json`) is deleted by `extract` whenever the contract's md5 or the extracted passages change, so findings never point at the wrong text. The contract PDF itself is not git-ignored (only `*.review/`, `*.reviewed.pdf` and `*.summary.md` are); `/review-contract` warns when it sits inside the repo.

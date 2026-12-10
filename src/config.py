@@ -25,6 +25,14 @@ SUPPORTED_LANGUAGES = {
 
 DEFAULT_LANGUAGE = "en"
 
+# Who reads the answers: `lawyer` (legal register, the default) or `client` (plain language:
+# what it means, what to do next, when to see a lawyer). Stored as `env.YAL_AUDIENCE`: a namespaced
+# key, because settings.json `env` entries are exported to every shell Claude Code starts and a bare
+# `AUDIENCE` would clash with other tools (OAuth/JWT audiences).
+AUDIENCE_KEY = "YAL_AUDIENCE"
+SUPPORTED_AUDIENCES = ("lawyer", "client")
+DEFAULT_AUDIENCE = "lawyer"
+
 
 def _load() -> dict:
     if SETTINGS_PATH.exists():
@@ -62,9 +70,36 @@ def set_language(code: str) -> None:
     _save(data)
 
 
+def get_audience() -> str:
+    """Return the configured audience.
+
+    Precedence: settings.json `env.YAL_AUDIENCE` → process env `YAL_AUDIENCE` → default `lawyer`.
+    The file comes first because Claude Code exports settings `env` at session start, so after
+    `set_audience` the process environment can still hold the old value. Unknown values are skipped.
+    """
+    for value in (_load().get("env", {}).get(AUDIENCE_KEY), os.environ.get(AUDIENCE_KEY)):
+        value = str(value or "").strip().lower()
+        if value in SUPPORTED_AUDIENCES:
+            return value
+    return DEFAULT_AUDIENCE
+
+
+def set_audience(value: str) -> None:
+    """Write the audience to settings.json, preserving other keys."""
+    value = value.strip().lower()
+    if value not in SUPPORTED_AUDIENCES:
+        raise ValueError(f"audience must be one of {', '.join(SUPPORTED_AUDIENCES)}")
+    data = _load()
+    data.setdefault("env", {})[AUDIENCE_KEY] = value
+    _save(data)
+
+
 def _cli() -> None:
     if len(sys.argv) < 2:
-        print("usage: python -m src.config {get_language|set_language <code>}", file=sys.stderr)
+        print(
+            "usage: python -m src.config {get_language|set_language <code>|get_audience|set_audience <lawyer|client>}",
+            file=sys.stderr,
+        )
         sys.exit(2)
 
     cmd = sys.argv[1]
@@ -77,6 +112,19 @@ def _cli() -> None:
         code = sys.argv[2].strip().lower()
         set_language(code)
         print(f"output_language = {code} ({language_name(code)})")
+    elif cmd == "get_audience":
+        print(get_audience())
+    elif cmd == "set_audience":
+        if len(sys.argv) < 3:
+            print("error: set_audience requires lawyer or client", file=sys.stderr)
+            sys.exit(2)
+        value = sys.argv[2].strip().lower()
+        try:
+            set_audience(value)
+        except ValueError as exc:
+            print(f"error: {exc}", file=sys.stderr)
+            sys.exit(2)
+        print(f"audience = {value}")
     else:
         print(f"unknown command: {cmd}", file=sys.stderr)
         sys.exit(2)

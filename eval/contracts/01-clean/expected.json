@@ -1,0 +1,12 @@
+{
+  "note": "Lawful lease; landlord pays agency fees.",
+  "facts": {
+    "use": "dwelling",
+    "monthly_rent": 900,
+    "deposit_months": 1,
+    "term_months": 60,
+    "signing_date": "2024-01-15",
+    "landlord_type": "person"
+  },
+  "flags": []
+}

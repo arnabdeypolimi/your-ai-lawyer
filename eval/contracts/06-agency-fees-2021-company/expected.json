@@ -1,0 +1,13 @@
+{
+  "note": "",
+  "facts": {
+    "landlord_type": "company",
+    "term_months": 36
+  },
+  "flags": [
+    {
+      "rule": "lau.agency_fees",
+      "passage": 13
+    }
+  ]
+}

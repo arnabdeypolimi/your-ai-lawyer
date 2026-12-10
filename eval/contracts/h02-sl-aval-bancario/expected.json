@@ -1,0 +1,14 @@
+{
+  "note": "Company landlord 2021, 5-year term: 3-month bank guarantee on top of the deposit; agency fees on the tenant",
+  "facts": {},
+  "flags": [
+    {
+      "rule": "lau.guarantee",
+      "passage": 12
+    },
+    {
+      "rule": "lau.agency_fees",
+      "passage": 13
+    }
+  ]
+}

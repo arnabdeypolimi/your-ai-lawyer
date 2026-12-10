@@ -6,8 +6,11 @@ from pathlib import Path
 
 import chromadb
 from rich.console import Console
+from rich.markup import escape
 from rich.panel import Panel
-from rich.table import Table
+
+from src.store import open_chroma
+from src.query.links import law_url
 
 ROOT = Path(__file__).parents[2]
 CHROMA_DIR = ROOT / "data" / "chroma"
@@ -15,7 +18,7 @@ CHROMA_DIR = ROOT / "data" / "chroma"
 console = Console()
 
 
-def _get_collections(client: chromadb.PersistentClient):
+def _get_collections(client: chromadb.ClientAPI):
     compiled = client.get_or_create_collection("compiled", metadata={"hnsw:space": "cosine"})
     raw_chunks = client.get_or_create_collection("raw_chunks", metadata={"hnsw:space": "cosine"})
     return compiled, raw_chunks
@@ -33,7 +36,7 @@ def search(
         console.print("[red]Index not found. Run /index first.[/red]")
         sys.exit(1)
 
-    client = chromadb.PersistentClient(path=str(CHROMA_DIR))
+    client = open_chroma(CHROMA_DIR)
     compiled_col, raw_col = _get_collections(client)
 
     where: dict = {}
@@ -61,8 +64,11 @@ def search(
                 "jurisdiction": meta.get("jurisdiction", ""),
                 "rank": meta.get("rank", ""),
                 "status": meta.get("status", ""),
+                "last_updated": meta.get("last_updated", ""),
+                "source_url": meta.get("source_url", ""),
                 "source_path": meta.get("source_path", ""),
                 "article_num": "",
+                "article_label": "",
                 "text": doc[:600],
                 "score": round(1 - dist, 3),
             })
@@ -82,8 +88,11 @@ def search(
                 "jurisdiction": meta.get("jurisdiction", ""),
                 "rank": meta.get("rank", ""),
                 "status": meta.get("status", ""),
+                "last_updated": meta.get("last_updated", ""),
+                "source_url": meta.get("source_url", ""),
                 "source_path": meta.get("source_path", ""),
                 "article_num": meta.get("article_num", ""),
+                "article_label": meta.get("article_label", ""),
                 "text": doc[:600],
                 "score": round(1 - dist, 3),
             })
@@ -98,23 +107,55 @@ def search(
     return list(seen.values())[:n_results]
 
 
+def citation_suffix(result: dict) -> str:
+    """", Artículo 36" or ", Disposición final única (df1)": the label, plus the citable number when the label hides it."""
+    number = result.get("article_num", "")
+    if not number:
+        return ""
+    label = result.get("article_label") or f"Art. {number}"
+    return f", {label}" if number in label else f", {label} ({number})"
+
+
+STATUS_LABELS = {
+    "in_force": "in force",
+    "repealed": "REPEALED",
+    "expired": "EXPIRED",
+    "annulled": "ANNULLED",
+}
+
+
+def status_text(result: dict) -> str:
+    """"in force (consolidated text updated 2023-05-25)"; anything not in force is shown in red."""
+    status = result.get("status", "")
+    label = escape(STATUS_LABELS.get(status, status or "unknown"))
+    if status != "in_force":
+        label = f"[bold red]{label}[/bold red]"
+    if result.get("last_updated"):
+        label += f" (consolidated text updated {escape(str(result['last_updated']))})"
+    return label
+
+
 def print_results(results: list[dict]) -> None:
     if not results:
         console.print("[yellow]No results found.[/yellow]")
         return
 
     for i, r in enumerate(results, 1):
-        article_label = f", Art. {r['article_num']}" if r["article_num"] else ""
-        citation = f"[{r['identifier']}{article_label}]"
-        header = f"{i}. {r['title'][:65]} {citation}"
+        # Law text and titles contain square brackets ("[sic]", "[/{sector}]") that rich would
+        # read as markup, dropping text or raising MarkupError, so every value is escaped.
+        citation = escape(f"[{r['identifier']}{citation_suffix(r)}]")
+        header = f"{i}. {escape(r['title'][:65])} {citation}"
         body = (
-            f"[dim]Rank:[/dim] {r['rank']}  "
-            f"[dim]Jurisdiction:[/dim] {r['jurisdiction']}  "
+            f"[dim]Rank:[/dim] {escape(str(r['rank']))}  "
+            f"[dim]Jurisdiction:[/dim] {escape(str(r['jurisdiction']))}  "
             f"[dim]Score:[/dim] {r['score']}  "
-            f"[dim]Status:[/dim] {r['status']}\n\n"
-            f"{r['text'].strip()}\n\n"
-            f"[dim]Source: {r['source_path']}[/dim]"
+            f"[dim]Status:[/dim] {status_text(r)}\n\n"
+            f"{escape(r['text'].strip())}\n\n"
+            f"[dim]Source: {escape(str(r['source_path']))}[/dim]"
         )
+        url = law_url(r["identifier"], r.get("source_url", ""))
+        if url:
+            body += f"\n[dim]Official text: {escape(url)}[/dim]"
         console.print(Panel(body, title=header, border_style="blue"))
 
 

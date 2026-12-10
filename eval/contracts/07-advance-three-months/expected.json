@@ -1,0 +1,12 @@
+{
+  "note": "",
+  "facts": {
+    "advance_months": 3
+  },
+  "flags": [
+    {
+      "rule": "lau.advance_rent",
+      "passage": 11
+    }
+  ]
+}

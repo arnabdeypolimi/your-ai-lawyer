@@ -1,0 +1,14 @@
+{
+  "note": "Person landlord 2016: tenant waives the mandatory extension; penalty of all remaining rent on withdrawal",
+  "facts": {},
+  "flags": [
+    {
+      "rule": "lau.extension_waiver",
+      "passage": 7
+    },
+    {
+      "rule": "lau.withdrawal_penalty",
+      "passage": 10
+    }
+  ]
+}

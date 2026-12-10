@@ -271,3 +271,28 @@ def test_main_with_malformed_findings(contract_pdf, monkeypatch, capsys):
     (review_dir(contract_pdf) / "findings.json").write_text("{not json")
     code, out = cli(monkeypatch, capsys, str(contract_pdf))
     assert code == 1 and "not valid JSON" in out
+
+
+def test_summary_lists_official_texts_once_per_cited_law(contract_pdf):
+    text = summary_text(make_review(), extract(contract_pdf))
+    assert ("Official texts of the cited laws:\n"
+            "- BOE-A-1994-26003: https://www.boe.es/buscar/act.php?id=BOE-A-1994-26003\n"
+            "- BOE-A-2013-3904: https://www.boe.es/buscar/act.php?id=BOE-A-2013-3904\n") in text
+    assert text.endswith(DISCLAIMER)
+
+
+def test_summary_links_regional_journal_laws_too(contract_pdf):
+    review = make_review()
+    review["findings"][0]["citations"].append({"identifier": "BOJA-b-2020-90061"})
+    text = summary_text(review, extract(contract_pdf))
+    assert "- BOJA-b-2020-90061: https://www.boe.es/buscar/act.php?id=BOJA-b-2020-90061" in text
+
+
+def test_plain_line_shown_in_comment_and_summary():
+    from src.contract.annotate import comment_text, summary_text
+    review = make_review()
+    review["findings"][0]["plain"] = "You pay two months too many."
+    review["omissions"][0]["plain"] = "Ask for the energy certificate."
+    assert "\nIn plain words: You pay two months too many.\nLaw:" in comment_text(review["findings"][0])
+    assert "In plain words: Ask for the energy certificate." in summary_text(review, {"skipped_pages": []})
+    assert "In plain words" not in comment_text(review["findings"][1])

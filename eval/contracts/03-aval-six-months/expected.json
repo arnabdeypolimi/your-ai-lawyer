@@ -1,0 +1,14 @@
+{
+  "note": "",
+  "facts": {
+    "guarantee_months": 6,
+    "landlord_type": "company",
+    "deposit_months": 1
+  },
+  "flags": [
+    {
+      "rule": "lau.guarantee",
+      "passage": 12
+    }
+  ]
+}

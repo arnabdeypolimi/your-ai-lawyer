@@ -1,0 +1,267 @@
+"""Download a prebuilt search index instead of building it with /index.
+
+    uv run python -m src.indexer.fetch                 # latest release of this repository
+    uv run python -m src.indexer.fetch --url <manifest URL or path> [--force]
+
+Downloads the manifest <name>.json and each archive part it lists (GitHub limits a release asset to
+2 GiB) from the same release, and checks every part's SHA-256 and the whole archive's. It then
+unpacks the parts in one streaming pass into a staging folder under data/, checking each member, and
+only at the end moves data/chroma into place.
+
+- An existing data/chroma stops it unless --force, which moves it to data/chroma.old-<timestamp>.
+- Existing files under knowledge/ are never overwritten: only missing notes are added, and the compile
+  tracker (data/index.json, data/manifest.json) gets entries only for laws it does not know yet.
+- Any failure before the final move leaves the repository unchanged; a failed move puts the old index
+  back.
+
+Disk space: the parts (the compressed archive) plus the unpacked index, at the same time.
+"""
+
+import argparse
+import hashlib
+import json
+import shutil
+import sys
+import tarfile
+import tempfile
+import urllib.error
+import urllib.parse
+import urllib.request
+from datetime import datetime
+from pathlib import Path, PurePosixPath
+
+from rich.console import Console
+
+ROOT = Path(__file__).parents[2]
+RELEASE_URL = "https://github.com/arnabdeypolimi/your-ai-lawyer/releases/latest/download/index-es.json"
+ALLOWED = ("data/chroma", "knowledge")
+TRACKER_FILES = ("data/index.json", "data/manifest.json")
+
+console = Console()
+
+
+class FetchError(Exception):
+    pass
+
+
+def _download(url: str, dest: Path) -> str:
+    """Copy or download `url` to `dest`; return the final URL after redirects."""
+    if "://" not in url:
+        shutil.copyfile(Path(url).expanduser(), dest)
+        return url
+    request = urllib.request.Request(url, headers={"User-Agent": "your-ai-lawyer-fetch"})
+    with urllib.request.urlopen(request, timeout=60) as response, dest.open("wb") as out:
+        total = int(response.headers.get("Content-Length") or 0)
+        done = 0
+        while block := response.read(1 << 20):
+            out.write(block)
+            done += len(block)
+            if total and sys.stderr.isatty():
+                sys.stderr.write(f"\r  {done / total:6.1%} of {total / 1e9:.2f} GB")
+                sys.stderr.flush()
+        final = response.geturl()
+    if total and sys.stderr.isatty():
+        sys.stderr.write("\n")
+    return final
+
+
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, *args, **kwargs):
+        return None
+
+
+def _pin_release(url: str, opener=None) -> str:
+    """Turn `.../releases/latest/download/<file>` into `.../releases/download/<tag>/<file>`.
+
+    Only the first redirect is followed: GitHub then sends release assets on to a signed CDN address
+    whose path cannot be used to find the other parts. Pinning the tag also keeps every part from the
+    same release.
+    """
+    if "/releases/latest/download/" not in url:
+        return url
+    opener = opener or urllib.request.build_opener(_NoRedirect)
+    request = urllib.request.Request(url, method="HEAD", headers={"User-Agent": "your-ai-lawyer-fetch"})
+    try:
+        opener.open(request, timeout=60)
+    except urllib.error.HTTPError as exc:
+        location = exc.headers.get("Location", "") if exc.code in (301, 302, 303, 307, 308) else ""
+        if "/releases/download/" in location:
+            return urllib.parse.urljoin(url, location)
+        if exc.code == 404:
+            raise FetchError(f"No prebuilt index is published at {url} yet. Build it with /index instead.")
+        raise
+    return url
+
+
+def _sha256(path: Path) -> str:
+    h = hashlib.sha256()
+    with path.open("rb") as f:
+        for block in iter(lambda: f.read(1 << 20), b""):
+            h.update(block)
+    return h.hexdigest()
+
+
+def _check_member(m: tarfile.TarInfo) -> None:
+    name = m.name[2:] if m.name.startswith("./") else m.name
+    parts = PurePosixPath(name).parts
+    allowed = any(name == a or name.startswith(a + "/") for a in (*ALLOWED, *TRACKER_FILES))
+    if name.startswith("/") or ".." in parts or not allowed:
+        raise FetchError(f"Unexpected path in the archive: {m.name}")
+    if m.issym() or m.islnk():
+        raise FetchError(f"Links are not allowed in the archive: {m.name}")
+
+
+class _Chain:
+    """Read several files as one stream (the archive parts, in order), deleting each once read."""
+
+    def __init__(self, paths: list[Path]):
+        self._paths, self._file = list(paths), None
+
+    def read(self, size: int = -1) -> bytes:
+        while True:
+            if self._file is None:
+                if not self._paths:
+                    return b""
+                self._current = self._paths.pop(0)
+                self._file = self._current.open("rb")
+            data = self._file.read(size)
+            if data:
+                return data
+            self._file.close()
+            self._current.unlink()
+            self._file = None
+
+
+def _download_parts(url: str, tmp: Path) -> list[Path]:
+    """Download the manifest and its parts into `tmp` and check every checksum."""
+    manifest_path = tmp / "manifest.json"
+    url = _pin_release(url)
+    try:
+        _download(url, manifest_path)
+    except urllib.error.HTTPError as exc:
+        if exc.code == 404:
+            raise FetchError(f"No prebuilt index is published at {url} yet. Build it with /index instead.")
+        raise
+    try:
+        manifest = json.loads(manifest_path.read_text())
+        parts = [(Path(p["file"]).name, int(p["bytes"]), str(p["sha256"])) for p in manifest["parts"]]
+        expected = str(manifest["sha256"])
+    except (ValueError, KeyError, TypeError):
+        raise FetchError(f"{url} is not an index manifest.")
+    # Parts come from the release the manifest was served from ("latest" resolved once), so a release
+    # published during the download cannot mix two indexes.
+    # Parts sit beside the manifest in the same release (the URL is pinned to a tag above). Never use
+    # the address after redirects: for GitHub that is a signed CDN URL, not the release folder.
+    base = url.rsplit("/", 1)[0] if "/" in url else "."
+    whole, paths = hashlib.sha256(), []
+    for name, size, digest in parts:
+        local = tmp / name
+        console.print(f"Downloading {name} ({size / 1e9:.2f} GB)", markup=False, highlight=False)
+        _download(f"{base}/{name}", local)
+        h = hashlib.sha256()
+        with local.open("rb") as f:
+            for block in iter(lambda: f.read(1 << 20), b""):
+                h.update(block)
+                whole.update(block)
+        if h.hexdigest() != digest:
+            raise FetchError(f"Checksum mismatch in {name}: the download was damaged. Nothing was changed; "
+                             "run the fetch again.")
+        paths.append(local)
+    if whole.hexdigest() != expected:
+        raise FetchError("The parts do not form the archive the manifest describes. Nothing was changed.")
+    return paths
+
+
+def _unpack(paths: list[Path], staging: Path) -> None:
+    """One streaming pass: check each member, then extract it."""
+    try:
+        with tarfile.open(fileobj=_Chain(paths), mode="r|gz") as tar:
+            for member in tar:
+                _check_member(member)
+                tar.extract(member, staging, filter="data")
+    except tarfile.TarError as exc:
+        raise FetchError(f"Could not unpack the archive: {exc}. Nothing was changed.")
+
+
+def _merge_missing(src: Path, dest: Path) -> tuple[int, int]:
+    """Move files from `src` that do not exist under `dest`; never overwrite. (added, kept)."""
+    added = kept = 0
+    if not src.is_dir():
+        return 0, 0
+    for path in sorted(src.rglob("*")):
+        if not path.is_file():
+            continue
+        target = dest / path.relative_to(src)
+        if target.exists():
+            kept += 1
+            continue
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.move(str(path), target)
+        added += 1
+    return added, kept
+
+
+def _merge_tracker(src: Path, dest: Path) -> int:
+    """Add the tracker entries of `src` (a JSON object) whose keys `dest` does not have."""
+    if not src.exists():
+        return 0
+    try:
+        new = json.loads(src.read_text())
+        old = json.loads(dest.read_text()) if dest.exists() else {}
+    except ValueError:
+        return 0
+    missing = {k: v for k, v in new.items() if k not in old}
+    if missing:
+        dest.write_text(json.dumps({**old, **missing}, indent=2, ensure_ascii=False) + "\n")
+    return len(missing)
+
+
+def fetch(url: str, root: Path = ROOT, force: bool = False) -> Path:
+    chroma = root / "data" / "chroma"
+    if chroma.exists() and any(chroma.iterdir()) and not force:
+        raise FetchError(f"{chroma} already exists. Use --force to move it aside and replace it.")
+    (root / "data").mkdir(parents=True, exist_ok=True)
+    # Downloads and staging live under data/ so the final move is a rename on the same disk, and so a
+    # multi-GB download does not fill a small system temp folder.
+    with tempfile.TemporaryDirectory(dir=root / "data", prefix=".fetch-") as tmp:
+        tmp = Path(tmp)
+        staging = tmp / "unpacked"
+        _unpack(_download_parts(url, tmp), staging)
+        if not (staging / "data" / "chroma").is_dir():
+            raise FetchError("The archive has no data/chroma. Nothing was changed.")
+        moved = None
+        if chroma.exists():
+            moved = chroma.with_name(f"chroma.old-{datetime.now():%Y%m%d-%H%M%S}")
+            chroma.rename(moved)
+        try:
+            (staging / "data" / "chroma").rename(chroma)
+        except OSError as exc:
+            if moved is not None:
+                moved.rename(chroma)
+            raise FetchError(f"Could not move the new index into place ({exc}); the old index was kept.")
+        # Notes and tracker entries only once the index is in place, so a failed swap changes nothing.
+        added, kept = _merge_missing(staging / "knowledge", root / "knowledge")
+        tracked = sum(_merge_tracker(staging / f, root / f) for f in TRACKER_FILES)
+    if moved is not None:
+        console.print(f"Moved the old index to {moved}", markup=False, highlight=False)
+    console.print(f"Compiled notes: {added} added, {kept} existing kept unchanged; tracker entries added: {tracked}.",
+                  markup=False, highlight=False)
+    return chroma
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(prog="fetch")
+    parser.add_argument("--url", default=RELEASE_URL, help="manifest URL or local path (the parts must sit beside it)")
+    parser.add_argument("--force", action="store_true", help="replace an existing data/chroma (moved aside, not deleted)")
+    args = parser.parse_args()
+    try:
+        chroma = fetch(args.url, force=args.force)
+    except (FetchError, OSError) as exc:
+        console.print(str(exc), style="red", markup=False, highlight=False, soft_wrap=True)
+        sys.exit(1)
+    console.print(f"Index ready in {chroma}. Try: /qa ¿Cuánto puede ser la fianza de un alquiler?",
+                  markup=False, highlight=False)
+
+
+if __name__ == "__main__":
+    main()

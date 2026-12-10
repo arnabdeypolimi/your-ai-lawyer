@@ -6,5 +6,14 @@ __pycache__/
 knowledge/.obsidian/workspace.json
 *.review/
 *.reviewed.pdf
+*.summary.md
 docs/superpowers/
 .superpowers/
+
+# Internal planning
+ROADMAP.md
+PLAN.md
+dist/
+data/chroma.old-*/
+data/.fetch-*/
+.playwright-mcp/

@@ -5,8 +5,9 @@ import re
 from pathlib import Path
 from typing import Protocol
 
-import chromadb
 
+from src.store import open_chroma
+from src.compiler.parser import PARSER_VERSION, normalize_article_ref
 from src.query import search
 
 CONFIDENCE_LEVELS = ("high", "medium", "low")
@@ -27,7 +28,7 @@ class ChromaCitationIndex:
         chroma_dir = Path(chroma_dir) if chroma_dir is not None else search.CHROMA_DIR
         if not chroma_dir.exists():
             raise FindingsError("Index not found. Run /index first.")
-        client = chromadb.PersistentClient(path=str(chroma_dir))
+        client = open_chroma(chroma_dir)
         self._compiled, self._raw = search._get_collections(client)
 
     def has_law(self, identifier: str) -> bool:
@@ -37,8 +38,18 @@ class ChromaCitationIndex:
         return False
 
     def has_article(self, identifier: str, article: str) -> bool:
-        if self._raw.get(ids=[f"raw:{identifier}:art{article}"], include=[])["ids"]:
+        number = normalize_article_ref(article)
+        if not number:
+            return False  # a blank number must never match preamble chunks, whose article_num is ""
+        where = {"$and": [{"identifier": identifier}, {"article_num": number}]}
+        if self._raw.get(where=where, limit=1, include=[])["ids"]:
             return True
+        parsed = {"$and": [{"identifier": identifier}, {"parser_version": PARSER_VERSION}]}
+        if self._raw.get(where=parsed, limit=1, include=[])["ids"]:
+            # The law was indexed article by article and this number is not among them. The raw
+            # file scan below would also match lines the parser rejects as prose.
+            return False
+        # Fallback for an index built before article parsing covered this law's heading style.
         hit = self._raw.get(where={"identifier": identifier}, limit=1, include=["metadatas"])
         source_path = (hit["metadatas"] or [{}])[0].get("source_path") if hit["ids"] else None
         if not source_path:
@@ -89,13 +100,21 @@ def _check_citation(citation, loc: str, index: CitationIndex, problems: list[str
         return
     article = citation.get("article")
     if article is not None:
-        if not index.has_articles():
+        if not isinstance(article, (str, int)) or isinstance(article, bool) or not str(article).strip():
+            problems.append(f"{loc}: article must be a non-empty string or integer; leave it out to cite the whole law")
+        elif not index.has_articles():
             problems.append(
                 f"{loc}: {ident} Art. {article} cannot be checked: the raw article index "
                 f"is empty. Cite at law level or run /index."
             )
         elif not index.has_article(ident, article):
             problems.append(f"{loc}: {ident} Art. {article} is not in the index")
+
+
+def _check_plain(item: dict, loc: str, problems: list[str]) -> None:
+    """`plain` is optional: a plain-language line for readers without legal training."""
+    if "plain" in item and item["plain"] is not None and not _non_blank(item["plain"]):
+        problems.append(f"{loc}: plain must be a non-empty string or left out")
 
 
 def _citation_list(item: dict, loc: str, problems: list[str]) -> list:
@@ -146,6 +165,7 @@ def validate(review: dict, passage_ids: set[int], index: CitationIndex) -> list[
             for field in ("issue", "comment"):
                 if not _non_blank(f.get(field)):
                     problems.append(f"{loc}: {field} must be a non-empty string")
+            _check_plain(f, loc, problems)
             if "quote" in f and f["quote"] is not None and not isinstance(f["quote"], str):
                 problems.append(f"{loc}: quote must be a string or null")
             citations = _citation_list(f, loc, problems)
@@ -168,6 +188,7 @@ def validate(review: dict, passage_ids: set[int], index: CitationIndex) -> list[
             for field in ("issue", "comment"):
                 if not _non_blank(o.get(field)):
                     problems.append(f"{loc}: {field} must be a non-empty string")
+            _check_plain(o, loc, problems)
             citations = _citation_list(o, loc, problems)
             if not citations:
                 problems.append(f"{loc}: needs at least one citation")

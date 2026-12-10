@@ -1,0 +1,13 @@
+{
+  "note": "Extra 1 + 1 = 2 months: within Art. 36.5, deposit above one month flagged medium.",
+  "facts": {
+    "deposit_months": 2,
+    "guarantee_months": 1
+  },
+  "flags": [
+    {
+      "rule": "lau.deposit",
+      "passage": 11
+    }
+  ]
+}
