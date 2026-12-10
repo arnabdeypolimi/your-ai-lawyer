@@ -8,10 +8,11 @@ from pathlib import Path
 import chromadb
 import frontmatter
 from rich.console import Console
+from rich.markup import escape
 from rich.progress import BarColumn, MofNCompleteColumn, Progress, SpinnerColumn, TextColumn
 
 from src.indexer.embedding import MODEL_NAME, E5Embedding
-from src.store import COLLECTIONS, embedding_model, get_collections, open_chroma
+from src.store import embedding_model, get_collections, open_chroma
 from src.compiler.parser import PARSER_VERSION, LawDocument, iter_laws, parse_law
 from src.indexer import keyword
 
@@ -210,27 +211,44 @@ def main() -> None:
                         help="only rebuild the keyword (BM25) index from the raw chunks already indexed")
     args = parser.parse_args()
 
-    CHROMA_DIR.mkdir(parents=True, exist_ok=True)
-    client = open_chroma(CHROMA_DIR)
-    if args.rebuild:
-        existing = {c.name for c in client.list_collections()}
-        for name in COLLECTIONS:
-            if name in existing:
-                client.delete_collection(name)
-    compiled_col, raw_col = _get_collections(client)
+    if args.rebuild and (args.compiled_only or args.raw_only or args.keyword_only):
+        # --rebuild deletes both collections; a partial run would leave one of them empty.
+        console.print("[red]--rebuild re-embeds both collections; it cannot be combined with "
+                      "--compiled-only, --raw-only or --keyword-only.[/red]")
+        sys.exit(1)
 
     do_compiled = not (args.raw_only or args.keyword_only)
     do_raw = not (args.compiled_only or args.keyword_only)
     do_keyword = do_raw or args.keyword_only
 
+    CHROMA_DIR.mkdir(parents=True, exist_ok=True)
+    client = open_chroma(CHROMA_DIR)
+    compiled_col, raw_col = _get_collections(client)
+    # An empty collection without a recorded model (made by older code) is recreated with the
+    # multilingual one; otherwise it would be filled with ChromaDB's English default for good.
+    drop = [c.name for c, used in ((compiled_col, do_compiled), (raw_col, do_raw))
+            if args.rebuild or (used and not c.count() and embedding_model(c) != MODEL_NAME)]
+    if drop:
+        for name in drop:
+            client.delete_collection(name)
+        compiled_col, raw_col = _get_collections(client)
+
     legacy = [c.name for c, used in ((compiled_col, do_compiled), (raw_col, do_raw))
-              if used and c.count() and embedding_model(c) != MODEL_NAME]
+              if used and embedding_model(c) != MODEL_NAME]
     if legacy:
         console.print(f"[red]{', '.join(legacy)} was built with the old English embedding model; adding "
                       "documents with another model would mix two vector spaces. Run with --rebuild "
                       "(re-embeds everything, several hours for Spain) or fetch a new prebuilt index. "
                       "--keyword-only still works.[/red]")
         sys.exit(1)
+
+    if do_compiled or do_raw:
+        # Load the model once up front: a failed download would otherwise be caught and retried per law.
+        try:
+            E5Embedding()._load()
+        except Exception as exc:
+            console.print(f"[red]Could not load the embedding model {MODEL_NAME}: {escape(str(exc))}[/red]")
+            sys.exit(1)
 
     if do_compiled:
         console.print("[bold]Indexing compiled notes...[/bold]")

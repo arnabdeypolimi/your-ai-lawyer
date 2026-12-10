@@ -11,6 +11,7 @@ Chroma id and the metadata search filters and ranks on.
 """
 
 import json
+import shutil
 from pathlib import Path
 
 import bm25s
@@ -36,7 +37,12 @@ def doc_text(title: str, text: str) -> str:
 
 
 def build(raw_col, out_dir: Path = BM25_DIR) -> int:
-    """Index every document of the raw_chunks collection; return the count."""
+    """Index every document of the raw_chunks collection into out_dir; return the count.
+
+    The index is written to a sibling folder and moved into place, so a crash or a search running
+    meanwhile never sees a matrix from one build with ids from another. An empty collection
+    removes any older index, which would point at documents that are gone.
+    """
     ids: list[str] = []
     meta: dict[str, list[str]] = {f: [] for f in META_FIELDS}
     texts: list[str] = []
@@ -49,12 +55,20 @@ def build(raw_col, out_dir: Path = BM25_DIR) -> int:
             for f in META_FIELDS:
                 meta[f].append(str(m.get(f, "") or ""))
     if not ids:
+        shutil.rmtree(out_dir, ignore_errors=True)
         return 0
     retriever = bm25s.BM25()
     retriever.index(tokenize(texts), show_progress=False)
-    out_dir.mkdir(parents=True, exist_ok=True)
-    retriever.save(str(out_dir), show_progress=False)
-    (out_dir / DOCS_FILE).write_text(json.dumps({"version": FORMAT_VERSION, "ids": ids, **meta}, ensure_ascii=False))
+    staging, old = out_dir.with_name(out_dir.name + ".new"), out_dir.with_name(out_dir.name + ".old")
+    for d in (staging, old):
+        shutil.rmtree(d, ignore_errors=True)
+    staging.mkdir(parents=True)
+    retriever.save(str(staging), show_progress=False)
+    (staging / DOCS_FILE).write_text(json.dumps({"version": FORMAT_VERSION, "ids": ids, **meta}, ensure_ascii=False))
+    if out_dir.exists():
+        out_dir.rename(old)
+    staging.rename(out_dir)
+    shutil.rmtree(old, ignore_errors=True)
     return len(ids)
 
 

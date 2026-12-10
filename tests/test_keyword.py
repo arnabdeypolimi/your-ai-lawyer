@@ -38,7 +38,8 @@ def index(tmp_path, monkeypatch):
                embeddings=[[1.0, 0.0, 0.0]] * len(DOCS))
     assert keyword.build(raw, tmp_path / "bm25") == len(DOCS)
     monkeypatch.setattr(search_mod, "CHROMA_DIR", tmp_path / "chroma")
-    monkeypatch.setattr(search_mod, "_keyword_index", KeywordIndex.load(tmp_path / "bm25"))
+    monkeypatch.setattr(search_mod, "BM25_DIR", tmp_path / "bm25")
+    monkeypatch.setattr(search_mod, "_keyword_index", None)
     monkeypatch.setattr(search_mod, "DENSE_WEIGHTS", {})  # keyword ranking only: no model download in tests
     return tmp_path
 
@@ -119,3 +120,48 @@ def test_search_uses_keyword_index_and_prefers_law_in_force(index):
 
 def test_search_applies_country_filter(index):
     assert search_mod.search("fianza", country="fr", raw=True) == []
+
+
+def test_build_replaces_the_index_and_leaves_no_staging_folder(index):
+    _, raw = search_mod._get_collections(open_chroma(index / "chroma"))
+    raw.delete(ids=["raw:BOE-A-2015-11430:art14"])
+    assert keyword.build(raw, index / "bm25") == len(DOCS) - 1
+    assert len(KeywordIndex.load(index / "bm25")) == len(DOCS) - 1
+    assert sorted(p.name for p in index.iterdir()) == ["bm25", "chroma"]
+
+
+def test_build_on_emptied_collection_removes_the_old_index(index):
+    _, raw = search_mod._get_collections(open_chroma(index / "chroma"))
+    raw.delete(ids=[d[0] for d in DOCS])
+    assert keyword.build(raw, index / "bm25") == 0
+    assert not (index / "bm25").exists()
+
+
+def test_keyword_index_is_reloaded_after_a_rebuild(index):
+    assert len(search_mod.keyword_index()) == len(DOCS)
+    _, raw = search_mod._get_collections(open_chroma(index / "chroma"))
+    raw.delete(ids=["raw:BOE-A-2015-11430:art14"])
+    keyword.build(raw, index / "bm25")
+    assert len(search_mod.keyword_index()) == len(DOCS) - 1
+    raw.delete(ids=[d[0] for d in DOCS])
+    keyword.build(raw, index / "bm25")
+    assert search_mod.keyword_index() is None
+    raw.upsert(ids=[DOCS[0][0]], documents=[DOCS[0][1]], metadatas=[DOCS[0][2]], embeddings=[[1.0, 0.0, 0.0]])
+    keyword.build(raw, index / "bm25")
+    assert len(search_mod.keyword_index()) == 1  # a missing index is not cached
+
+
+def test_compiled_vectors_from_an_unweighted_model_are_left_out(index):
+    compiled, _ = search_mod._get_collections(open_chroma(index / "chroma"))
+    compiled.upsert(ids=["compiled:BOE-A-1994-26003"], documents=["Fianza en arrendamientos."],
+                    metadatas=[{**LAU, "type": "compiled"}], embeddings=[[1.0, 0.0, 0.0]])
+    # DENSE_WEIGHTS is empty in this fixture, as for a collection built with the English model.
+    assert all(r["type"] == "raw" for r in search_mod.search("fianza", n_results=10))
+
+
+def test_results_are_ordered_by_unrounded_score(index, monkeypatch):
+    # 0.014754 and 0.014749 both round to 0.0148; the higher one must come first.
+    monkeypatch.setattr(search_mod, "fuse", lambda rankings: {
+        "raw:BOE-A-1994-26003:art9": 0.014749, "raw:BOE-A-1994-26003:art36": 0.014754})
+    results = search_mod.search("arrendamientos urbanos", n_results=2, raw=True)
+    assert [r["article_num"] for r in results] == ["36", "9"]

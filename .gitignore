@@ -1,7 +1,7 @@
 .venv/
 data/chroma/
 data/chroma-*/
-data/bm25/
+data/bm25*/
 __pycache__/
 *.pyc
 .env

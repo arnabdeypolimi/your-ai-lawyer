@@ -264,7 +264,13 @@ def main() -> None:
     from src.indexer import keyword
     from src.store import open_chroma
     console.print("Building the keyword index (about 2 minutes)...", markup=False, highlight=False)
-    n = keyword.build(open_chroma(chroma).get_collection("raw_chunks"))
+    try:
+        n = keyword.build(open_chroma(chroma).get_collection("raw_chunks"))
+    except Exception as exc:
+        console.print(f"The index was installed in {chroma}, but building the keyword index failed: {exc}. "
+                      "Retry with: uv run python -m src.indexer.embed --keyword-only",
+                      style="red", markup=False, highlight=False, soft_wrap=True)
+        sys.exit(1)
     console.print(f"Keyword index: {n} docs.", markup=False, highlight=False)
     console.print(f"Index ready in {chroma}. Try: /qa ¿Cuánto puede ser la fianza de un alquiler?",
                   markup=False, highlight=False)

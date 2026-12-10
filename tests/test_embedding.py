@@ -53,3 +53,52 @@ def test_real_model_puts_a_lay_question_next_to_the_right_article():
     assert docs.shape == (2, 384)
     assert np.allclose(np.linalg.norm(docs, axis=1), 1.0, atol=1e-5)
     assert docs[0] @ query > docs[1] @ query
+
+
+@pytest.fixture
+def run_index(tmp_path, monkeypatch):
+    """Run `embed.main` on a tmp store with indexing stubbed out; returns what each step was asked to do."""
+    calls = []
+    monkeypatch.setattr(embed, "CHROMA_DIR", tmp_path / "chroma")
+    monkeypatch.setattr(E5Embedding, "_load", lambda self: calls.append("load"))
+    monkeypatch.setattr(embed, "index_compiled", lambda col, country: calls.append("compiled") or 0)
+    monkeypatch.setattr(embed, "index_raw_chunks", lambda col, country: calls.append("raw") or 0)
+    monkeypatch.setattr(embed.keyword, "build", lambda col: calls.append("keyword") or 0)
+
+    def run(*args):
+        monkeypatch.setattr("sys.argv", ["embed", *args])
+        embed.main()
+        return calls
+    return run
+
+
+@pytest.mark.parametrize("scope", ["--compiled-only", "--raw-only", "--keyword-only"])
+def test_rebuild_refuses_a_partial_scope_and_deletes_nothing(tmp_path, run_index, scope):
+    _, raw = get_collections(open_chroma(tmp_path / "chroma"))
+    raw.add(ids=["a"], documents=["fianza"], embeddings=[[0.0] * 384])
+    with pytest.raises(SystemExit) as exc:
+        run_index("--rebuild", scope)
+    assert exc.value.code == 1
+    assert get_collections(open_chroma(tmp_path / "chroma"))[1].count() == 1
+
+
+def test_empty_collection_from_older_code_is_recreated_with_the_multilingual_model(tmp_path, run_index):
+    open_chroma(tmp_path / "chroma").create_collection("raw_chunks", metadata={"hnsw:space": "cosine"})
+    assert run_index("--raw-only") == ["load", "raw", "keyword"]
+    _, raw = get_collections(open_chroma(tmp_path / "chroma"))
+    assert embedding_model(raw) == MODEL_NAME
+
+
+def test_model_load_failure_stops_the_run_before_indexing(tmp_path, run_index, monkeypatch):
+    from src.indexer.embedding import ModelDownloadError
+
+    def fail(self):
+        raise ModelDownloadError("checksum mismatch")
+    monkeypatch.setattr(E5Embedding, "_load", fail)
+    with pytest.raises(SystemExit) as exc:
+        run_index()
+    assert exc.value.code == 1
+
+
+def test_keyword_only_does_not_load_the_model(run_index):
+    assert run_index("--keyword-only") == ["keyword"]

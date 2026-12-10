@@ -195,3 +195,14 @@ def test_failed_swap_adds_no_notes(built, tmp_path, monkeypatch):
     with pytest.raises(FetchError, match="old index was kept"):
         fetch(str(path), root=dest)
     assert not (dest / "knowledge" / "laws" / "note.md").exists()
+
+
+def test_failed_keyword_build_after_fetch_exits_with_a_clear_error(tmp_path, monkeypatch, capsys):
+    from src.indexer import fetch as fetch_mod
+    open_chroma(tmp_path / "chroma").get_or_create_collection("compiled")  # no raw_chunks collection
+    monkeypatch.setattr(fetch_mod, "fetch", lambda url, force: tmp_path / "chroma")
+    monkeypatch.setattr("sys.argv", ["fetch"])
+    with pytest.raises(SystemExit) as exc:
+        fetch_mod.main()
+    assert exc.value.code == 1
+    assert "--keyword-only" in capsys.readouterr().out

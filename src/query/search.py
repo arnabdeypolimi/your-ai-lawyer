@@ -9,6 +9,7 @@ from rich.console import Console
 from rich.markup import escape
 from rich.panel import Panel
 
+from src.indexer.keyword import BM25_DIR, DOCS_FILE
 from src.store import embedding_model, get_collections, open_chroma
 from src.query.links import law_url
 
@@ -43,7 +44,7 @@ RANK_WEIGHTS = {
 OTHER_RANK_WEIGHT = 0.75
 NOT_IN_FORCE_WEIGHT = 0.7
 
-_keyword_index = None
+_keyword_index = None  # (docs.json path, its stat stamp, loaded index or None)
 
 
 def prior(meta: dict) -> float:
@@ -69,11 +70,19 @@ def fuse(rankings: list[tuple[list[str], float]]) -> dict[str, float]:
 
 
 def keyword_index():
+    """The keyword index in BM25_DIR, or None; reloaded whenever it is rebuilt."""
     global _keyword_index
-    if _keyword_index is None:
-        from src.indexer.keyword import KeywordIndex
-        _keyword_index = KeywordIndex.load() or False
-    return _keyword_index or None
+    from src.indexer.keyword import KeywordIndex
+    docs = BM25_DIR / DOCS_FILE
+    try:
+        st = docs.stat()
+    except FileNotFoundError:
+        _keyword_index = None
+        return None
+    stamp = (st.st_ino, st.st_mtime_ns)
+    if _keyword_index is None or _keyword_index[:2] != (docs, stamp):
+        _keyword_index = (docs, stamp, KeywordIndex.load(BM25_DIR))
+    return _keyword_index[2]
 
 
 def _result(kind: str, doc: str, meta: dict, score: float) -> dict:
@@ -91,7 +100,7 @@ def _result(kind: str, doc: str, meta: dict, score: float) -> dict:
         "article_num": meta.get("article_num", "") if kind == "raw" else "",
         "article_label": meta.get("article_label", "") if kind == "raw" else "",
         "text": (doc or "")[:600],
-        "score": round(score, 4),
+        "score": score,
     }
 
 
@@ -133,10 +142,12 @@ def search(
             found.setdefault(doc_id, (kind, doc, meta))
         rankings.append((res["ids"][0], weight))
 
-    if not raw:
-        vector_hits(compiled_col, "compiled", 1.0)
-
+    # With a keyword index, vectors count only from a model that helps on Spanish law (DENSE_WEIGHTS);
+    # without one they are all there is.
     keywords = keyword_index()
+    if not raw:
+        vector_hits(compiled_col, "compiled", 1.0 if keywords is None else dense_weight(compiled_col))
+
     if keywords is None:
         if raw_col.count() > 0:
             console.print("[yellow]No keyword index, so results are from vector search only and much less "
@@ -209,7 +220,7 @@ def print_results(results: list[dict]) -> None:
         body = (
             f"[dim]Rank:[/dim] {escape(str(r['rank']))}  "
             f"[dim]Jurisdiction:[/dim] {escape(str(r['jurisdiction']))}  "
-            f"[dim]Score:[/dim] {r['score']}  "
+            f"[dim]Score:[/dim] {r['score']:.4f}  "
             f"[dim]Status:[/dim] {status_text(r)}\n\n"
             f"{escape(r['text'].strip())}\n\n"
             f"[dim]Source: {escape(str(r['source_path']))}[/dim]"

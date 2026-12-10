@@ -2237,11 +2237,14 @@ dependencies = [
     { name = "anthropic" },
     { name = "bm25s" },
     { name = "chromadb" },
+    { name = "huggingface-hub" },
+    { name = "onnxruntime" },
     { name = "pdfplumber" },
     { name = "pypdf" },
     { name = "pystemmer" },
     { name = "python-frontmatter" },
     { name = "rich" },
+    { name = "tokenizers" },
 ]
 
 [package.dev-dependencies]
@@ -2254,11 +2257,14 @@ requires-dist = [
     { name = "anthropic", specifier = ">=0.96.0" },
     { name = "bm25s", specifier = ">=0.3.17" },
     { name = "chromadb", specifier = ">=1.5.8" },
+    { name = "huggingface-hub", specifier = ">=1.11.0" },
+    { name = "onnxruntime", specifier = ">=1.24.4" },
     { name = "pdfplumber", specifier = "==0.11.10" },
     { name = "pypdf", specifier = "==7.1.1" },
     { name = "pystemmer", specifier = ">=3.2.1" },
     { name = "python-frontmatter", specifier = ">=1.1.0" },
     { name = "rich", specifier = ">=15.0.0" },
+    { name = "tokenizers", specifier = ">=0.22.2" },
 ]
 
 [package.metadata.requires-dev]

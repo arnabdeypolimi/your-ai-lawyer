@@ -8,11 +8,14 @@ dependencies = [
     "anthropic>=0.96.0",
     "bm25s>=0.3.17",
     "chromadb>=1.5.8",
+    "huggingface-hub>=1.11.0",
+    "onnxruntime>=1.24.4",
     "pdfplumber==0.11.10",
     "pypdf==7.1.1",
     "pystemmer>=3.2.1",
     "python-frontmatter>=1.1.0",
     "rich>=15.0.0",
+    "tokenizers>=0.22.2",
 ]
 
 [tool.uv]
