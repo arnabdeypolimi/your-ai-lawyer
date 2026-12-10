@@ -19,6 +19,7 @@ from src.contract.findings import (
     load_review, validate,
 )
 from src.contract.paths import file_md5, resolve_pdf, review_dir, reviewed_pdf
+from src.query.links import law_url
 
 COLORS = {"high": "ff9a9a", "medium": "ffc266", "low": "fff27a"}
 NOTE_COLOR = "4a90d9"
@@ -113,8 +114,22 @@ def summary_text(review: dict, passages_doc: dict) -> str:
             "Pages skipped:",
             *(f"- Page {s['page']}: {SKIP_REASONS[s['reason']]}" for s in passages_doc["skipped_pages"]),
         ]
+    urls = official_text_urls(review)
+    if urls:
+        parts += ["", "Official texts of the cited laws:", *(f"- {ident}: {url}" for ident, url in urls)]
     parts += ["", DISCLAIMER]
     return "\n".join(parts)
+
+
+def official_text_urls(review: dict) -> list[tuple[str, str]]:
+    """(identifier, url) for each cited law with a known official text, in order of first citation."""
+    seen: dict[str, str] = {}
+    for item in [*review["findings"], *review["omissions"]]:
+        for citation in item.get("citations") or []:
+            ident = citation.get("identifier", "")
+            if ident not in seen:
+                seen[ident] = law_url(ident)
+    return [(ident, url) for ident, url in seen.items() if url]
 
 
 def _rgb(color: str) -> tuple[float, float, float]:

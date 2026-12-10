@@ -8,7 +8,8 @@ import chromadb
 from rich.console import Console
 from rich.markup import escape
 from rich.panel import Panel
-from rich.table import Table
+
+from src.query.links import law_url
 
 ROOT = Path(__file__).parents[2]
 CHROMA_DIR = ROOT / "data" / "chroma"
@@ -151,8 +152,9 @@ def print_results(results: list[dict]) -> None:
             f"{escape(r['text'].strip())}\n\n"
             f"[dim]Source: {escape(str(r['source_path']))}[/dim]"
         )
-        if r.get("source_url"):
-            body += f"\n[dim]Official text: {escape(r['source_url'])}[/dim]"
+        url = law_url(r["identifier"], r.get("source_url", ""))
+        if url:
+            body += f"\n[dim]Official text: {escape(url)}[/dim]"
         console.print(Panel(body, title=header, border_style="blue"))
 
 
