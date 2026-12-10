@@ -52,6 +52,7 @@ uv run python -m src.calc deadline --notified 2025-07-25 --amount 20 [--mode cou
 uv run python -m src.calc {deposit|interest|rent-update|dismissal} --help
 uv run python -m src.indexer.fetch [--url <manifest>] [--force] # download a prebuilt index (manifest + <2 GB parts, sha256-checked)
 uv run python scripts/pack_index.py [--out dist]              # pack data/chroma + knowledge into release-sized parts
+uv run python scripts/build_site.py                          # regenerate the GitHub Pages site in docs/ (EN + ES)
 uv run pytest                                                 # run the test suite
 ```
 

@@ -16,3 +16,4 @@ PLAN.md
 dist/
 data/chroma.old-*/
 data/.fetch-*/
+.playwright-mcp/

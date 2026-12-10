@@ -1,0 +1,267 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Your AI Lawyer · Derecho europeo, citado al artículo</title>
+<meta name="description" content="Asistente jurídico de código abierto para el derecho europeo que funciona en Claude Code. España está indexada al completo: 12.244 leyes estatales y autonómicas. Pregunta, revisa contratos de alquiler y haz cálculos legales, con cada respuesta citada al artículo.">
+<link rel="canonical" href="https://arnabdeypolimi.github.io/your-ai-lawyer/es/">
+<link rel="alternate" hreflang="es" href="https://arnabdeypolimi.github.io/your-ai-lawyer/es/">
+<link rel="alternate" hreflang="en" href="https://arnabdeypolimi.github.io/your-ai-lawyer/">
+<link rel="alternate" hreflang="x-default" href="https://arnabdeypolimi.github.io/your-ai-lawyer/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Your AI Lawyer">
+<meta property="og:locale" content="es_ES">
+<meta property="og:locale:alternate" content="en_GB">
+<meta property="og:title" content="Your AI Lawyer · Derecho europeo, citado al artículo">
+<meta property="og:description" content="Asistente jurídico de código abierto para el derecho europeo que funciona en Claude Code. España está indexada al completo: 12.244 leyes estatales y autonómicas. Pregunta, revisa contratos de alquiler y haz cálculos legales, con cada respuesta citada al artículo.">
+<meta property="og:url" content="https://arnabdeypolimi.github.io/your-ai-lawyer/es/">
+<meta property="og:image" content="https://arnabdeypolimi.github.io/your-ai-lawyer/knowledge-graph.png">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="robots" content="index, follow, max-snippet:-1">
+<meta name="theme-color" content="#000000">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23000'/%3E%3Ctext x='16' y='22' text-anchor='middle' font-family='Georgia,serif' font-size='17' font-weight='700' fill='%23ef4444'%3EAL%3C/text%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://unpkg.com/@phosphor-icons/web@2.1.1/src/regular/style.css" integrity="sha384-6p9AefaqUhEVheRlj1mpAkbngHXy9mbYMrIdcIt4Jlc9lOLIablJq3bBsLOjGwZ7" crossorigin="anonymous">
+<link rel="stylesheet" href="../assets/site.css">
+<link rel="alternate" type="text/plain" href="https://arnabdeypolimi.github.io/your-ai-lawyer/llms.txt" title="llms.txt">
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Your AI Lawyer", "url": "https://arnabdeypolimi.github.io/your-ai-lawyer/es/", "inLanguage": "es", "description": "Asistente jurídico de código abierto para el derecho europeo que funciona en Claude Code. España está indexada al completo: 12.244 leyes estatales y autonómicas. Pregunta, revisa contratos de alquiler y haz cálculos legales, con cada respuesta citada al artículo.", "applicationCategory": "BusinessApplication", "applicationSubCategory": "Legal research", "operatingSystem": "macOS, Linux, Windows (WSL)", "softwareRequirements": "Claude Code, Python 3.12, uv", "license": "https://opensource.org/licenses/MIT", "isAccessibleForFree": true, "offers": {"@type": "Offer", "price": "0", "priceCurrency": "EUR"}, "codeRepository": "https://github.com/arnabdeypolimi/your-ai-lawyer", "author": {"@type": "Person", "name": "Arnab Dey", "url": "https://github.com/arnabdeypolimi"}, "dateModified": "2026-12-10", "countryOfOrigin": "EU", "featureList": ["Respuestas citadas al artículo", "Revisión del contrato en el PDF", "Reglas fijas para el alquiler", "Calculadoras legales", "Modo lenguaje llano", "Tu índice se queda en tu ordenador"], "about": [{"@type": "Thing", "name": "Spanish law"}, {"@type": "Thing", "name": "European Union law"}, {"@type": "Legislation", "name": "Ley 29/1994, de Arrendamientos Urbanos", "legislationIdentifier": "BOE-A-1994-26003", "url": "https://www.boe.es/eli/es/l/1994/11/24/29"}]}</script><script type="application/ld+json">{"@context": "https://schema.org", "@type": "FAQPage", "inLanguage": "es", "mainEntity": [{"@type": "Question", "name": "¿Qué es Your AI Lawyer?", "acceptedAnswer": {"@type": "Answer", "text": "Un asistente jurídico gratuito y de código abierto para el derecho europeo que funciona dentro de Claude Code. Responde consultas jurídicas con citas al artículo exacto, revisa contratos contra la ley y hace cálculos legales. España está indexada al completo; otros países de la UE se pueden añadir desde su legislación oficial."}}, {"@type": "Question", "name": "¿Es gratis?", "acceptedAnswer": {"@type": "Answer", "text": "El código es abierto, con licencia MIT. Funciona dentro de Claude Code, así que necesitas una cuenta de Claude Code y el trabajo del modelo cuenta contra su plan. No hay clave de API ni suscripción aparte."}}, {"@type": "Question", "name": "¿Qué países y leyes cubre?", "acceptedAnswer": {"@type": "Answer", "text": "España está indexada y probada: 12.244 leyes, el derecho estatal del BOE y las 17 comunidades autónomas. Alemania, Austria, Bélgica, Francia, Italia, Portugal y otros 13 Estados miembros están disponibles como fuentes oficiales y se pueden añadir con un comando, pero aún no se han probado. Los reglamentos de la UE (EUR-Lex) no están indexados."}}, {"@type": "Question", "name": "¿Adónde va mi contrato?", "acceptedAnswer": {"@type": "Answer", "text": "Las leyes, los embeddings y el índice se quedan en tu ordenador. El texto de un contrato que revises y tus preguntas los lee Claude a través de tu sesión de Claude Code, con las condiciones de datos de esa cuenta. Guarda los contratos fuera de la carpeta del repositorio para que no acaben en un commit."}}, {"@type": "Question", "name": "¿Cómo sé si una respuesta es correcta?", "acceptedAnswer": {"@type": "Answer", "text": "Abre el artículo citado con su enlace oficial y léelo, y revisa el estado y la fecha de actualización de la ley. En la revisión de contratos las citas se comprueban contra el índice antes de escribir el PDF, así que una referencia inventada detiene la ejecución; eso prueba que el artículo existe, no que respalde lo que se dice."}}, {"@type": "Question", "name": "¿Puede usarlo un inquilino sin abogado?", "acceptedAnswer": {"@type": "Answer", "text": "Sí. Con /setup es client las respuestas se escriben en lenguaje llano, con un apartado sobre cuándo acudir a un abogado. Es información general sobre la ley, no asesoramiento sobre un caso concreto."}}, {"@type": "Question", "name": "¿Qué detecta la revisión de un alquiler?", "acceptedAnswer": {"@type": "Answer", "text": "Siete reglas fijas de la LAU (fianza, garantías adicionales, gastos de gestión, renta anticipada, renuncia a la prórroga, penalización por desistimiento y actualización de renta) y después una revisión cláusula a cláusula de Claude contra las leyes indexadas. No admite PDF escaneados sin capa de texto."}}, {"@type": "Question", "name": "¿Necesito saber programar?", "acceptedAnswer": {"@type": "Answer", "text": "Tienes que ejecutar unos pocos comandos en una terminal para instalarlo. Después todo son comandos con barra que escribes en Claude Code. La documentación explica cada paso."}}]}</script>
+</head>
+<body>
+<a class="skip button-sm" href="#main">Ir al contenido</a>
+<header>
+  <nav class="nav" aria-label="Main">
+    <a class="brand" href="../es/" aria-label="Your AI Lawyer, home">Your AI Lawyer</a>
+    <div class="nav-links title-4"><a href="#features">Funciones</a><a href="#coverage">Cobertura</a><a href="#rules">Alquiler</a><a href="#faq">Preguntas</a><a href="../es/documentation/">Documentación</a></div>
+    <div class="lang caption-3" role="group" aria-label="Language / Idioma"><a href="../" hreflang="en" lang="en">EN</a><a href="../es/" hreflang="es" lang="es" aria-current="page">ES</a></div>
+    <a class="btn btn-primary button-sm" href="https://github.com/arnabdeypolimi/your-ai-lawyer"><i class="ph ph-github-logo" aria-hidden="true"></i>GitHub</a>
+    <button class="menu-toggle" aria-label="Abrir menú" data-open="Abrir menú" data-close="Cerrar menú" aria-expanded="false" aria-controls="mobile-menu"><span></span><span></span><span></span></button>
+  </nav>
+  <div class="mobile-menu" id="mobile-menu">
+    <a href="#features">Funciones</a><a href="#coverage">Cobertura</a><a href="#rules">Alquiler</a><a href="#faq">Preguntas</a><a href="../es/documentation/">Documentación</a>
+    <a href="https://github.com/arnabdeypolimi/your-ai-lawyer">GitHub</a>
+    <div class="lang caption-3" role="group" aria-label="Language / Idioma"><a href="../" hreflang="en" lang="en">EN</a><a href="../es/" hreflang="es" lang="es" aria-current="page">ES</a></div>
+  </div>
+</header>
+
+<main id="main">
+  <section class="hero" id="top">
+    <div class="wrap">
+      <div class="badges">
+        <span class="eu caption-3"><svg viewBox="0 0 24 24" aria-hidden="true"><rect width="24" height="24" fill="#003399"/><circle cx="12.00" cy="5.00" r="1.1" fill="#FFCC00"/><circle cx="15.50" cy="5.94" r="1.1" fill="#FFCC00"/><circle cx="18.06" cy="8.50" r="1.1" fill="#FFCC00"/><circle cx="19.00" cy="12.00" r="1.1" fill="#FFCC00"/><circle cx="18.06" cy="15.50" r="1.1" fill="#FFCC00"/><circle cx="15.50" cy="18.06" r="1.1" fill="#FFCC00"/><circle cx="12.00" cy="19.00" r="1.1" fill="#FFCC00"/><circle cx="8.50" cy="18.06" r="1.1" fill="#FFCC00"/><circle cx="5.94" cy="15.50" r="1.1" fill="#FFCC00"/><circle cx="5.00" cy="12.00" r="1.1" fill="#FFCC00"/><circle cx="5.94" cy="8.50" r="1.1" fill="#FFCC00"/><circle cx="8.50" cy="5.94" r="1.1" fill="#FFCC00"/></svg>Hecho en la UE</span>
+        <span class="eyebrow caption-5"><span class="dot" aria-hidden="true"></span>Código abierto · MIT</span>
+      </div>
+      <h1 class="heading-1">Derecho europeo,<br>citado al artículo</h1>
+      <p class="sub muted" style="font-size:18px;line-height:28px">Haz una consulta jurídica, revisa un contrato de alquiler o calcula un plazo desde Claude Code. Cada respuesta remite al artículo del que procede, y cada cita se comprueba contra la ley antes de que la veas. Empezamos por España, con todas sus leyes estatales y autonómicas.</p>
+      <div class="ctas">
+        <a class="btn btn-primary btn-lg button-md" href="../es/documentation/"><i class="ph ph-terminal-window" aria-hidden="true"></i>Empieza en GitHub</a>
+      </div>
+      <div class="proof caption-5 muted"><span><i class="ph ph-books" aria-hidden="true"></i>12.244 leyes españolas indexadas</span><span><i class="ph ph-map-trifold" aria-hidden="true"></i>Derecho estatal y las 17 comunidades</span><span><i class="ph ph-key" aria-hidden="true"></i>Sin clave de API, funciona en tu Claude Code</span></div>
+
+      <div class="terminal" role="region" aria-label="Sesiones de ejemplo">
+        <div class="term-bar">
+          <div class="lights" aria-hidden="true"><i></i><i></i><i></i></div>
+          <div class="tabs" role="tablist" aria-label="Comandos">
+            <button class="tab" role="tab" aria-selected="true" aria-controls="p-qa" id="t-qa">/qa</button>
+            <button class="tab" role="tab" aria-selected="false" aria-controls="p-review" id="t-review" tabindex="-1">/review-contract</button>
+            <button class="tab" role="tab" aria-selected="false" aria-controls="p-calc" id="t-calc" tabindex="-1">/calc</button>
+          </div>
+        </div>
+        <div class="term-body">
+          <div class="panel" role="tabpanel" id="p-qa" aria-labelledby="t-qa"><pre><span class="prompt">›</span> /qa ¿Cuánto puede pedir el casero de fianza en un alquiler de vivienda?
+
+<span class="dim">Buscando en 336.659 artículos · leyendo Ley 29/1994, art. 36</span>
+
+En el arrendamiento de vivienda la fianza en metálico es de <b>una mensualidad</b>
+de renta, y es obligatoria <span class="cite">[BOE-A-1994-26003, Art. 36]</span>.
+
+Además, el casero puede pedir una garantía adicional, como un aval bancario
+o un depósito. En contratos de hasta cinco años, o siete si el arrendador es
+una empresa, no puede superar <b>dos mensualidades</b>
+<span class="cite">[BOE-A-1994-26003, Art. 36]</span>.
+
+Si la fianza no se devuelve en el mes siguiente a la entrega de llaves,
+devenga el interés legal <span class="cite">[BOE-A-1994-26003, Art. 36]</span>.
+
+<span class="dim">Fuentes</span>
+<span class="dim">· Ley 29/1994, de Arrendamientos Urbanos · vigente · actualizada 2023-05-25</span>
+<span class="dim">  https://www.boe.es/buscar/act.php?id=BOE-A-1994-26003</span></pre></div>
+          <div class="panel" role="tabpanel" id="p-review" aria-labelledby="t-review" hidden><pre><span class="prompt">›</span> /review-contract ~/Downloads/contrato-alquiler.pdf
+
+<span class="dim">Passages: 15 (pages: 2, skipped: 0)</span>
+
+<span class="dim">Facts read:</span>
+- monthly_rent = 900.0     <span class="dim">(passage 9: "900 €")</span>
+- deposit_months = 2.0     <span class="dim">(passage 12: "dos mensualidades")</span>
+- guarantee_months = 2.0   <span class="dim">(passage 13: "dos mensualidades")</span>
+- term_months = 36.0       <span class="dim">(passage 8: "tres años")</span>
+- signing_date = 2023-09-11
+- landlord_type = company  <span class="dim">(passage 4: "S.L.")</span>
+
+<span class="dim">Rule findings: 2</span>
+<span class="k-high">● high</span>  passage 13  Extra guarantee above two months' rent    <span class="cite">[Art. 36]</span>
+<span class="k-high">● high</span>  passage 10  More than one month's rent in advance     <span class="cite">[Art. 17]</span>
+
+<span class="dim">Después Claude revisa cada cláusula contra las leyes indexadas,</span>
+<span class="dim">comprueba cada cita y escribe la copia resaltada:</span>
+
+<span class="k-ok">Wrote contrato-alquiler.reviewed.pdf</span></pre></div>
+          <div class="panel" role="tabpanel" id="p-calc" aria-labelledby="t-calc" hidden><pre><span class="prompt">›</span> /calc plazo de 20 días hábiles desde una notificación del 25 de julio de 2025
+
+Deadline: <b>2025-09-22</b>
+
+Formula: working days from the day after notification, excluding
+weekends, holidays, August and 24 Dec to 6 Jan
+
+Steps:
+- Counting starts the day after 2025-07-25.
+- 20 working days end on 2025-09-22; 39 non-working days skipped.
+- Skipped 2025-08-01 to 2025-08-31: August <span class="cite">(LEC art. 130.2)</span>
+- Skipped 2025-08-15: national holiday (Asunción de la Virgen)
+
+Law:
+- <span class="cite">[BOE-A-2000-323, Art. 133]</span> start the day after; non-working days excluded
+- <span class="cite">[BOE-A-2000-323, Art. 130]</span> weekends, holidays, August, 24 Dec to 6 Jan
+
+<span class="k-med">Check:</span> regional and local holidays are not known unless you give them.
+A missing holiday can only make this date too early, never too late.</pre></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section aria-label="Your AI Lawyer" style="padding-top:0">
+    <div class="wrap"><p class="definition body-3 muted" style="font-size:18px;line-height:28px"><strong>Your AI Lawyer</strong> es un asistente gratuito y de código abierto para la investigación jurídica y la revisión de contratos en derecho europeo. Indexa artículo por artículo la legislación consolidada oficial de cada país, responde con citas al artículo exacto, revisa contratos contra la ley y hace cálculos legales. Funciona dentro de Claude Code; las leyes y el índice de búsqueda se quedan en tu ordenador. España es el primer país, con las 12.244 leyes estatales y autonómicas publicadas en el BOE y los diarios oficiales autonómicos.</p></div>
+  </section>
+
+  <section class="tagline" aria-label="Qué hace">
+    <div class="wrap"><p class="heading-2" data-words>Una respuesta que no puedes comprobar no sirve de nada. Aquí cada afirmación lleva el artículo, el estado de la ley y un enlace al texto oficial.</p></div>
+  </section>
+
+  <section id="features">
+    <div class="wrap">
+      <div class="sec-head reveal">
+        <span class="label caption-3">Qué hace</span>
+        <h2 class="heading-3">Investigación, revisión y los cálculos que las acompañan</h2>
+        <p class="body-3 muted">Seis comandos en Claude Code, todos sobre el mismo índice de legislación oficial.</p>
+      </div>
+      <div class="grid"><article class="card wide reveal"><div class="icon"><i class="ph ph-quotes" aria-hidden="true"></i></div><h3 class="title-2">Respuestas citadas al artículo</h3><p class="body-6 muted"><code>/qa</code> busca en cada artículo de cada ley, lee los que encajan y responde con citas <span class="cite">[BOE, art. N]</span>, el estado de vigencia de la ley y la fecha de su última actualización. Una ley derogada se señala junto a cada afirmación que dependa de ella.</p></article><article class="card  reveal"><div class="icon"><i class="ph ph-file-magnifying-glass" aria-hidden="true"></i></div><h3 class="title-2">Revisión del contrato en el PDF</h3><p class="body-6 muted">Las cláusulas que chocan con la ley vuelven resaltadas en rojo, naranja o amarillo según la confianza, cada una con su explicación y su artículo.</p></article><article class="card  reveal"><div class="icon"><i class="ph ph-scales" aria-hidden="true"></i></div><h3 class="title-2">Reglas fijas para el alquiler</h3><p class="body-6 muted">Siete reglas comprueban un arrendamiento de vivienda contra la LAU, con la redacción de la ley vigente el día de la firma.</p></article><article class="card  reveal"><div class="icon"><i class="ph ph-calculator" aria-hidden="true"></i></div><h3 class="title-2">Calculadoras legales</h3><p class="body-6 muted">Intereses de la fianza, actualización de renta con los topes de 2022 a 2024, interés legal, indemnización por despido y plazos. Cada una muestra su fórmula y sus artículos.</p></article><article class="card  reveal"><div class="icon"><i class="ph ph-chat-circle-text" aria-hidden="true"></i></div><h3 class="title-2">Modo lenguaje llano</h3><p class="body-6 muted">Para inquilinos y clientes: qué significa, qué hacer y cuándo acudir a un abogado, con las fuentes al final.</p></article><article class="card full reveal"><div class="icon"><i class="ph ph-hard-drives" aria-hidden="true"></i></div><h3 class="title-2">Tu índice se queda en tu ordenador</h3><p class="body-6 muted">Las leyes, los embeddings y el índice de búsqueda viven en local. El razonamiento pasa por tu propia sesión de Claude Code: sin clave de API aparte y sin otro servicio que guarde tus contratos. Responde en español, inglés, catalán, francés, italiano, alemán o portugués.</p></article></div>
+    </div>
+  </section>
+
+  <section id="coverage">
+    <div class="wrap">
+      <div class="sec-head reveal">
+        <span class="label caption-3">Cobertura</span>
+        <h2 class="heading-3">Qué leyes cubre</h2>
+        <p class="body-3 muted">Las leyes proceden de <a href="https://github.com/legalize-dev">legalize-dev</a>, que publica la legislación consolidada oficial de cada país como texto versionado. Un país está soportado cuando sus leyes se han indexado y probado aquí.</p>
+      </div>
+      <div class="coverage">
+        <div class="cov reveal">
+          <h3 class="title-2">España <span class="status ok">Indexada y probada</span></h3>
+          <p class="body-6 muted">12.244 leyes: 8.651 leyes estatales del BOE y las leyes de las 17 comunidades autónomas. Las reglas de alquiler y las calculadoras están pensadas para el derecho español.</p>
+          <ul class="regions">
+            <li class="body-6" style="grid-column:1/-1"><span>Estatal (BOE)</span><span>8.651</span></li>
+            <li class="body-6"><span>Andalucía</span><span>241</span></li><li class="body-6"><span>Aragón</span><span>264</span></li><li class="body-6"><span>Asturias</span><span>138</span></li><li class="body-6"><span>Canarias</span><span>198</span></li><li class="body-6"><span>Cantabria</span><span>150</span></li><li class="body-6"><span>Castilla y León</span><span>196</span></li><li class="body-6"><span>Castilla-La Mancha</span><span>160</span></li><li class="body-6"><span>Cataluña</span><span>377</span></li><li class="body-6"><span>Comunidad de Madrid</span><span>183</span></li><li class="body-6"><span>Comunitat Valenciana</span><span>265</span></li><li class="body-6"><span>Extremadura</span><span>183</span></li><li class="body-6"><span>Galicia</span><span>216</span></li><li class="body-6"><span>Illes Balears</span><span>263</span></li><li class="body-6"><span>La Rioja</span><span>137</span></li><li class="body-6"><span>Navarra</span><span>234</span></li><li class="body-6"><span>País Vasco</span><span>212</span></li><li class="body-6"><span>Región de Murcia</span><span>176</span></li>
+          </ul>
+        </div>
+        <div class="cov reveal">
+          <h3 class="title-2">Otros países de la UE <span class="status src">Fuente disponible</span></h3>
+          <p class="body-6 muted">legalize-dev publica la legislación oficial de estos Estados miembros y se puede añadir con un comando. Todavía no se han indexado ni probado con esta herramienta, así que sus resultados son experimentales.</p>
+          <ul class="countries"><li class="caption-5">Alemania</li><li class="caption-5">Austria</li><li class="caption-5">Bélgica</li><li class="caption-5">Chequia</li><li class="caption-5">Dinamarca</li><li class="caption-5">Eslovaquia</li><li class="caption-5">Estonia</li><li class="caption-5">Finlandia</li><li class="caption-5">Francia</li><li class="caption-5">Grecia</li><li class="caption-5">Irlanda</li><li class="caption-5">Italia</li><li class="caption-5">Letonia</li><li class="caption-5">Lituania</li><li class="caption-5">Luxemburgo</li><li class="caption-5">Países Bajos</li><li class="caption-5">Polonia</li><li class="caption-5">Portugal</li><li class="caption-5">Suecia</li></ul>
+          <p class="note caption-5 muted">También disponibles fuera de la UE: Andorra, Noruega, Ucrania, Argentina, Chile, Uruguay, Corea del Sur, Estados Unidos.</p>
+          <p class="note caption-5 muted">Los reglamentos y directivas de la UE (EUR-Lex) aún no están indexados. Cuando una directiva se transpone, la ley nacional que la transpone sí está cubierta.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="rules">
+    <div class="wrap rules">
+      <div class="reveal">
+        <span class="label caption-3" style="color:var(--accent);display:block;margin-bottom:12px">Alquiler</span>
+        <h2 class="heading-3">Siete reglas que no suponen</h2>
+        <p class="body-3 muted" style="margin-top:16px">Antes de que Claude lea un contrato de arrendamiento de vivienda, unas reglas fijas leen la renta, la fianza, la duración, la fecha de firma y el tipo de arrendador, y los comprueban con la Ley de Arrendamientos Urbanos.</p>
+        <ul class="checks body-3"><li><i class="ph ph-check-circle" aria-hidden="true"></i><span>La redacción de la ley vigente en la fecha de firma, según el historial de reformas del BOE.</span></li><li><i class="ph ph-check-circle" aria-hidden="true"></i><span>Un dato que no puede leer aparece como «no comprobado» en el informe, nunca como una suposición.</span></li><li><i class="ph ph-check-circle" aria-hidden="true"></i><span>Evaluadas con 32 contratos de prueba, 12 de ellos escritos a ciegas a partir de la especificación.</span></li></ul>
+      </div>
+      <div class="rule-list reveal" role="list"><div class="rule" role="listitem"><span class="body-6">Fianza superior a una mensualidad</span><span class="tag">Art. 36.1</span></div><div class="rule" role="listitem"><span class="body-6">Garantías adicionales de más de dos mensualidades</span><span class="tag">Art. 36.5</span></div><div class="rule" role="listitem"><span class="body-6">Gastos de gestión a cargo del inquilino</span><span class="tag">Art. 20.1</span></div><div class="rule" role="listitem"><span class="body-6">Pago anticipado de más de una mensualidad</span><span class="tag">Art. 17.2</span></div><div class="rule" role="listitem"><span class="body-6">Renuncia a la prórroga obligatoria</span><span class="tag">Arts. 6, 9.1</span></div><div class="rule" role="listitem"><span class="body-6">Penalización por desistimiento sobre el límite</span><span class="tag">Art. 11</span></div><div class="rule" role="listitem"><span class="body-6">Actualización de renta por encima del IPC</span><span class="tag">Art. 18.1</span></div></div>
+    </div>
+  </section>
+
+  <section id="how">
+    <div class="wrap">
+      <div class="sec-head reveal">
+        <span class="label caption-3">Cómo funciona</span>
+        <h2 class="heading-3">Del clon a la primera respuesta en tres pasos</h2>
+      </div>
+      <div class="steps"><div class="step reveal"><span class="n caption-3">01</span><h3 class="title-2">Descarga el código y las leyes</h3><p class="body-6 muted" style="margin-top:8px">Las leyes de cada país llegan como submódulo de git. España ocupa menos de 1 GB de texto consolidado.</p><code>git clone …/your-ai-lawyer
+uv sync
+git submodule update --init</code></div><div class="step reveal"><span class="n caption-3">02</span><h3 class="title-2">Construye o descarga el índice</h3><p class="body-6 muted" style="margin-top:8px">Constrúyelo una vez en tu portátil en unas dos horas, o descarga uno ya hecho.</p><code>uv run python -m src.indexer.fetch</code></div><div class="step reveal"><span class="n caption-3">03</span><h3 class="title-2">Pregunta en Claude Code</h3><p class="body-6 muted" style="margin-top:8px">Elige el idioma y a quién van dirigidas las respuestas, y pregunta.</p><code>/setup es client
+/qa ¿Puede el casero quedarse la fianza?</code></div></div>
+    </div>
+  </section>
+
+  <section aria-label="Cifras del corpus legalize-es y del analizador, diciembre de 2026.">
+    <div class="wrap">
+      <div class="stats"><div class="stat reveal"><div class="v">12.244</div><div class="l body-6 muted">leyes españolas del BOE y los diarios autonómicos</div></div><div class="stat reveal"><div class="v">336.659</div><div class="l body-6 muted">artículos indexados uno a uno, más 86.074 disposiciones</div></div><div class="stat reveal"><div class="v">17 + 1</div><div class="l body-6 muted">comunidades autónomas más el derecho estatal</div></div><div class="stat reveal"><div class="v">7</div><div class="l body-6 muted">idiomas para respuestas y notas compiladas</div></div></div>
+      <p class="caption-5 dim updated">Cifras del corpus legalize-es y del analizador, diciembre de 2026.</p>
+    </div>
+  </section>
+
+  <section aria-labelledby="limits-h">
+    <div class="wrap">
+      <div class="sec-head reveal">
+        <span class="label caption-3">Úsalo bien</span>
+        <h2 class="heading-3" id="limits-h">Para qué sirve y para qué no</h2>
+        <p class="body-3 muted">La Abogacía Española pide tratar la IA como una función auxiliar bajo supervisión humana y contrastar cada resultado con fuentes jurídicas fiables. Esta herramienta está hecha para eso.</p>
+      </div>
+      <div class="limits">
+        <div class="limit reveal"><h3 class="title-2"><i class="ph ph-check-circle" style="color:var(--ok)" aria-hidden="true"></i>Sirve para</h3><ul class="body-6"><li>Encontrar las leyes y artículos sobre una cuestión, con enlaces para comprobarlos</li><li>Una primera revisión de un alquiler para saber qué cláusulas mirar</li><li>Los cálculos habituales: intereses de la fianza, renta, despido, plazos</li></ul></div>
+        <div class="limit reveal"><h3 class="title-2"><i class="ph ph-warning-circle" style="color:var(--medium)" aria-hidden="true"></i>No sirve para</h3><ul class="body-6"><li>Asesorar sobre tu caso concreto o presentar nada sin revisión de un abogado</li><li>Jurisprudencia: aún no hay sentencias indexadas</li><li>Leyes fuera del índice. Un contrato sin resaltados no es un contrato correcto</li></ul></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="faq">
+    <div class="wrap">
+      <div class="sec-head reveal">
+        <span class="label caption-3">Preguntas</span>
+        <h2 class="heading-3">Lo que se pregunta primero</h2>
+      </div>
+      <div class="faq"><details><summary class="title-2">¿Qué es Your AI Lawyer?<i class="ph ph-plus" aria-hidden="true"></i></summary><p class="body-3 muted">Un asistente jurídico gratuito y de código abierto para el derecho europeo que funciona dentro de Claude Code. Responde consultas jurídicas con citas al artículo exacto, revisa contratos contra la ley y hace cálculos legales. España está indexada al completo; otros países de la UE se pueden añadir desde su legislación oficial.</p></details><details><summary class="title-2">¿Es gratis?<i class="ph ph-plus" aria-hidden="true"></i></summary><p class="body-3 muted">El código es abierto, con licencia MIT. Funciona dentro de Claude Code, así que necesitas una cuenta de Claude Code y el trabajo del modelo cuenta contra su plan. No hay clave de API ni suscripción aparte.</p></details><details><summary class="title-2">¿Qué países y leyes cubre?<i class="ph ph-plus" aria-hidden="true"></i></summary><p class="body-3 muted">España está indexada y probada: 12.244 leyes, el derecho estatal del BOE y las 17 comunidades autónomas. Alemania, Austria, Bélgica, Francia, Italia, Portugal y otros 13 Estados miembros están disponibles como fuentes oficiales y se pueden añadir con un comando, pero aún no se han probado. Los reglamentos de la UE (EUR-Lex) no están indexados.</p></details><details><summary class="title-2">¿Adónde va mi contrato?<i class="ph ph-plus" aria-hidden="true"></i></summary><p class="body-3 muted">Las leyes, los embeddings y el índice se quedan en tu ordenador. El texto de un contrato que revises y tus preguntas los lee Claude a través de tu sesión de Claude Code, con las condiciones de datos de esa cuenta. Guarda los contratos fuera de la carpeta del repositorio para que no acaben en un commit.</p></details><details><summary class="title-2">¿Cómo sé si una respuesta es correcta?<i class="ph ph-plus" aria-hidden="true"></i></summary><p class="body-3 muted">Abre el artículo citado con su enlace oficial y léelo, y revisa el estado y la fecha de actualización de la ley. En la revisión de contratos las citas se comprueban contra el índice antes de escribir el PDF, así que una referencia inventada detiene la ejecución; eso prueba que el artículo existe, no que respalde lo que se dice.</p></details><details><summary class="title-2">¿Puede usarlo un inquilino sin abogado?<i class="ph ph-plus" aria-hidden="true"></i></summary><p class="body-3 muted">Sí. Con /setup es client las respuestas se escriben en lenguaje llano, con un apartado sobre cuándo acudir a un abogado. Es información general sobre la ley, no asesoramiento sobre un caso concreto.</p></details><details><summary class="title-2">¿Qué detecta la revisión de un alquiler?<i class="ph ph-plus" aria-hidden="true"></i></summary><p class="body-3 muted">Siete reglas fijas de la LAU (fianza, garantías adicionales, gastos de gestión, renta anticipada, renuncia a la prórroga, penalización por desistimiento y actualización de renta) y después una revisión cláusula a cláusula de Claude contra las leyes indexadas. No admite PDF escaneados sin capa de texto.</p></details><details><summary class="title-2">¿Necesito saber programar?<i class="ph ph-plus" aria-hidden="true"></i></summary><p class="body-3 muted">Tienes que ejecutar unos pocos comandos en una terminal para instalarlo. Después todo son comandos con barra que escribes en Claude Code. La documentación explica cada paso.</p></details></div>
+    </div>
+  </section>
+
+  <section>
+    <div class="wrap">
+      <div class="final reveal">
+        <h2 class="heading-3">Comprueba la ley en la fuente, no en un resumen</h2>
+        <p class="body-3 muted">Gratis y de código abierto. Ponlo en marcha en una tarde con la guía paso a paso.</p>
+        <div class="ctas"><a class="btn btn-primary btn-lg button-md" href="../es/documentation/"><i class="ph ph-terminal-window" aria-hidden="true"></i>Empieza en GitHub</a></div>
+      </div>
+    </div>
+  </section>
+</main>
+<footer>
+  <div class="wrap">
+    <div class="foot">
+      <div style="display:flex;gap:16px;align-items:center;flex-wrap:wrap">
+        <a class="brand" href="../es/">Your AI Lawyer</a>
+        <span class="eu caption-3"><svg viewBox="0 0 24 24" aria-hidden="true"><rect width="24" height="24" fill="#003399"/><circle cx="12.00" cy="5.00" r="1.1" fill="#FFCC00"/><circle cx="15.50" cy="5.94" r="1.1" fill="#FFCC00"/><circle cx="18.06" cy="8.50" r="1.1" fill="#FFCC00"/><circle cx="19.00" cy="12.00" r="1.1" fill="#FFCC00"/><circle cx="18.06" cy="15.50" r="1.1" fill="#FFCC00"/><circle cx="15.50" cy="18.06" r="1.1" fill="#FFCC00"/><circle cx="12.00" cy="19.00" r="1.1" fill="#FFCC00"/><circle cx="8.50" cy="18.06" r="1.1" fill="#FFCC00"/><circle cx="5.94" cy="15.50" r="1.1" fill="#FFCC00"/><circle cx="5.00" cy="12.00" r="1.1" fill="#FFCC00"/><circle cx="5.94" cy="8.50" r="1.1" fill="#FFCC00"/><circle cx="8.50" cy="5.94" r="1.1" fill="#FFCC00"/></svg>Hecho en la UE</span>
+      </div>
+      <nav aria-label="Footer" class="body-6">
+        <a href="../es/documentation/">Documentación</a>
+        <a href="https://github.com/arnabdeypolimi/your-ai-lawyer">GitHub</a>
+        <a href="https://github.com/legalize-dev">Fuentes legales: legalize-dev</a>
+        <a href="https://github.com/arnabdeypolimi/your-ai-lawyer/blob/main/LICENSE">Licencia MIT</a>
+        <a href="https://github.com/arnabdeypolimi/your-ai-lawyer/issues">Informar de un problema</a>
+      </nav>
+    </div>
+    <p class="disclaimer caption-5 dim">No es asesoramiento jurídico. Your AI Lawyer es una ayuda automatizada de investigación y revisión que trabaja con las leyes de su índice; comprueba cada respuesta en el texto oficial y consulta a un abogado antes de actuar. Este sitio no usa cookies ni analítica. Última actualización: <time datetime="2026-12-10">10 de diciembre de 2026</time>.</p>
+  </div>
+</footer>
+<script src="../assets/site.js"></script>
+</body>
+</html>
