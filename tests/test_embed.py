@@ -111,3 +111,10 @@ def test_replace_law_docs_keeps_the_old_docs_when_the_write_fails(tmp_path):
     with pytest.raises(RuntimeError):
         _replace_law_docs(Failing(), "L1", [("raw:L1:art1", "new", {"identifier": "L1"})])
     assert col.get()["ids"] == ["raw:L1:chunk0"]
+
+
+def test_records_carry_status_date_and_official_link():
+    meta = law_records(parse_law(FIXTURES / "lau_excerpt.md"), "x")[0][2]
+    assert meta["status"] == "in_force"
+    assert meta["last_updated"] == "2023-05-25"
+    assert meta["source_url"] == "https://www.boe.es/eli/es/l/1994/11/24/29"
