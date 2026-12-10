@@ -11,6 +11,8 @@ git submodule update --init --recursive    # initialize law submodules
 
 Then run `/setup` inside Claude Code to pick an output language (en/es/ca/fr/it/de/pt). The choice is stored in `.claude/settings.json → env.OUTPUT_LANGUAGE` and every `/compile` + `/qa` reads it via `uv run python -m src.config get_language`. Already-compiled notes are not retroactively translated — use `/compile --force` to re-localize.
 
+`/setup` also sets the audience, `env.AUDIENCE` = `lawyer` (default) or `client`, read via `uv run python -m src.config get_audience` (an `AUDIENCE` shell variable overrides it). In `client` mode `/qa` and `/contract-qa` use a plain-language template (short answer, what it means, what to do next, when to see a lawyer, sources last), and `/review-contract` adds an optional `plain` field to each finding and omission (validated as a non-empty string, shown as "In plain words:" in the PDF) and writes `<stem>.summary.md` beside the contract (git-ignored, deleted by `extract` when the contract changes).
+
 No API key required. `/compile` and `/qa` run entirely within Claude Code using its own intelligence and local ChromaDB embeddings.
 
 ## Slash commands (primary interface)
@@ -18,6 +20,7 @@ No API key required. `/compile` and `/qa` run entirely within Claude Code using 
 | Command | Effect |
 |---------|--------|
 | `/setup es` | Pick output language (en/es/ca/fr/it/de/pt) for compiled notes + `/qa` |
+| `/setup es client` | Also set the audience: `lawyer` (default) or `client` (plain language) |
 | `/compile es` | Compile all Spain laws (national + all regions) |
 | `/compile es-ct --limit 10` | Compile up to 10 Cataluña laws |
 | `/compile es --rank ley --limit 20` | Compile only `ley`-rank laws |

@@ -180,3 +180,15 @@ def test_chroma_citation_index_skips_the_file_scan_for_laws_indexed_by_article(t
     index = ChromaCitationIndex(tmp_path / "chroma")
     assert index.has_article("BOE-A-6", "1")
     assert not index.has_article("BOE-A-6", "5")  # the prose line must not count as a heading
+
+
+def test_plain_field_is_optional_but_must_be_text():
+    review = make_review()
+    review["findings"][0]["plain"] = "The deposit is too high; you can ask for the excess back."
+    review["omissions"][0]["plain"] = None
+    assert validate(review, set(range(1, 10)), StubIndex()) == []
+    review["findings"][1]["plain"] = "  "
+    review["omissions"][0]["plain"] = 3
+    problems = validate(review, set(range(1, 10)), StubIndex())
+    assert any("findings[1]: plain" in p for p in problems)
+    assert any("omissions[0]: plain" in p for p in problems)

@@ -1,4 +1,4 @@
-One-time project setup. Picks the output language for compiled notes and `/qa` answers.
+One-time project setup. Picks the output language for compiled notes and `/qa` answers, and who the answers are written for.
 
 ## Step 1 — Show current language
 
@@ -30,9 +30,28 @@ uv run python -m src.config set_language <code>
 
 This writes `env.OUTPUT_LANGUAGE` into `.claude/settings.json`. The value is shared across the repo (any collaborator cloning the project inherits it, but each can override locally via `.claude/settings.local.json`).
 
+## Step 3b — Audience
+
+```bash
+uv run python -m src.config get_audience
+```
+
+Ask who will read the answers, unless `$ARGUMENTS` already names `lawyer` or `client` (e.g. `/setup es client`):
+
+| Value | For | `/qa`, `/contract-qa` and `/review-contract` write |
+|-------|-----|------|
+| `lawyer` (default) | Lawyers and legal staff | Legal register, citations inline |
+| `client` | People without legal training | Plain language: what it means, what to do next, when to see a lawyer; citations at the end; a plain-language line on each contract finding and a `<stem>.summary.md` |
+
+```bash
+uv run python -m src.config set_audience <lawyer|client>
+```
+
+This writes `env.AUDIENCE` into `.claude/settings.json`. An `AUDIENCE` variable in the parent shell overrides it for one session.
+
 ## Step 4 — Confirm and point to next steps
 
-Print a short confirmation including the language name, then tell the user:
+Print a short confirmation including the language name and the audience, then tell the user:
 
 - Existing compiled notes in `knowledge/laws/` are NOT retroactively translated. Run `/compile <jurisdiction> --force` if you want to re-localize them.
 - New `/compile` and `/qa` runs will honor the chosen language immediately. No restart needed.

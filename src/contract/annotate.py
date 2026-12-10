@@ -80,6 +80,8 @@ def line_rects(words: list[dict]) -> list[tuple[float, float, float, float]]:
 def comment_text(finding: dict) -> str:
     label = finding["confidence"].upper() + (", rule-based check" if finding.get("source") == "rule" else "")
     text = f"[{label}] {finding['issue']}\n{finding['comment']}"
+    if finding.get("plain"):
+        text += f"\nIn plain words: {finding['plain']}"
     if finding.get("citations"):
         text += "\nLaw: " + "; ".join(format_citation(c) for c in finding["citations"])
     return text
@@ -104,6 +106,8 @@ def summary_text(review: dict, passages_doc: dict) -> str:
         items = []
         for o in review["omissions"]:
             line = f"- {o['issue']}: {o['comment']}"
+            if o.get("plain"):
+                line += f" In plain words: {o['plain']}"
             if o.get("citations"):
                 line += " Law: " + "; ".join(format_citation(c) for c in o["citations"])
             items.append(line)

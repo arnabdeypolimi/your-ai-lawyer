@@ -84,6 +84,13 @@ De serie: `en`, `es`, `ca`, `fr`, `it`, `de`, `pt`. Cualquier otro código BCP-4
 
 La elección se guarda en `.claude/settings.json` como `env.OUTPUT_LANGUAGE`. Los nuevos `/compile` y las respuestas de `/qa` lo recogen al momento. Las notas ya compiladas se quedan en el idioma en el que se escribieron — es a propósito. Cambia el ajuste, ejecuta `/compile <jurisdicción> --force` y las reescribes.
 
+`/setup` también pregunta quién lee las respuestas (`/setup es client` fija ambas cosas):
+
+- `lawyer` (por defecto): registro jurídico, citas en línea.
+- `client`: lenguaje llano para personas sin formación jurídica. `/qa` y `/contract-qa` responden con una respuesta breve, qué significa para ti, qué puedes hacer, cuándo acudir a un abogado y las fuentes al final. `/review-contract` añade una línea «In plain words» a cada hallazgo y escribe `lease.summary.md` junto al contrato.
+
+Se guarda como `env.AUDIENCE` (`uv run python -m src.config set_audience client`).
+
 ### Compilar algunas leyes
 
 Empieza pequeño. Cataluña con límite 10 es una buena prueba:
@@ -139,7 +146,7 @@ Necesita el índice del paso anterior y solo funciona con PDF con texto. [Revisi
 
 | Comando | Descripción |
 |---------|-------------|
-| `/setup [<código-idioma>]` | Selecciona idioma de salida para notas compiladas y `/qa` |
+| `/setup [<código-idioma>] [lawyer\|client]` | Selecciona idioma de salida y público (lenguaje llano para no juristas) |
 | `/compile <jurisdicción> [--limit N] [--rank R] [--force]` | Compila leyes originales en el grafo de conocimiento |
 | `/index [--country X] [--compiled-only] [--raw-only]` | Construye / actualiza el índice vectorial ChromaDB |
 | `/search <consulta> [--country X] [--rank R] [--n N]` | Búsqueda semántica con resultados ordenados |
@@ -172,6 +179,7 @@ En un arrendamiento de vivienda español se aplican además **reglas fijas**: fi
 | `lease.reviewed.pdf` | Una copia del contrato con un resaltado por hallazgo. Cada resaltado lleva un comentario: el problema, la explicación y la cita. En la esquina superior derecha de la página 1 va adjunta una nota de resumen, que se ve como un pequeño cuadrado azul |
 | `lease.review/findings.json` | La revisión en sí: hallazgos, términos que faltan y temas que la base de conocimiento no cubre |
 | `lease.review/passages.txt` | El contrato dividido en pasajes numerados, a los que se refieren los hallazgos y `/contract-qa` (`[¶14, p.2]`) |
+| `lease.summary.md` | Solo en modo `client`: resumen en lenguaje llano (qué se encontró, qué hacer, cuándo acudir a un abogado). Ignorado por git |
 | `lease.review/rules.json` | Los datos que leyeron las reglas fijas y sus hallazgos (como referencia; el PDF los recalcula) |
 
 ### Qué significan los colores

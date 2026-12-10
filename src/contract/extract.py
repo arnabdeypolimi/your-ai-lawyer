@@ -10,7 +10,7 @@ import pdfplumber
 import pypdf
 from rich.console import Console
 
-from src.contract.paths import file_md5, resolve_pdf, review_dir, reviewed_pdf
+from src.contract.paths import file_md5, resolve_pdf, review_dir, reviewed_pdf, summary_md
 
 MAX_PASSAGE_CHARS = 1200
 SKIP_REASONS = {"no_text": "no extractable text", "rotated": "rotated page"}
@@ -212,9 +212,9 @@ def write_outputs(pdf: Path, doc: dict) -> tuple[Path, Path]:
         and [(p.get("id"), p.get("text")) for p in old_passages]
         == [(p["id"], p["text"]) for p in doc["passages"]]
     )
-    stale_rules = out_dir / "rules.json"
-    if stale_rules.exists() and not same:
-        stale_rules.unlink()
+    for stale in (out_dir / "rules.json", summary_md(Path(pdf))):
+        if stale.exists() and not same:
+            stale.unlink()
     if findings.exists() and not same:
         findings.unlink()
         console.print(

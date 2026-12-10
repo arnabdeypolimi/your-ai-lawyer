@@ -38,10 +38,11 @@ This runs fixed checks of Spanish residential leases against the LAU (deposit, e
 - If a fact it printed is wrong (for example it read the deposit from the wrong clause), say so in the `summary` and review that clause yourself.
 - Checks it could not run are listed in the PDF note. Review those clauses yourself as usual.
 
-## Step 3 — Output language
+## Step 3 — Output language and audience
 
 ```bash
 uv run python -m src.config get_language
+uv run python -m src.config get_audience
 ```
 
 ## Step 4 — Understand the contract
@@ -117,6 +118,7 @@ Rules:
 7. `quote` is copied character for character from the passage text, and is short: the sentence or phrase that is the problem. Use null to mark the whole passage.
 8. Write `issue`, `comment`, `summary`, `omissions`, `not_covered` and `unreviewed` in the output language from Step 3. Identifiers and article numbers stay as they are.
 9. Do not highlight clauses that are fine.
+10. If the audience is `client`, add a `plain` field to every finding and omission: one or two sentences in the output language, no legal terms, saying what the clause means for the reader and what they can do (for example "The landlord is asking for three months' deposit; the law allows one. You can ask for the extra two months back or refuse to pay them."). `plain` is optional in `lawyer` mode.
 
 ## Step 7 — Validate, then write the PDF
 
@@ -130,10 +132,39 @@ If it lists problems, fix `findings.json` and run it again until it passes. Fix 
 uv run python -m src.contract.annotate "<pdf>"
 ```
 
+## Step 7b — Plain-language summary (client mode only)
+
+If the audience is `client`, write `<dir>/<stem>.summary.md` in the output language, for a reader without legal training:
+
+```markdown
+# <contract type>: what we found
+
+<Two or three sentences: is anything in this contract against the law, and how serious is it.>
+
+## Clauses to look at
+- **<issue>** (page N): <plain line>. What you can do: <step>.
+
+## What the contract leaves out
+- <omission in plain words>
+
+## What we could not check
+- <not covered, rule checks not run, unreviewed passages, skipped pages>
+
+## When to see a lawyer
+<When this is not enough: money at stake, a deadline running, the other party refusing.>
+
+## Sources
+- [BOE-A-XXXX-XXXXX, Art. N] <title>: <official link>
+
+This is an automated review against the laws in this knowledge base, not legal advice.
+```
+
+Include the rule findings from Step 2b. `extract` deletes this file when the contract changes. Like `<stem>.reviewed.pdf`, it is git-ignored.
+
 ## Step 8 — Report
 
 In the output language, tell the user:
-- the path of the annotated PDF;
+- the path of the annotated PDF (and of `<stem>.summary.md` in client mode);
 - a table of findings: page, passage, confidence, issue, citation as **[BOE-A-XXXX-XXXXX, Art. N]**, including the rule findings from Step 2b marked "rule";
 - the rule checks that could not run;
 - the omissions;
