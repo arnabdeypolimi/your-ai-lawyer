@@ -1,0 +1,25 @@
+{
+  "description": "Interés legal del dinero (Spain), set by each year's Ley de Presupuestos Generales del Estado. A year without a new budget law keeps the extended (prorrogado) budget's rate.",
+  "source_checked": "legalize-es/es, budget laws read 2026-12-10",
+  "valid_until": "2026-04-21",
+  "valid_until_note": "Last commit of the legalize-es corpus used. A budget law published after this date may set a different rate.",
+  "periods": [
+    {"from": "2008-01-01", "rate": 5.50, "source": "BOE-A-2007-22295", "law": "Ley 51/2007, PGE 2008"},
+    {"from": "2009-01-01", "rate": 5.50, "source": "BOE-A-2008-20744", "law": "Ley 2/2008, PGE 2009"},
+    {"from": "2009-04-01", "rate": 4.00, "source": "BOE-A-2009-5311", "law": "Real Decreto-ley 3/2009 (from 1 April 2009)"},
+    {"from": "2010-01-01", "rate": 4.00, "source": "BOE-A-2009-20765", "law": "Ley 26/2009, PGE 2010"},
+    {"from": "2011-01-01", "rate": 4.00, "source": "BOE-A-2010-19703", "law": "Ley 39/2010, PGE 2011"},
+    {"from": "2012-01-01", "rate": 4.00, "source": "BOE-A-2012-8745", "law": "Ley 2/2012, PGE 2012 (PGE 2011 extended until it took effect, same rate)"},
+    {"from": "2013-01-01", "rate": 4.00, "source": "BOE-A-2012-15651", "law": "Ley 17/2012, PGE 2013"},
+    {"from": "2014-01-01", "rate": 4.00, "source": "BOE-A-2013-13616", "law": "Ley 22/2013, PGE 2014"},
+    {"from": "2015-01-01", "rate": 3.50, "source": "BOE-A-2014-13612", "law": "Ley 36/2014, PGE 2015"},
+    {"from": "2016-01-01", "rate": 3.00, "source": "BOE-A-2015-11644", "law": "Ley 48/2015, PGE 2016"},
+    {"from": "2017-01-01", "rate": 3.00, "source": "BOE-A-2017-7387", "law": "Ley 3/2017, PGE 2017 (PGE 2016 extended until it took effect, same rate)"},
+    {"from": "2018-01-01", "rate": 3.00, "source": "BOE-A-2018-9268", "law": "Ley 6/2018, PGE 2018"},
+    {"from": "2019-01-01", "rate": 3.00, "source": "BOE-A-2018-9268", "law": "Ley 6/2018, PGE 2018, extended to 2019 and 2020"},
+    {"from": "2021-01-01", "rate": 3.00, "source": "BOE-A-2020-17339", "law": "Ley 11/2020, PGE 2021"},
+    {"from": "2022-01-01", "rate": 3.00, "source": "BOE-A-2021-21653", "law": "Ley 22/2021, PGE 2022"},
+    {"from": "2023-01-01", "rate": 3.25, "source": "BOE-A-2022-22128", "law": "Ley 31/2022, PGE 2023"},
+    {"from": "2024-01-01", "rate": 3.25, "source": "BOE-A-2022-22128", "law": "Ley 31/2022, PGE 2023, extended (no later budget law found up to valid_until)"}
+  ]
+}
