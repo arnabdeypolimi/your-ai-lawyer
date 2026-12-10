@@ -46,16 +46,18 @@ changed then are skipped for those dates, because which version applies depends 
 
 ## Facts
 
-`src/contract/rules/facts.py` reads these from the passages with regular expressions. Each fact keeps
+`src/contract/rules/facts.py` reads these from the passages with regular expressions, sentence by
+sentence (a clause heading such as "Cuarta.- Fianza." is joined to the sentence after it). Numbers may
+be digits or words (`dos`, `doce`, `sesenta`, `primer`). Each fact keeps
 the passage it came from. A fact that is not found is `unknown`; nothing is guessed.
 
 | Fact | Read from | Notes |
 |---|---|---|
-| `use` | `vivienda`, `uso distinto del de vivienda`, `local`, `temporada` | `dwelling`, `other` or unknown |
-| `monthly_rent` | an amount in euros in a passage about the `renta` | yearly amounts divided by 12 |
-| `deposit_months` | the `fianza` passage: `N mensualidades` or an amount ÷ rent | |
-| `guarantee_months` | `garantía adicional`, `aval`, `depósito` passages that are not the `fianza` | |
-| `term_months` | `duración`/`plazo` of N años / meses | |
-| `advance_months` | months of rent required `por adelantado` / `anticipado` at signing | |
-| `signing_date` | `a 1 de marzo de 2024`, `01/03/2024` | first date in the opening or closing passages |
-| `landlord_type` | company markers (`S.L.`, `S.A.`, `CIF`, `sociedad`) or a person's `DNI` in the landlord's party passage | `company`, `person` or unknown |
+| `use` | `arrendamiento de vivienda`, `vivienda habitual`, `residencia habitual` against `uso distinto`, `local comercial`, `temporada`, `uso turístico`, `habitación` | `dwelling`, `other`, or unknown when both appear. A clause that forbids a use ("queda prohibido el uso turístico") does not count |
+| `monthly_rent` | an amount in euros in a sentence about the `renta` | divided by 12 only when the words next to the amount say it is yearly ("renta anual de", "anuales") |
+| `deposit_months` | the `fianza` sentence: `N mensualidades` or an amount ÷ rent | a period ("en el plazo de dos meses") is not a size |
+| `guarantee_months` | `garantía adicional`, `aval`, `depósito` that is not the `fianza` or its lodging with a public body | several guarantees are added up |
+| `term_months` | `duración`, `plazo`, `se celebra por` N años / meses | |
+| `advance_months` | months of rent required `por adelantado` / `anticipado`, or a period that qualifies the advance payment (`por trimestres anticipados`) | "se actualizará anualmente" is not an advance payment |
+| `signing_date` | `a 1 de marzo de 2024`, `a 1º de marzo del 2024`, `01/03/2024` | first such date, else the first date in the opening or closing passages |
+| `landlord_type` | the landlord's party text, from the end of any party named before it to the landlord's label (`en adelante el ARRENDADOR`, `como arrendadora`, `LA PROPIEDAD`): company markers (`S.L.`, `S.A.`, `CIF`, `mercantil`, `sociedad limitada/anónima`, `SOCIMI`) or a person's markers (`D.`, `Doña`, `DNI`, `NIE`, `mayor de edad`) | `company`, `person` or unknown. "Sociedad de gananciales" (marital property) marks a person, not a company |

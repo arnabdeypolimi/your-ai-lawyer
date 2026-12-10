@@ -94,5 +94,9 @@ gate is precision ≥ 95% (`tests/test_contract_rules.py` enforces it on the who
 | v0.4.0 dev | `h01`–`h12`, first blind run | 100% (4/4) | 40% (4/10) |
 | v0.4.0 dev | all 32, after fixes | 100% (23/23) | 100% (23/23) |
 
+A code review then found wordings no contract covered (for example "sociedad de gananciales" read as
+a company landlord, "se actualizará anualmente" read as yearly advance rent). Each is now a regression
+test in `tests/test_contract_rules.py`; the 32 contracts still score 100% / 100%.
+
 All contracts are synthetic. Before relying on the numbers, add real (anonymised) leases, written
 by someone who has not read the rule code, and record their first run here.
