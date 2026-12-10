@@ -165,3 +165,18 @@ def test_chroma_citation_index_never_matches_a_blank_article_to_preamble_chunks(
     index = ChromaCitationIndex(tmp_path / "chroma")
     for article in ("", "  "):
         assert not index.has_article("BOE-A-5", article)
+
+
+def test_chroma_citation_index_skips_the_file_scan_for_laws_indexed_by_article(tmp_path, monkeypatch):
+    law = tmp_path / "legalize-es" / "es" / "BOE-A-6.md"
+    law.parent.mkdir(parents=True)
+    law.write_text("Artículo 1. Uno.\n\nArtículo 5 de la Ley 2/2000 dice algo.\n")
+    monkeypatch.setattr(search, "ROOT", tmp_path)
+    client = chromadb.PersistentClient(path=str(tmp_path / "chroma"))
+    raw = client.get_or_create_collection("raw_chunks", metadata={"hnsw:space": "cosine"})
+    raw.add(ids=["raw:BOE-A-6:art1"], embeddings=[[0.1, 0.2, 0.3]], documents=["x"],
+            metadatas=[{"identifier": "BOE-A-6", "article_num": "1", "parser_version": 2,
+                        "source_path": "legalize-es/es/BOE-A-6.md"}])
+    index = ChromaCitationIndex(tmp_path / "chroma")
+    assert index.has_article("BOE-A-6", "1")
+    assert not index.has_article("BOE-A-6", "5")  # the prose line must not count as a heading

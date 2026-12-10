@@ -93,3 +93,21 @@ def test_replace_law_docs_drops_stale_docs_of_that_law_only(tmp_path):
             metadatas=[{"identifier": "L1"}, {"identifier": "L2"}])
     _replace_law_docs(col, "L1", [("raw:L1:art1", "new", {"identifier": "L1", "article_num": "1"})])
     assert sorted(col.get()["ids"]) == ["raw:L1:art1", "raw:L2:chunk0"]
+
+
+def test_replace_law_docs_keeps_the_old_docs_when_the_write_fails(tmp_path):
+    client = chromadb.PersistentClient(path=str(tmp_path / "chroma"))
+    col = client.get_or_create_collection("raw_chunks", embedding_function=FakeEmbedding())
+    col.add(ids=["raw:L1:chunk0"], documents=["old"], metadatas=[{"identifier": "L1"}])
+
+    class Failing:
+        def upsert(self, **kwargs):
+            raise RuntimeError("disk full")
+
+        def __getattr__(self, name):
+            return getattr(col, name)
+
+    import pytest
+    with pytest.raises(RuntimeError):
+        _replace_law_docs(Failing(), "L1", [("raw:L1:art1", "new", {"identifier": "L1"})])
+    assert col.get()["ids"] == ["raw:L1:chunk0"]

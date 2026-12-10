@@ -122,9 +122,9 @@ Artículo 99, apartado o).
 
 Artículo 5 de la Ley 1/2000 establece lo siguiente.
 
-«Artículo 4. Texto citado.
+«Artículo 4. Texto citado.»
 
-##### «Artículo 23. Respeto del hogar.
+##### «Artículo 23. Respeto del hogar.»
 
 Artículo 15 bis. Empresas de ecoturismo.
 
@@ -189,7 +189,7 @@ def test_prose_and_quotes_are_not_headings(synthetic):
     text = "\n\n".join(synthetic.unattached)
     assert "Artículo 99, apartado o)." in text
     assert "Artículo 5 de la Ley 1/2000" in text
-    assert "«Artículo 4. Texto citado." in text
+    assert "«Artículo 4. Texto citado.»" in text
 
 
 def test_all_heading_variants(synthetic):
@@ -231,6 +231,72 @@ def test_spanish_number(words, value):
     ("36.1", "36.1"), ("disposición transitoria cuarta", "dt4"),
     ("Disposición adicional vigésima primera", "da21"), ("disposición derogatoria única", "dd1"),
     ("DF1", "df1"), ("da 2", "da2"),
+    ("art 36", "36"), ("DA 1ª", "da1"), ("36 quáter", "36 quater"), ("48.bis", "48 bis"),
 ])
 def test_normalize_article_ref(ref, canonical):
     assert normalize_article_ref(ref) == canonical
+
+
+AMENDING = """---
+identifier: BOE-A-TEST-Q
+---
+Artículo 10. Modificación de la Ley de tasas.
+
+Se añade una sección con la siguiente redacción:
+
+«Sección 3.ª Tasa por la expedición de títulos
+
+Artículo 424. Hecho imponible.
+
+Constituye el hecho imponible la expedición de títulos.
+
+Artículo 425. Cuota.
+
+La cuota es de 10 euros.»
+
+Artículo 11. Entrada en vigor.
+
+Esta ley entra en vigor mañana.
+"""
+
+
+def _write(tmp_path, text, name="L.md"):
+    path = tmp_path / "es" / name
+    path.parent.mkdir(exist_ok=True)
+    path.write_text(text)
+    return parse_law(path)
+
+
+def test_headings_inside_quoted_amendments_stay_in_the_amending_article(tmp_path):
+    doc = _write(tmp_path, AMENDING)
+    assert numbers(doc) == ["10", "11"]
+    assert "Artículo 424. Hecho imponible." in article(doc, "10").text
+    assert "La cuota es de 10 euros.»" in article(doc, "10").text
+
+
+def test_an_unclosed_quote_stops_hiding_headings(tmp_path, monkeypatch):
+    from src.compiler import parser
+    monkeypatch.setattr(parser, "QUOTE_SPAN", 3)
+    filler = "\n\n".join(f"Párrafo {i}." for i in range(5))
+    doc = _write(tmp_path, f"---\nidentifier: Q\n---\nArtículo 1. Uno.\n\n«Texto sin cerrar\n\n{filler}\n\nArtículo 2. Dos.\n\nFin.\n")
+    assert numbers(doc) == ["1", "2"]
+
+
+def test_a_markdown_heading_ends_an_unclosed_quote(tmp_path):
+    doc = _write(tmp_path, "---\nidentifier: Q\n---\n##### «Artículo 156.\n\nComentario sin cerrar.\n\n##### Artículo 1. Objeto.\n\nTexto.\n")
+    assert numbers(doc) == ["1"]
+
+
+@pytest.mark.parametrize("heading, number", [
+    ("Disposición adicional decimoctava.", "da18"),
+    ("##### Artículo decimoctavo. Definición.", "18"),
+    ("##### Disposición adicional vigesimoctava.", "da28"),
+    ("Artículo 9 quáter. Deducción por arrendamiento.", "9 quater"),
+    ("Artículo 48.bis. Consejeros Generales.", "48 bis"),
+    ("Artículo 48 sexvicies. Otra.", "48 sexvicies"),
+    ("Artículo IV. Objeto del convenio.", "4"),
+    ("Artículo XIV.", "14"),
+])
+def test_more_heading_variants(tmp_path, heading, number):
+    doc = _write(tmp_path, f"---\nidentifier: V\n---\n{heading}\n\nTexto.\n")
+    assert numbers(doc) == [number]

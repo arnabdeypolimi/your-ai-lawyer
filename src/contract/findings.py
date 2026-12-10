@@ -7,7 +7,7 @@ from typing import Protocol
 
 import chromadb
 
-from src.compiler.parser import normalize_article_ref
+from src.compiler.parser import PARSER_VERSION, normalize_article_ref
 from src.query import search
 
 CONFIDENCE_LEVELS = ("high", "medium", "low")
@@ -44,6 +44,11 @@ class ChromaCitationIndex:
         where = {"$and": [{"identifier": identifier}, {"article_num": number}]}
         if self._raw.get(where=where, limit=1, include=[])["ids"]:
             return True
+        parsed = {"$and": [{"identifier": identifier}, {"parser_version": PARSER_VERSION}]}
+        if self._raw.get(where=parsed, limit=1, include=[])["ids"]:
+            # The law was indexed article by article and this number is not among them. The raw
+            # file scan below would also match lines the parser rejects as prose.
+            return False
         # Fallback for an index built before article parsing covered this law's heading style.
         hit = self._raw.get(where={"identifier": identifier}, limit=1, include=["metadatas"])
         source_path = (hit["metadatas"] or [{}])[0].get("source_path") if hit["ids"] else None

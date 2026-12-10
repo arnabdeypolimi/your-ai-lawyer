@@ -80,7 +80,9 @@ def _word_value(word: str) -> int | None:
     # Fused compound ordinals: "decimotercero", "vigesimoprimera".
     for prefix, tens in _ORDINAL_TENS.items():
         if masculine.startswith(prefix) and masculine != prefix:
-            unit = _ORDINAL_UNITS.get(masculine[len(prefix):])
+            remainder = masculine[len(prefix):]
+            # The joining "o" is sometimes elided: "decimoctavo" = "decimo" + "(o)ctavo".
+            unit = _ORDINAL_UNITS.get(remainder) or _ORDINAL_UNITS.get("o" + remainder)
             if unit:
                 return tens + unit
     return None
@@ -129,15 +131,27 @@ def _take_number_words(text: str) -> tuple[int, str, str] | None:
 # --- Heading recognition ----------------------------------------------------------
 
 _SUFFIXES = (
-    "bis|ter|quater|quinquies|sexies|septies|octies|nonies|decies|undecies|duodecies|"
-    "terdecies|quaterdecies|quindecies|sexdecies|septdecies|octodecies|novodecies"
+    "bis|ter|qu[aá]ter|quinquies|sexies|septies|octies|nonies|decies|undecies|duodecies|"
+    "terdecies|qu[aá]terdecies|quindecies|sexdecies|septdecies|octodecies|novodecies|"
+    "vicies|semel|sexvicies"
 )
 _ARTICLE_WORD = re.compile(r"^(Art[ií]culo|ART[IÍ]CULO|Art\.)\s+", re.IGNORECASE)
 _DIGIT_NUMBER = re.compile(
-    rf"^(\d+(?:[.\-]\d+)*)([a-z](?![\w]))?(?:\s*\.?\s*[ºª°])?(?:[\s\-]*({_SUFFIXES})\b)?",
+    rf"^(\d+(?:[.\-]\d+)*)([a-z](?![\w]))?(?:\s*\.?\s*[ºª°])?(?:[\s.\-]*({_SUFFIXES})\b)?",
     re.IGNORECASE,
 )
-_WORD_SUFFIX = re.compile(rf"^[\s\-]*({_SUFFIXES})\b", re.IGNORECASE)
+_WORD_SUFFIX = re.compile(rf"^[\s.\-]*({_SUFFIXES})\b", re.IGNORECASE)
+_ROMAN = re.compile(r"^(?=[IVXL])(L?X{0,3})(IX|IV|V?I{0,3})\b")
+_ROMAN_VALUES = {"I": 1, "V": 5, "X": 10, "L": 50}
+
+
+def _roman_value(numeral: str) -> int:
+    total = 0
+    for i, ch in enumerate(numeral):
+        value = _ROMAN_VALUES[ch]
+        nxt = _ROMAN_VALUES[numeral[i + 1]] if i + 1 < len(numeral) else 0
+        total += -value if value < nxt else value
+    return total
 _DISPOSITION = re.compile(
     r"^Disposici[oó]n\s+(adicional|transitoria|final|derogatoria)\b", re.IGNORECASE
 )
@@ -150,6 +164,9 @@ _STRUCTURAL = re.compile(
     r"[ÍI]NDICE$)"
 )
 _MAX_TITLE = 200
+# Stored on every raw index doc; bump when parsing changes which articles a law has.
+PARSER_VERSION = 2
+QUOTE_SPAN = 60  # paragraphs an unclosed « may cover before it is ignored
 
 
 def _clean_heading_line(line: str) -> str:
@@ -188,18 +205,22 @@ def _match_article(line: str) -> tuple[str, str, str] | None:
     if digits:
         number = digits.group(1) + (digits.group(2) or "").lower()
         if digits.group(3):
-            number += " " + digits.group(3).lower()
+            number += " " + _fold(digits.group(3))
         rest = after[digits.end():]
         label_end = word.end() + digits.end()
     else:
         spelled = _take_number_words(after)
-        if not spelled:
+        roman = _ROMAN.match(after) if not spelled else None
+        if spelled:
+            value, words, rest = spelled
+        elif roman and roman.group(0):
+            value, rest = _roman_value(roman.group(0)), after[roman.end():]
+        else:
             return None
-        value, words, rest = spelled
         number = str(value)
         suffix = _WORD_SUFFIX.match(rest)
         if suffix:
-            number += " " + suffix.group(1).lower()
+            number += " " + _fold(suffix.group(1))
             rest = rest[suffix.end():]
         label_end = len(line) - len(rest)
     if not _accepts_rest(rest):
@@ -224,7 +245,7 @@ def _match_disposition(line: str) -> tuple[str, str, str] | None:
     suffix = _WORD_SUFFIX.match(rest)
     canonical = code + number
     if suffix:
-        canonical += " " + suffix.group(1).lower()
+        canonical += " " + _fold(suffix.group(1))
         rest = rest[suffix.end():]
     if not _accepts_rest(rest):
         return None
@@ -286,9 +307,27 @@ def _extract_articles(body: str) -> tuple[list[Article], list[str]]:
             articles.append(current)
         current, current_parts = None, []
 
+    # Text quoted from another law (an amending law's «...» block) can contain its own
+    # article and section headings. Track an open « across paragraphs and treat headings
+    # inside it as body text. Quotes are sometimes never closed in the source, so a quote
+    # stops counting after QUOTE_SPAN paragraphs or at a markdown heading (`#`), which the
+    # consolidated texts only use for the law's own structure.
+    quote_open_for = 0  # paragraphs since an unclosed « opened; 0 = not inside a quote
+
     for para in _paragraphs(body):
         first_line = para.splitlines()[0]
-        heading = _match_heading(first_line) if "\n" not in para else None
+        if first_line.lstrip().startswith("#") and not first_line.lstrip("# ").startswith("«"):
+            quote_open_for = 0
+        in_quote = quote_open_for > 0
+        heading = _match_heading(first_line) if "\n" not in para and not in_quote else None
+        balance = para.count("«") - para.count("»")
+        if balance > 0 and not in_quote:
+            quote_open_for = 1
+        elif in_quote:
+            quote_open_for = 0 if balance < 0 or quote_open_for >= QUOTE_SPAN else quote_open_for + 1
+        if in_quote and current is not None:
+            current_parts.append(para)
+            continue
         if heading:
             close()
             current = heading
@@ -346,9 +385,10 @@ def normalize_article_ref(ref: str) -> str:
     Numbers like "36.1" or "1.1-1" are kept as written.
     """
     text = re.sub(r"\s+", " ", str(ref)).strip()
-    short = re.match(rf"^(da|dt|df|dd)\s*(\d+)(?:\s*({_SUFFIXES}))?$", text, re.IGNORECASE)
+    text = re.sub(r"^art\s+(?=\d)", "Art. ", text, flags=re.IGNORECASE)
+    short = re.match(rf"^(da|dt|df|dd)\s*(\d+)\s*[ºª°]?(?:\s*({_SUFFIXES}))?$", text, re.IGNORECASE)
     if short:
-        return short.group(1).lower() + short.group(2) + (f" {short.group(3).lower()}" if short.group(3) else "")
+        return short.group(1).lower() + short.group(2) + (f" {_fold(short.group(3))}" if short.group(3) else "")
     heading = _match_heading(text)
     if heading is None and not _ARTICLE_WORD.match(text) and not _DISPOSITION.match(text):
         heading = _match_heading(f"Artículo {text}")

@@ -10,7 +10,7 @@ import frontmatter
 from rich.console import Console
 from rich.progress import BarColumn, MofNCompleteColumn, Progress, SpinnerColumn, TextColumn
 
-from src.compiler.parser import LawDocument, iter_laws, parse_law
+from src.compiler.parser import PARSER_VERSION, LawDocument, iter_laws, parse_law
 
 ROOT = Path(__file__).parents[2]
 KNOWLEDGE_DIR = ROOT / "knowledge"
@@ -74,6 +74,7 @@ def law_records(doc: LawDocument, source_path: str) -> list[tuple[str, str, dict
         "status": doc.status,
         "source_path": source_path,
         "type": "raw_chunk",
+        "parser_version": PARSER_VERSION,
     }
     records: list[tuple[str, str, dict]] = []
     seen: Counter[str] = Counter()
@@ -95,8 +96,11 @@ def law_records(doc: LawDocument, source_path: str) -> list[tuple[str, str, dict
 
 
 def _replace_law_docs(raw_col, identifier: str, records: list[tuple[str, str, dict]]) -> None:
-    """Drop every indexed doc of a law, then add its current records in batches."""
-    raw_col.delete(where={"identifier": identifier})
+    """Write a law's current records, then drop its docs that are no longer produced.
+
+    Writing first means a failed write leaves the law's previous docs in place instead of
+    removing the law from the index.
+    """
     for start in range(0, len(records), UPSERT_BATCH):
         batch = records[start:start + UPSERT_BATCH]
         raw_col.upsert(
@@ -104,6 +108,10 @@ def _replace_law_docs(raw_col, identifier: str, records: list[tuple[str, str, di
             documents=[r[1] for r in batch],
             metadatas=[r[2] for r in batch],
         )
+    current = {r[0] for r in records}
+    stale = [i for i in raw_col.get(where={"identifier": identifier}, include=[])["ids"] if i not in current]
+    if stale:
+        raw_col.delete(ids=stale)
 
 
 def index_compiled(compiled_col, country: str | None = None) -> int:
