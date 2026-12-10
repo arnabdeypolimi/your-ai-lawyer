@@ -8,3 +8,7 @@ knowledge/.obsidian/workspace.json
 *.reviewed.pdf
 docs/superpowers/
 .superpowers/
+
+# Internal planning
+ROADMAP.md
+PLAN.md
