@@ -10,6 +10,7 @@ crawlers and AI systems read the full text. Edit the content here, not in the ge
 
 import json
 import math
+import re
 from html import escape
 from pathlib import Path
 
@@ -19,8 +20,24 @@ SITE = "https://arnabdeypolimi.github.io/your-ai-lawyer/"
 REPO = "https://github.com/arnabdeypolimi/your-ai-lawyer"
 UPDATED = "2026-12-10"
 UPDATED_TEXT = {"en": "10 December 2026", "es": "10 de diciembre de 2026"}
-PHOSPHOR = ('<link rel="stylesheet" href="https://unpkg.com/@phosphor-icons/web@2.1.1/src/regular/style.css" '
-            'integrity="sha384-6p9AefaqUhEVheRlj1mpAkbngHXy9mbYMrIdcIt4Jlc9lOLIablJq3bBsLOjGwZ7" crossorigin="anonymous">')
+ICONS = DOCS / "assets" / "icons"  # Phosphor Icons 2.1.1 SVGs (MIT, see icons/LICENSE), inlined at build time
+_ICON_TAG = re.compile(r'<i class="ph ph-([a-z-]+)"((?: [a-z-]+="[^"]*")*)></i>')
+
+
+def icon_svg(name: str, attrs: str = "") -> str:
+    """Inline Phosphor SVG: the duotone weight when vendored, else regular."""
+    for weight in ("duotone", "regular"):
+        path = ICONS / f"{name}-{weight}.svg"
+        if path.exists():
+            svg = path.read_text().strip()
+            style = re.search(r' style="([^"]*)"', attrs)
+            extra = f' style="{style.group(1)}"' if style else ""
+            return svg.replace("<svg ", f'<svg class="icon-svg" aria-hidden="true" focusable="false"{extra} ', 1)
+    raise FileNotFoundError(f"Phosphor icon not vendored: {name} (add it to docs/assets/icons)")
+
+
+def inline_icons(html: str) -> str:
+    return _ICON_TAG.sub(lambda m: icon_svg(m.group(1), m.group(2)), html)
 
 # Laws per jurisdiction in legalize-es (counted 2026-12-10).
 REGIONS = [
@@ -401,6 +418,10 @@ devenga el interés legal <span class="cite">[BOE-A-1994-26003, Art. 36]</span>.
     },
 }
 
+RULE_ICONS = ["coins", "shield-check", "handshake", "calendar-check", "arrows-clockwise", "sign-out", "trend-up"]
+STEP_ICONS = ["download-simple", "database", "chat-circle-dots"]
+STAT_ICONS = ["books", "article", "map-trifold", "translate"]
+
 REVIEW = """<span class="prompt">›</span> /review-contract ~/Downloads/contrato-alquiler.pdf
 
 <span class="dim">Passages: 15 (pages: 2, skipped: 0)</span>
@@ -475,7 +496,6 @@ def head(lang: str, page: str, title: str, description: str, prefix: str, jsonld
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
-{PHOSPHOR}
 <link rel="stylesheet" href="{prefix}assets/site.css">
 <link rel="alternate" type="text/plain" href="{SITE}llms.txt" title="llms.txt">
 {''.join(f'<script type="application/ld+json">{json.dumps(j, ensure_ascii=False)}</script>' for j in jsonld)}
@@ -502,7 +522,8 @@ def nav(lang: str, page: str, prefix: str) -> str:
     return f"""<body>
 <a class="skip button-sm" href="#main">{t['skip']}</a>
 <header>
-  <nav class="nav" aria-label="Main">
+  <div class="backdrop" aria-hidden="true"><span class="orb orb-a"></span><span class="orb orb-b"></span></div>
+  <nav class="nav glass" aria-label="Main">
     <a class="brand" href="{home}" aria-label="Your AI Lawyer, home">Your AI Lawyer</a>
     <div class="nav-links title-4">{links}</div>
     {switch}
@@ -584,20 +605,21 @@ def home_page(lang: str) -> str:
     t, term = T[lang], TERMINAL[lang]
     prefix = "../" if lang == "es" else ""
     features = "".join(
-        f'<article class="card {cls} reveal"><div class="icon"><i class="ph {icon}" aria-hidden="true"></i></div>'
+        f'<article class="card glass {cls} reveal"><div class="icon"><i class="ph {icon}" aria-hidden="true"></i></div>'
         f'<h3 class="title-2">{h}</h3><p class="body-6 muted">{p}</p></article>'
         for cls, icon, h, p in t["features"])
     regions = "".join(f'<li class="body-6"><span>{name}</span><span>{n(c, lang)}</span></li>' for name, c in REGIONS)
     eu = "".join(f'<li class="caption-5">{c}</li>' for c in EU_SOURCES[lang])
-    rules = "".join(f'<div class="rule" role="listitem"><span class="body-6">{r}</span><span class="tag">{a}</span></div>'
-                    for r, a in t["rules"])
+    rules = "".join(f'<div class="rule" role="listitem"><span class="rule-name body-6"><span class="mini"><i class="ph ph-{ic}" aria-hidden="true"></i></span>{r}</span><span class="tag">{a}</span></div>'
+                    for (r, a), ic in zip(t["rules"], RULE_ICONS))
     checks = "".join(f'<li><i class="ph ph-check-circle" aria-hidden="true"></i><span>{c}</span></li>' for c in t["rules_checks"])
     steps = "".join(
-        f'<div class="step reveal"><span class="n caption-3">0{i}</span><h3 class="title-2">{h}</h3>'
+        f'<div class="step glass reveal"><div class="step-top"><span class="icon"><i class="ph ph-{STEP_ICONS[i - 1]}" aria-hidden="true"></i></span>'
+        f'<span class="n caption-3">0{i}</span></div><h3 class="title-2">{h}</h3>'
         f'<p class="body-6 muted" style="margin-top:8px">{p}</p><code>{escape(c)}</code></div>'
         for i, (h, p, c) in enumerate(t["steps"], 1))
-    stats = "".join(f'<div class="stat reveal"><div class="v">{v}</div><div class="l body-6 muted">{l}</div></div>'
-                    for v, l in t["stats"])
+    stats = "".join(f'<div class="stat glass reveal"><span class="mini"><i class="ph ph-{ic}" aria-hidden="true"></i></span><div class="v">{v}</div><div class="l body-6 muted">{l}</div></div>'
+                    for (v, l), ic in zip(t["stats"], STAT_ICONS))
     faq = "".join(f'<details><summary class="title-2">{q}<i class="ph ph-plus" aria-hidden="true"></i></summary>'
                   f'<p class="body-3 muted">{a}</p></details>' for q, a in t["faq"])
     good = "".join(f"<li>{x}</li>" for x in t["good"])
@@ -609,8 +631,8 @@ def home_page(lang: str) -> str:
   <section class="hero" id="top">
     <div class="wrap">
       <div class="badges">
-        <span class="eu caption-3">{EU_FLAG}{t['made_eu']}</span>
-        <span class="eyebrow caption-5"><span class="dot" aria-hidden="true"></span>{t['eyebrow']}</span>
+        <span class="eu glass caption-3">{EU_FLAG}{t['made_eu']}</span>
+        <span class="eyebrow glass caption-5"><span class="dot" aria-hidden="true"></span>{t['eyebrow']}</span>
       </div>
       <h1 class="heading-1">{t['h1']}</h1>
       <p class="sub muted" style="font-size:18px;line-height:28px">{t['sub']}</p>
@@ -619,7 +641,7 @@ def home_page(lang: str) -> str:
       </div>
       <div class="proof caption-5 muted">{proof}</div>
 
-      <div class="terminal" role="region" aria-label="{t['term_title']}">
+      <div class="terminal glass" role="region" aria-label="{t['term_title']}">
         <div class="term-bar">
           <div class="lights" aria-hidden="true"><i></i><i></i><i></i></div>
           <div class="tabs" role="tablist" aria-label="{t['term_tabs']}">
@@ -664,16 +686,16 @@ def home_page(lang: str) -> str:
         <p class="body-3 muted">{t['cov_p']}</p>
       </div>
       <div class="coverage">
-        <div class="cov reveal">
-          <h3 class="title-2">{t['spain_h']} <span class="status ok">{t['spain_status']}</span></h3>
+        <div class="cov glass reveal">
+          <h3 class="title-2"><span class="icon"><i class="ph ph-map-pin" aria-hidden="true"></i></span>{t['spain_h']} <span class="status ok">{t['spain_status']}</span></h3>
           <p class="body-6 muted">{t['spain_p']}</p>
           <ul class="regions">
             <li class="body-6" style="grid-column:1/-1"><span>{t['national']}</span><span>{n(NATIONAL, lang)}</span></li>
             {regions}
           </ul>
         </div>
-        <div class="cov reveal">
-          <h3 class="title-2">{t['eu_h']} <span class="status src">{t['eu_status']}</span></h3>
+        <div class="cov glass reveal">
+          <h3 class="title-2"><span class="icon"><i class="ph ph-globe-hemisphere-west" aria-hidden="true"></i></span>{t['eu_h']} <span class="status src">{t['eu_status']}</span></h3>
           <p class="body-6 muted">{t['eu_p']}</p>
           <ul class="countries">{eu}</ul>
           <p class="note caption-5 muted">{t['beyond']} {', '.join(OTHER_SOURCES[lang])}.</p>
@@ -691,7 +713,7 @@ def home_page(lang: str) -> str:
         <p class="body-3 muted" style="margin-top:16px">{t['rules_p']}</p>
         <ul class="checks body-3">{checks}</ul>
       </div>
-      <div class="rule-list reveal" role="list">{rules}</div>
+      <div class="rule-list glass reveal" role="list">{rules}</div>
     </div>
   </section>
 
@@ -720,8 +742,8 @@ def home_page(lang: str) -> str:
         <p class="body-3 muted">{t['limits_p']}</p>
       </div>
       <div class="limits">
-        <div class="limit reveal"><h3 class="title-2"><i class="ph ph-check-circle" style="color:var(--ok)" aria-hidden="true"></i>{t['good_h']}</h3><ul class="body-6">{good}</ul></div>
-        <div class="limit reveal"><h3 class="title-2"><i class="ph ph-warning-circle" style="color:var(--medium)" aria-hidden="true"></i>{t['not_h']}</h3><ul class="body-6">{bad}</ul></div>
+        <div class="limit glass reveal"><h3 class="title-2"><i class="ph ph-check-circle" style="color:var(--ok)" aria-hidden="true"></i>{t['good_h']}</h3><ul class="body-6">{good}</ul></div>
+        <div class="limit glass reveal"><h3 class="title-2"><i class="ph ph-warning-circle" style="color:var(--medium)" aria-hidden="true"></i>{t['not_h']}</h3><ul class="body-6">{bad}</ul></div>
       </div>
     </div>
   </section>
@@ -738,7 +760,7 @@ def home_page(lang: str) -> str:
 
   <section>
     <div class="wrap">
-      <div class="final reveal">
+      <div class="final glass reveal">
         <h2 class="heading-3">{t['final_h']}</h2>
         <p class="body-3 muted">{t['final_p']}</p>
         <div class="ctas"><a class="btn btn-primary btn-lg button-md" href="{start}"><i class="ph ph-terminal-window" aria-hidden="true"></i>{t['cta']}</a></div>
@@ -990,7 +1012,7 @@ def docs_page(lang: str) -> str:
     return head(lang, "docs", d["title"], d["description"], prefix, [article_ld, howto_ld]) + nav(lang, "docs", prefix) + f"""
 <main id="main">
   <div class="wrap doc">
-    <nav class="toc" aria-label="{d['h1']}">{toc}</nav>
+    <nav class="toc glass" aria-label="{d['h1']}">{toc}</nav>
     <article class="doc-body">
       <h1 class="heading-2">{d['h1']}</h1>
       <p class="body-3" style="margin-top:16px">{d['intro']}</p>
@@ -1086,6 +1108,8 @@ def main() -> None:
         DOCS / "llms.txt": llms(),
     }
     for path, text in outputs.items():
+        if path.suffix == ".html":
+            text = inline_icons(text)
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(text, encoding="utf-8")
         print(f"wrote {path.relative_to(ROOT)}")

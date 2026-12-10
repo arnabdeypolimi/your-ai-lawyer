@@ -269,3 +269,74 @@ footer { border-top: 1px solid var(--line); padding: 48px 0; }
 .callout { border: 1px solid var(--line); border-radius: 12px; background: var(--surface); padding: 16px; margin: 16px 0; display: flex; gap: 12px; }
 .callout i { font-size: 20px; color: var(--medium); flex: none; }
 @media (max-width: 860px) { .doc { grid-template-columns: minmax(0, 1fr); padding-top: 112px; } .toc { position: static; display: flex; flex-wrap: wrap; } }
+
+/* ---------- Frosted glass layer ---------- */
+:root {
+  --glass: rgba(255, 255, 255, 0.045);
+  --glass-hover: rgba(255, 255, 255, 0.07);
+  --glass-line: rgba(255, 255, 255, 0.10);
+  --glass-line-hover: rgba(255, 255, 255, 0.18);
+  --glass-shine: inset 0 1px 0 rgba(255, 255, 255, 0.07);
+  --glass-shadow: 0 12px 40px rgba(0, 0, 0, 0.45);
+  --accent-soft: #FCA5A5;
+}
+/* What the glass blurs: a quiet dot grid and two soft colour fields (logo red, EU blue). */
+.backdrop { position: fixed; inset: 0; z-index: -1; pointer-events: none; overflow: hidden; background-color: #000;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24'%3E%3Ccircle cx='1' cy='1' r='1' fill='%23ffffff' fill-opacity='0.07'/%3E%3C/svg%3E"); }
+.orb { position: absolute; border-radius: 999px; filter: blur(120px); opacity: 0.32; }
+.orb-a { width: 560px; height: 560px; background: #DC2626; top: -180px; left: -160px; }
+.orb-b { width: 640px; height: 640px; background: #1D4ED8; top: 38%; right: -260px; opacity: 0.26; }
+@media (max-width: 720px) { .orb-a { width: 360px; height: 360px; } .orb-b { width: 400px; height: 400px; } }
+body { background: transparent; }
+html { background: #000; }
+
+.glass { background: var(--glass); border: 1px solid var(--glass-line);
+  -webkit-backdrop-filter: blur(20px) saturate(150%); backdrop-filter: blur(20px) saturate(150%);
+  box-shadow: var(--glass-shine), var(--glass-shadow); }
+.nav.glass { background: rgba(20, 20, 20, 0.55); }
+.terminal.glass { background: rgba(14, 14, 14, 0.62); }
+.term-bar { background: rgba(255, 255, 255, 0.03); border-bottom-color: var(--glass-line); }
+.tab[aria-selected="true"] { background: rgba(255, 255, 255, 0.08); border-color: var(--glass-line); }
+.card.glass:hover, .step.glass:hover, .stat.glass:hover { background: var(--glass-hover); border-color: var(--glass-line-hover); }
+.rule { border-bottom-color: var(--glass-line); }
+.regions li { border-bottom-color: rgba(255, 255, 255, 0.06); }
+.countries li { background: rgba(255, 255, 255, 0.04); border-color: var(--glass-line); }
+.tag { background: rgba(255, 255, 255, 0.07); }
+.step code, .doc-body pre { background: rgba(0, 0, 0, 0.45); border-color: var(--glass-line); }
+details { border-bottom-color: var(--glass-line); }
+footer { border-top-color: var(--glass-line); }
+.lang { background: rgba(255, 255, 255, 0.04); border-color: var(--glass-line); }
+.lang a[aria-current="page"] { background: rgba(255, 255, 255, 0.12); }
+.btn-ghost { background: var(--glass); border-color: var(--glass-line); }
+
+/* Icons: inline Phosphor SVGs */
+.icon-svg { width: 1em; height: 1em; display: inline-block; vertical-align: -0.125em; flex: none; }
+.card .icon, .cov .icon, .step .icon { width: 44px; height: 44px; border-radius: 12px; display: inline-grid; place-items: center;
+  font-size: 26px; color: var(--accent-soft); background: rgba(239, 68, 68, 0.12); border: 1px solid rgba(239, 68, 68, 0.24);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08); margin-bottom: 16px; }
+.cov h3 .icon { width: 36px; height: 36px; border-radius: 10px; font-size: 22px; margin: 0; }
+.cov:nth-child(2) .icon { color: #93C5FD; background: rgba(59, 130, 246, 0.14); border-color: rgba(59, 130, 246, 0.28); }
+.mini { width: 32px; height: 32px; border-radius: 8px; display: inline-grid; place-items: center; font-size: 20px; flex: none;
+  color: var(--accent-soft); background: rgba(255, 255, 255, 0.05); border: 1px solid var(--glass-line); }
+.rule-name { display: inline-flex; align-items: center; gap: 12px; }
+.stat .mini { margin-bottom: 16px; color: var(--muted); }
+.step-top { display: flex; justify-content: space-between; align-items: flex-start; }
+.step-top .n { margin: 0; }
+.step .icon { margin-bottom: 16px; }
+.btn .icon-svg { font-size: 18px; }
+.btn-sm .icon-svg, .button-sm .icon-svg { font-size: 16px; }
+.proof .icon-svg { font-size: 16px; color: var(--accent-soft); }
+.checks .icon-svg { font-size: 20px; color: var(--ok); }
+summary .icon-svg { font-size: 20px; color: var(--muted); transition: transform 500ms var(--ease); }
+details[open] summary .icon-svg { transform: rotate(45deg); }
+.limit h3 .icon-svg { font-size: 20px; }
+.callout .icon-svg { font-size: 20px; color: var(--medium); }
+
+/* Without blur support, or when the user asks for less transparency, fall back to solid surfaces. */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .glass { background: rgba(24, 24, 24, 0.94); }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .glass, .nav.glass, .terminal.glass { background: #181818; -webkit-backdrop-filter: none; backdrop-filter: none; }
+  .orb { display: none; }
+}

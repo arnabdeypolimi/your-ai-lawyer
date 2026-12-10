@@ -24,7 +24,6 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="https://unpkg.com/@phosphor-icons/web@2.1.1/src/regular/style.css" integrity="sha384-6p9AefaqUhEVheRlj1mpAkbngHXy9mbYMrIdcIt4Jlc9lOLIablJq3bBsLOjGwZ7" crossorigin="anonymous">
 <link rel="stylesheet" href="../../assets/site.css">
 <link rel="alternate" type="text/plain" href="https://arnabdeypolimi.github.io/your-ai-lawyer/llms.txt" title="llms.txt">
 <script type="application/ld+json">{"@context": "https://schema.org", "@type": "TechArticle", "headline": "Documentación · Your AI Lawyer", "inLanguage": "es", "description": "Cómo instalar Your AI Lawyer, construir o descargar el índice, hacer consultas con citas, revisar un contrato, usar las reglas de alquiler y las calculadoras legales, y comprobar los resultados.", "url": "https://arnabdeypolimi.github.io/your-ai-lawyer/es/documentation/", "dateModified": "2026-12-10", "author": {"@type": "Person", "name": "Arnab Dey", "url": "https://github.com/arnabdeypolimi"}, "about": {"@type": "SoftwareApplication", "name": "Your AI Lawyer", "url": "https://arnabdeypolimi.github.io/your-ai-lawyer/es/"}}</script><script type="application/ld+json">{"@context": "https://schema.org", "@type": "HowTo", "inLanguage": "es", "name": "Instalación · Your AI Lawyer", "step": [{"@type": "HowToStep", "name": "Instalación"}, {"@type": "HowToStep", "name": "Construir o descargar el índice"}, {"@type": "HowToStep", "name": "Idioma y público"}, {"@type": "HowToStep", "name": "Hacer una consulta"}]}</script>
@@ -32,11 +31,12 @@
 <body>
 <a class="skip button-sm" href="#main">Ir al contenido</a>
 <header>
-  <nav class="nav" aria-label="Main">
+  <div class="backdrop" aria-hidden="true"><span class="orb orb-a"></span><span class="orb orb-b"></span></div>
+  <nav class="nav glass" aria-label="Main">
     <a class="brand" href="../../es/" aria-label="Your AI Lawyer, home">Your AI Lawyer</a>
     <div class="nav-links title-4"><a href="../../es/#features">Funciones</a><a href="../../es/#coverage">Cobertura</a><a href="../../es/#rules">Alquiler</a><a href="../../es/#faq">Preguntas</a><a href="../../es/documentation/" aria-current="page">Documentación</a></div>
     <div class="lang caption-3" role="group" aria-label="Language / Idioma"><a href="../../documentation/" hreflang="en" lang="en">EN</a><a href="../../es/documentation/" hreflang="es" lang="es" aria-current="page">ES</a></div>
-    <a class="btn btn-primary button-sm" href="https://github.com/arnabdeypolimi/your-ai-lawyer"><i class="ph ph-github-logo" aria-hidden="true"></i>GitHub</a>
+    <a class="btn btn-primary button-sm" href="https://github.com/arnabdeypolimi/your-ai-lawyer"><svg class="icon-svg" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" fill="currentColor"><path d="M208.31,75.68A59.78,59.78,0,0,0,202.93,28,8,8,0,0,0,196,24a59.75,59.75,0,0,0-48,24H124A59.75,59.75,0,0,0,76,24a8,8,0,0,0-6.93,4,59.78,59.78,0,0,0-5.38,47.68A58.14,58.14,0,0,0,56,104v8a56.06,56.06,0,0,0,48.44,55.47A39.8,39.8,0,0,0,96,192v8H72a24,24,0,0,1-24-24A40,40,0,0,0,8,136a8,8,0,0,0,0,16,24,24,0,0,1,24,24,40,40,0,0,0,40,40H96v16a8,8,0,0,0,16,0V192a24,24,0,0,1,48,0v40a8,8,0,0,0,16,0V192a39.8,39.8,0,0,0-8.44-24.53A56.06,56.06,0,0,0,216,112v-8A58.14,58.14,0,0,0,208.31,75.68ZM200,112a40,40,0,0,1-40,40H112a40,40,0,0,1-40-40v-8a41.74,41.74,0,0,1,6.9-22.48A8,8,0,0,0,80,73.83a43.81,43.81,0,0,1,.79-33.58,43.88,43.88,0,0,1,32.32,20.06A8,8,0,0,0,119.82,64h32.35a8,8,0,0,0,6.74-3.69,43.87,43.87,0,0,1,32.32-20.06A43.81,43.81,0,0,1,192,73.83a8.09,8.09,0,0,0,1,7.65A41.72,41.72,0,0,1,200,104Z"/></svg>GitHub</a>
     <button class="menu-toggle" aria-label="Abrir menú" data-open="Abrir menú" data-close="Cerrar menú" aria-expanded="false" aria-controls="mobile-menu"><span></span><span></span><span></span></button>
   </nav>
   <div class="mobile-menu" id="mobile-menu">
@@ -48,7 +48,7 @@
 
 <main id="main">
   <div class="wrap doc">
-    <nav class="toc" aria-label="Documentación"><a class="body-6" href="#install">Instalación</a><a class="body-6" href="#index">Construir o descargar el índice</a><a class="body-6" href="#setup">Idioma y público</a><a class="body-6" href="#ask">Hacer una consulta</a><a class="body-6" href="#review">Revisar un contrato</a><a class="body-6" href="#rules">Reglas de alquiler</a><a class="body-6" href="#calc">Calculadoras</a><a class="body-6" href="#commands">Todos los comandos</a><a class="body-6" href="#countries">Añadir un país</a><a class="body-6" href="#verify">Comprobar una respuesta</a><a class="body-6" href="#troubleshooting">Si algo falla</a></nav>
+    <nav class="toc glass" aria-label="Documentación"><a class="body-6" href="#install">Instalación</a><a class="body-6" href="#index">Construir o descargar el índice</a><a class="body-6" href="#setup">Idioma y público</a><a class="body-6" href="#ask">Hacer una consulta</a><a class="body-6" href="#review">Revisar un contrato</a><a class="body-6" href="#rules">Reglas de alquiler</a><a class="body-6" href="#calc">Calculadoras</a><a class="body-6" href="#commands">Todos los comandos</a><a class="body-6" href="#countries">Añadir un país</a><a class="body-6" href="#verify">Comprobar una respuesta</a><a class="body-6" href="#troubleshooting">Si algo falla</a></nav>
     <article class="doc-body">
       <h1 class="heading-2">Documentación</h1>
       <p class="body-3" style="margin-top:16px">Todo lo necesario para instalar Your AI Lawyer, obtener respuestas citadas al artículo, revisar un contrato y usar las calculadoras. Los comandos se escriben en Claude Code salvo los que empiezan por <code>uv</code> o <code>git</code>, que van en una terminal.</p>
@@ -107,7 +107,7 @@ uv sync</code></pre></li>
 <tr><td>Indemnización por despido improcedente (33 días, o 45/33 para servicios anteriores a 2012) y objetivo (20 días)</td><td>Estatuto de los Trabajadores arts. 53, 56, DT 11ª</td></tr>
 <tr><td>Plazos civiles, procesales y administrativos</td><td>CC art. 5, LEC arts. 130, 133, Ley 39/2015 art. 30</td></tr>
 </tbody></table>
-<div class="callout"><i class="ph ph-warning-circle" aria-hidden="true"></i><p class="body-6">La calculadora de plazos solo conoce las fiestas nacionales que ninguna comunidad puede sustituir. Indica las autonómicas y locales con <code>--holiday AAAA-MM-DD</code>, o toma su fecha como la más temprana posible: una fiesta que falte solo puede adelantar la fecha, nunca retrasarla.</p></div>
+<div class="callout"><svg class="icon-svg" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" fill="currentColor"><path d="M224,128a96,96,0,1,1-96-96A96,96,0,0,1,224,128Z" opacity="0.2"/><path d="M128,24A104,104,0,1,0,232,128,104.11,104.11,0,0,0,128,24Zm0,192a88,88,0,1,1,88-88A88.1,88.1,0,0,1,128,216Zm-8-80V80a8,8,0,0,1,16,0v56a8,8,0,0,1-16,0Zm20,36a12,12,0,1,1-12-12A12,12,0,0,1,140,172Z"/></svg><p class="body-6">La calculadora de plazos solo conoce las fiestas nacionales que ninguna comunidad puede sustituir. Indica las autonómicas y locales con <code>--holiday AAAA-MM-DD</code>, o toma su fecha como la más temprana posible: una fiesta que falte solo puede adelantar la fecha, nunca retrasarla.</p></div>
 <p>Fuentes de cada tipo y regla: <a href="https://github.com/arnabdeypolimi/your-ai-lawyer/blob/main/docs/rules/calc.md">docs/rules/calc.md</a>.</p><h2 class="heading-5" id="commands">Todos los comandos</h2>
 <table><thead><tr><th>Comando</th><th>Qué hace</th></tr></thead><tbody>
 <tr><td><code>/setup [idioma] [lawyer|client]</code></td><td>Idioma de salida y público</td></tr>
