@@ -147,3 +147,21 @@ def test_load_review_rejects_non_utf8(tmp_path):
     (tmp_path / "findings.json").write_bytes(b'{"summary": "caf\xe9"}')
     with pytest.raises(FindingsError, match="not valid JSON"):
         load_review(tmp_path / "findings.json")
+
+
+@pytest.mark.parametrize("article", ["", "   ", [], True])
+def test_blank_or_malformed_article_is_rejected(article):
+    review = make_review()
+    review["findings"][0]["citations"][0]["article"] = article
+    problems = validate(review, IDS, StubIndex())
+    assert "findings[0].citations[0]: article must be a non-empty string; leave it out to cite the whole law" in problems
+
+
+def test_chroma_citation_index_never_matches_a_blank_article_to_preamble_chunks(tmp_path):
+    client = chromadb.PersistentClient(path=str(tmp_path / "chroma"))
+    raw = client.get_or_create_collection("raw_chunks", metadata={"hnsw:space": "cosine"})
+    raw.add(ids=["raw:BOE-A-5:chunk0"], embeddings=[[0.1, 0.2, 0.3]], documents=["preamble"],
+            metadatas=[{"identifier": "BOE-A-5", "article_num": "", "source_path": "missing.md"}])
+    index = ChromaCitationIndex(tmp_path / "chroma")
+    for article in ("", "  "):
+        assert not index.has_article("BOE-A-5", article)

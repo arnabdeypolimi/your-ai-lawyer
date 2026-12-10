@@ -38,7 +38,10 @@ class ChromaCitationIndex:
         return False
 
     def has_article(self, identifier: str, article: str) -> bool:
-        where = {"$and": [{"identifier": identifier}, {"article_num": normalize_article_ref(article)}]}
+        number = normalize_article_ref(article)
+        if not number:
+            return False  # a blank number must never match preamble chunks, whose article_num is ""
+        where = {"$and": [{"identifier": identifier}, {"article_num": number}]}
         if self._raw.get(where=where, limit=1, include=[])["ids"]:
             return True
         # Fallback for an index built before article parsing covered this law's heading style.
@@ -92,7 +95,9 @@ def _check_citation(citation, loc: str, index: CitationIndex, problems: list[str
         return
     article = citation.get("article")
     if article is not None:
-        if not index.has_articles():
+        if not isinstance(article, (str, int)) or isinstance(article, bool) or not str(article).strip():
+            problems.append(f"{loc}: article must be a non-empty string; leave it out to cite the whole law")
+        elif not index.has_articles():
             problems.append(
                 f"{loc}: {ident} Art. {article} cannot be checked: the raw article index "
                 f"is empty. Cite at law level or run /index."
