@@ -16,6 +16,7 @@ Last updated: 2026-12-10
 - Lease checks (Spanish residential leases, Ley 29/1994 de Arrendamientos Urbanos): deposit above one month (art. 36.1), extra guarantees above two months (art. 36.5), agency fees on the tenant (art. 20.1), more than one month's rent in advance (art. 17.2), waiver of the mandatory extension (arts. 6, 9.1), early-termination penalty above the limit (art. 11), rent update above the IPC (art. 18.1). Each applies the wording in force on the signing date.
 - Calculators: deposit return with interest (LAU 36.4), legal interest (Código Civil 1108), rent update (LAU 18, RDL 6/2022 art. 46), dismissal compensation (Estatuto de los Trabajadores 53, 56, DT 11ª), deadlines (CC 5, LEC 130/133, Ley 39/2015 art. 30).
 - Languages: answers in English, Spanish, Catalan, French, Italian, German, Portuguese. Plain-language mode for non-lawyers.
+- Compared with commercial legal AI platforms (Lexroom, Harvey, vLex Vincent AI, Maite.ai, Lefebvre GenIA-L): those are cloud services sold per user that add case law and drafting; Your AI Lawyer is free, open source, covers legislation only, keeps the index locally and checks citations before output. Comparison based on each vendor's public pages, accessed 2026-12-10.
 - Not for: advice on a particular case, case law (no judgments indexed), laws outside the index.
 
 ## Pages

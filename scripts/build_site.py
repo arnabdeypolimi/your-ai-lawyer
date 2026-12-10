@@ -86,7 +86,7 @@ T = {
         "description": ("Open source legal assistant for European law that runs in Claude Code. Spain is fully "
                         "indexed: 12,244 national and regional laws. Ask questions, review leases and run legal "
                         "calculations, with every answer cited to the article."),
-        "nav": [("Features", "#features"), ("Coverage", "#coverage"), ("Lease checks", "#rules"),
+        "nav": [("Features", "#features"), ("Coverage", "#coverage"), ("Compare", "#compare"),
                 ("FAQ", "#faq"), ("Docs", "documentation/")],
         "skip": "Skip to content", "menu_open": "Open menu", "menu_close": "Close menu",
         "made_eu": "Made in the EU",
@@ -187,6 +187,10 @@ T = {
              "A free, open source legal assistant for European law that runs inside Claude Code. It answers legal "
              "questions with citations to the exact article, reviews contracts against the law and runs legal "
              "calculations. Spain is fully indexed; other EU countries can be added from their official legislation."),
+            ("How does it compare to Lexroom, Harvey, Vincent AI, Maite.ai or GenIA-L?",
+             "Those are commercial cloud platforms sold per user, and they add case law and drafting. Your AI Lawyer is "
+             "free and open source, covers legislation only, keeps the index on your computer and checks every citation "
+             "before showing it. The comparison table on this page lists what each vendor states publicly."),
             ("Is it free?",
              "The code is open source under the MIT license. It runs inside Claude Code, so you need a Claude Code "
              "account, and the model work counts against that account's plan. There is no separate API key or subscription."),
@@ -222,6 +226,22 @@ T = {
                        "in its index; check every answer against the official text and consult a lawyer before acting "
                        "on it. This site sets no cookies and uses no analytics."),
         "term_title": "Example sessions", "term_tabs": "Commands",
+        "cmp_label": "Compare", "cmp_h": "How it compares",
+        "cmp_p": ("Commercial legal AI platforms add case law, drafting and team workspaces, run in the cloud and are "
+                  "sold per user. Your AI Lawyer covers legislation only, for free, with the index on your computer "
+                  "and every citation checked before you see it."),
+        "cmp_us_h": "Choose Your AI Lawyer if", "cmp_us": [
+            "You want answers and lease reviews cited to the exact article of Spanish law, at no licence cost",
+            "You want the laws and the search index on your own computer",
+            "You are comfortable typing commands into Claude Code, or want to read and change the code"],
+        "cmp_them_h": "Choose a commercial platform if", "cmp_them": [
+            "You need case law, doctrine or drafting today",
+            "You want a web app, team workspaces, integrations and vendor support",
+            "Your firm needs a contract, certifications and a service level"],
+        "cmp_foot": ("Competitor details come only from each vendor's public pages, accessed 10 December 2026; “Not stated” "
+                     "means we found no public statement, not that the feature is missing. Product names are trademarks of "
+                     "their owners; no affiliation or endorsement. Spotted something out of date?"),
+        "cmp_fix": "Tell us", "cmp_sources": "Sources",
         "install_label": "Install", "install_tabs": [("Terminal", "terminal-window"), ("With Claude Code", "sparkle")],
         "install_note": ["Checks for git, uv and Claude Code, then installs into ~/your-ai-lawyer.",
                          "Your own Claude Code reads the guide and runs each step, asking before it does."],
@@ -234,7 +254,7 @@ T = {
         "description": ("Asistente jurídico de código abierto para el derecho europeo que funciona en Claude Code. "
                         "España está indexada al completo: 12.244 leyes estatales y autonómicas. Pregunta, revisa "
                         "contratos de alquiler y haz cálculos legales, con cada respuesta citada al artículo."),
-        "nav": [("Funciones", "#features"), ("Cobertura", "#coverage"), ("Alquiler", "#rules"),
+        "nav": [("Funciones", "#features"), ("Cobertura", "#coverage"), ("Comparativa", "#compare"),
                 ("Preguntas", "#faq"), ("Documentación", "documentation/")],
         "skip": "Ir al contenido", "menu_open": "Abrir menú", "menu_close": "Cerrar menú",
         "made_eu": "Hecho en la UE",
@@ -340,6 +360,10 @@ T = {
              "Code. Responde consultas jurídicas con citas al artículo exacto, revisa contratos contra la ley y hace "
              "cálculos legales. España está indexada al completo; otros países de la UE se pueden añadir desde su "
              "legislación oficial."),
+            ("¿En qué se diferencia de Lexroom, Harvey, Vincent AI, Maite.ai o GenIA-L?",
+             "Son plataformas comerciales en la nube que se venden por usuario y añaden jurisprudencia y redacción. Your AI "
+             "Lawyer es gratuito y de código abierto, cubre solo legislación, guarda el índice en tu ordenador y comprueba "
+             "cada cita antes de mostrarla. La tabla comparativa de esta página recoge lo que cada proveedor declara públicamente."),
             ("¿Es gratis?",
              "El código es abierto, con licencia MIT. Funciona dentro de Claude Code, así que necesitas una cuenta de "
              "Claude Code y el trabajo del modelo cuenta contra su plan. No hay clave de API ni suscripción aparte."),
@@ -376,6 +400,22 @@ T = {
                        "revisión que trabaja con las leyes de su índice; comprueba cada respuesta en el texto oficial y "
                        "consulta a un abogado antes de actuar. Este sitio no usa cookies ni analítica."),
         "term_title": "Sesiones de ejemplo", "term_tabs": "Comandos",
+        "cmp_label": "Comparativa", "cmp_h": "Cómo se compara",
+        "cmp_p": ("Las plataformas comerciales de IA jurídica añaden jurisprudencia, redacción y espacios de equipo, "
+                  "funcionan en la nube y se venden por usuario. Your AI Lawyer cubre solo legislación, gratis, con el "
+                  "índice en tu ordenador y cada cita comprobada antes de que la veas."),
+        "cmp_us_h": "Elige Your AI Lawyer si", "cmp_us": [
+            "Quieres respuestas y revisiones de alquiler citadas al artículo exacto de la ley española, sin coste de licencia",
+            "Quieres las leyes y el índice de búsqueda en tu propio ordenador",
+            "Te manejas escribiendo comandos en Claude Code, o quieres leer y cambiar el código"],
+        "cmp_them_h": "Elige una plataforma comercial si", "cmp_them": [
+            "Necesitas jurisprudencia, doctrina o redacción hoy",
+            "Quieres una aplicación web, espacios de equipo, integraciones y soporte del proveedor",
+            "Tu despacho necesita un contrato, certificaciones y un nivel de servicio"],
+        "cmp_foot": ("Los datos de los competidores proceden solo de sus páginas públicas, consultadas el 10 de diciembre de "
+                     "2026; «No indicado» significa que no encontramos una declaración pública, no que falte la función. "
+                     "Los nombres de producto son marcas de sus titulares; sin afiliación ni respaldo. ¿Algo desactualizado?"),
+        "cmp_fix": "Avísanos", "cmp_sources": "Fuentes",
         "install_label": "Instalar", "install_tabs": [("Terminal", "terminal-window"), ("Con Claude Code", "sparkle")],
         "install_note": ["Comprueba git, uv y Claude Code, y lo instala en ~/your-ai-lawyer.",
                          "Tu propio Claude Code lee la guía y ejecuta cada paso, pidiendo permiso antes."],
@@ -432,6 +472,68 @@ devenga el interés legal <span class="cite">[BOE-A-1994-26003, Art. 36]</span>.
         "calc_q": "/calc plazo de 20 días hábiles desde una notificación del 25 de julio de 2025",
     },
 }
+
+# Competitor facts: only what each vendor's own pages state, accessed 2026-12-10 (sources below).
+# Cell = (kind, en, es); kind: yes | no | part | ns (not stated) | txt.
+COMPETITORS = ["Your AI Lawyer", "Lexroom", "Harvey", "Vincent AI", "Maite.ai", "GenIA-L"]
+COMPETITOR_SUB = {"en": ["open source", "", "", "vLex · Clio", "Doctrine", "Lefebvre"],
+                  "es": ["código abierto", "", "", "vLex · Clio", "Doctrine", "Lefebvre"]}
+NS = ("ns", "Not stated", "No indicado")
+COMPARE = [
+    ({"en": "Price", "es": "Precio"}, [
+        ("yes", "Free, MIT license. Uses your Claude Code plan", "Gratis, licencia MIT. Usa tu plan de Claude Code"),
+        ("txt", "From €99/month, multi year contract (Italian list); Spain on request", "Desde 99 €/mes con contrato plurianual (tarifa italiana); España, a consultar"),
+        ("txt", "On request", "A consultar"),
+        ("txt", "Not public; free trial", "No público; prueba gratuita"),
+        ("txt", "€125 per user/month + VAT; 20 free interactions", "125 € por usuario/mes + IVA; 20 interacciones gratis"),
+        ("txt", "On request, per user", "A consultar, por usuario"),
+    ]),
+    ({"en": "Open source", "es": "Código abierto"}, [("yes", "Yes", "Sí"), NS, NS, NS, NS, NS]),
+    ({"en": "Where it runs", "es": "Dónde funciona"}, [
+        ("yes", "Laws and index on your computer; reasoning through your Claude Code", "Leyes e índice en tu ordenador; el razonamiento, en tu Claude Code"),
+        ("txt", "Cloud, EU servers", "Nube, servidores en la UE"),
+        ("txt", "Cloud (Azure), EU, US or Australia data regions", "Nube (Azure), datos en la UE, EE. UU. o Australia"),
+        ("txt", "Cloud", "Nube"),
+        ("txt", "Cloud, servers in Europe", "Nube, servidores en Europa"),
+        ("txt", "Cloud, data processed in the EU", "Nube, datos tratados en la UE"),
+    ]),
+    ({"en": "Spanish legislation", "es": "Legislación española"}, [
+        ("yes", "All 12,244 national and regional laws, article by article", "Las 12.244 leyes estatales y autonómicas, artículo a artículo"),
+        ("yes", "Yes, BOE named as a source", "Sí, cita el BOE como fuente"),
+        NS,
+        ("part", "Legislation in general; Spain not specified", "Normas en general; España no especificada"),
+        ("part", "“3 million legal documents”; legislation not specified", "«3 millones de documentos legales»; legislación no especificada"),
+        ("yes", "Yes", "Sí"),
+    ]),
+    ({"en": "Case law", "es": "Jurisprudencia"}, [
+        ("no", "Not yet", "Todavía no"),
+        ("yes", "Yes, CENDOJ named as a source", "Sí, cita el CENDOJ como fuente"),
+        ("part", "US case law through LexisNexis", "De EE. UU., mediante LexisNexis"),
+        ("yes", "Yes", "Sí"),
+        ("yes", "Yes, 2.5 million decisions", "Sí, 2,5 millones de resoluciones"),
+        ("yes", "Yes", "Sí"),
+    ]),
+    ({"en": "Contract review", "es": "Revisión de contratos"}, [
+        ("yes", "Annotated PDF, plus 7 fixed lease checks", "PDF anotado, más 7 reglas fijas de alquiler"),
+        ("yes", "Yes", "Sí"), ("yes", "Yes", "Sí"), ("yes", "Yes", "Sí"), ("yes", "Yes", "Sí"), ("yes", "Yes", "Sí"),
+    ]),
+    ({"en": "Drafting", "es": "Redacción"}, [
+        ("no", "Not yet", "Todavía no"),
+        ("yes", "Yes", "Sí"), ("yes", "Yes", "Sí"), ("yes", "Yes", "Sí"), ("yes", "Yes", "Sí"), ("yes", "Yes", "Sí"),
+    ]),
+    ({"en": "Legal calculators", "es": "Calculadoras legales"}, [
+        ("yes", "Deposit interest, rent update, legal interest, dismissal pay, deadlines", "Intereses de fianza, renta, interés legal, despido, plazos"),
+        NS, NS, NS, NS, NS,
+    ]),
+]
+COMPARE_SOURCES = [
+    ("Lexroom", "https://www.lexroom.ai/"), ("Lexroom ES", "https://lexroom.ai/es"),
+    ("Harvey", "https://www.harvey.ai/"), ("Harvey security", "https://www.harvey.ai/security"),
+    ("Harvey × LexisNexis", "https://www.harvey.ai/blog/introducing-ask-lexisnexis"),
+    ("Vincent AI", "https://vlex.es/vincent-ai"), ("Maite.ai", "https://maite.ai/"),
+    ("Maite.ai pricing", "https://maite.ai/precios"), ("GenIA-L", "https://lefebvre.es/genia-l/"),
+    ("GenIA-L sources", "https://elderecho.com/lefebvre-convierte-genia-l-en-la-plataforma-de-ia-juridica-que-cubre-desde-la-investigacion-hasta-la-gestion-del-despacho"),
+]
 
 RULE_ICONS = ["coins", "shield-check", "handshake", "calendar-check", "arrows-clockwise", "sign-out", "trend-up"]
 STEP_ICONS = ["download-simple", "database", "chat-circle-dots"]
@@ -636,6 +738,50 @@ def install_box(lang: str) -> str:
             f'<div class="itabs" role="tablist" aria-label="{t["install_label"]}">{tabs}</div>{panels}</div>')
 
 
+def compare_section(lang: str) -> str:
+    t = T[lang]
+    li = 1 if lang == "en" else 2
+    icons = {"yes": "check-circle", "no": "x-circle", "part": "minus-circle"}
+    head_cells = "".join(
+        f'<th scope="col"{" class=\"us\"" if i == 0 else ""}>{name}{f"<span>{sub}</span>" if sub else ""}</th>'
+        for i, (name, sub) in enumerate(zip(COMPETITORS, COMPETITOR_SUB[lang])))
+    def cell(i, c):
+        kind, text = c[0], c[li]
+        cls = (' class="us"' if i == 0 else "")
+        if kind == "ns":
+            return f'<td{cls}><span class="ns">{text}</span></td>'
+        if kind == "txt":
+            return f'<td{cls}>{text}</td>'
+        return f'<td{cls}><span class="v {kind}"><i class="ph ph-{icons[kind]}" aria-hidden="true"></i>{text}</span></td>'
+    rows = "".join(f'<tr><th scope="row">{label[lang]}</th>{"".join(cell(i, c) for i, c in enumerate(cells))}</tr>'
+                   for label, cells in COMPARE)
+    sources = ", ".join(f'<a href="{u}">{n}</a>' for n, u in COMPARE_SOURCES)
+    us = "".join(f"<li>{x}</li>" for x in t["cmp_us"])
+    them = "".join(f"<li>{x}</li>" for x in t["cmp_them"])
+    return f"""
+  <section id="compare">
+    <div class="wrap">
+      <div class="sec-head reveal">
+        <span class="label caption-3">{t['cmp_label']}</span>
+        <h2 class="heading-3">{t['cmp_h']}</h2>
+        <p class="body-3 muted">{t['cmp_p']}</p>
+      </div>
+      <div class="compare-wrap glass reveal">
+        <table class="compare">
+          <caption class="sr-only">{t['cmp_h']}</caption>
+          <thead><tr><th scope="col"></th>{head_cells}</tr></thead>
+          <tbody>{rows}</tbody>
+        </table>
+      </div>
+      <div class="pick">
+        <div class="glass reveal"><h3 class="title-2"><i class="ph ph-check-circle" style="color:var(--ok)" aria-hidden="true"></i>{t['cmp_us_h']}</h3><ul class="body-6">{us}</ul></div>
+        <div class="glass reveal"><h3 class="title-2"><i class="ph ph-scales" style="color:var(--muted)" aria-hidden="true"></i>{t['cmp_them_h']}</h3><ul class="body-6">{them}</ul></div>
+      </div>
+      <p class="compare-foot caption-5 muted">{t['cmp_foot']} <a href="{REPO}/issues">{t['cmp_fix']}</a>. {t['cmp_sources']}: {sources}.</p>
+    </div>
+  </section>"""
+
+
 def home_page(lang: str) -> str:
     t, term = T[lang], TERMINAL[lang]
     prefix = "../" if lang == "es" else ""
@@ -752,6 +898,8 @@ def home_page(lang: str) -> str:
       <div class="rule-list glass reveal" role="list">{rules}</div>
     </div>
   </section>
+
+{compare_section(lang)}
 
   <section id="how">
     <div class="wrap">
@@ -1131,6 +1279,7 @@ Last updated: {UPDATED}
 - Lease checks (Spanish residential leases, Ley 29/1994 de Arrendamientos Urbanos): deposit above one month (art. 36.1), extra guarantees above two months (art. 36.5), agency fees on the tenant (art. 20.1), more than one month's rent in advance (art. 17.2), waiver of the mandatory extension (arts. 6, 9.1), early-termination penalty above the limit (art. 11), rent update above the IPC (art. 18.1). Each applies the wording in force on the signing date.
 - Calculators: deposit return with interest (LAU 36.4), legal interest (Código Civil 1108), rent update (LAU 18, RDL 6/2022 art. 46), dismissal compensation (Estatuto de los Trabajadores 53, 56, DT 11ª), deadlines (CC 5, LEC 130/133, Ley 39/2015 art. 30).
 - Languages: answers in English, Spanish, Catalan, French, Italian, German, Portuguese. Plain-language mode for non-lawyers.
+- Compared with commercial legal AI platforms (Lexroom, Harvey, vLex Vincent AI, Maite.ai, Lefebvre GenIA-L): those are cloud services sold per user that add case law and drafting; Your AI Lawyer is free, open source, covers legislation only, keeps the index locally and checks citations before output. Comparison based on each vendor's public pages, accessed {UPDATED}.
 - Not for: advice on a particular case, case law (no judgments indexed), laws outside the index.
 
 ## Pages
