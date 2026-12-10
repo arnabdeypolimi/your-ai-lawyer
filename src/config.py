@@ -26,7 +26,10 @@ SUPPORTED_LANGUAGES = {
 DEFAULT_LANGUAGE = "en"
 
 # Who reads the answers: `lawyer` (legal register, the default) or `client` (plain language:
-# what it means, what to do next, when to see a lawyer).
+# what it means, what to do next, when to see a lawyer). Stored as `env.YAL_AUDIENCE`: a namespaced
+# key, because settings.json `env` entries are exported to every shell Claude Code starts and a bare
+# `AUDIENCE` would clash with other tools (OAuth/JWT audiences).
+AUDIENCE_KEY = "YAL_AUDIENCE"
 SUPPORTED_AUDIENCES = ("lawyer", "client")
 DEFAULT_AUDIENCE = "lawyer"
 
@@ -70,12 +73,15 @@ def set_language(code: str) -> None:
 def get_audience() -> str:
     """Return the configured audience.
 
-    Precedence: process env `AUDIENCE` → settings.json `env.AUDIENCE` → default `lawyer`.
-    An unknown value falls back to the default.
+    Precedence: settings.json `env.YAL_AUDIENCE` → process env `YAL_AUDIENCE` → default `lawyer`.
+    The file comes first because Claude Code exports settings `env` at session start, so after
+    `set_audience` the process environment can still hold the old value. Unknown values are skipped.
     """
-    value = os.environ.get("AUDIENCE") or _load().get("env", {}).get("AUDIENCE", DEFAULT_AUDIENCE)
-    value = str(value).strip().lower()
-    return value if value in SUPPORTED_AUDIENCES else DEFAULT_AUDIENCE
+    for value in (_load().get("env", {}).get(AUDIENCE_KEY), os.environ.get(AUDIENCE_KEY)):
+        value = str(value or "").strip().lower()
+        if value in SUPPORTED_AUDIENCES:
+            return value
+    return DEFAULT_AUDIENCE
 
 
 def set_audience(value: str) -> None:
@@ -84,7 +90,7 @@ def set_audience(value: str) -> None:
     if value not in SUPPORTED_AUDIENCES:
         raise ValueError(f"audience must be one of {', '.join(SUPPORTED_AUDIENCES)}")
     data = _load()
-    data.setdefault("env", {})["AUDIENCE"] = value
+    data.setdefault("env", {})[AUDIENCE_KEY] = value
     _save(data)
 
 
@@ -112,12 +118,13 @@ def _cli() -> None:
         if len(sys.argv) < 3:
             print("error: set_audience requires lawyer or client", file=sys.stderr)
             sys.exit(2)
+        value = sys.argv[2].strip().lower()
         try:
-            set_audience(sys.argv[2])
+            set_audience(value)
         except ValueError as exc:
             print(f"error: {exc}", file=sys.stderr)
             sys.exit(2)
-        print(f"audience = {get_audience()}")
+        print(f"audience = {value}")
     else:
         print(f"unknown command: {cmd}", file=sys.stderr)
         sys.exit(2)

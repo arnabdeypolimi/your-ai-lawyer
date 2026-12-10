@@ -130,8 +130,9 @@ def test_write_outputs_removes_stale_findings(contract_pdf):
     findings = review_dir(contract_pdf) / "findings.json"
     rules = review_dir(contract_pdf) / "rules.json"
     summary = contract_pdf.parent / f"{contract_pdf.stem}.summary.md"
-    for path in (findings, rules, summary):
-        path.write_text("{}")
+    findings.write_text("{}")
+    rules.write_text("{}")
+    summary.write_text("<!-- your-ai-lawyer: contract summary -->\n# Summary\n")
     write_outputs(contract_pdf, extract(contract_pdf))         # unchanged contract: findings kept
     assert findings.exists() and rules.exists() and summary.exists()
     make_pdf(contract_pdf, CONTRACT_PAGES[:1])
@@ -225,3 +226,32 @@ def test_findings_are_dropped_when_the_passages_change(contract_pdf):
     json_path.write_text(json.dumps(stored))
     write_outputs(contract_pdf, extract(contract_pdf))         # same PDF, different passages
     assert not findings.exists()
+
+
+def test_users_own_summary_file_is_never_deleted(contract_pdf):
+    summary = contract_pdf.parent / f"{contract_pdf.stem}.summary.md"
+    summary.write_text("my own notes")
+    write_outputs(contract_pdf, extract(contract_pdf))        # first run: no previous passages
+    make_pdf(contract_pdf, CONTRACT_PAGES[:1])
+    write_outputs(contract_pdf, extract(contract_pdf))        # contract changed
+    assert summary.read_text() == "my own notes"
+
+
+def test_client_status_needs_summary(contract_pdf, monkeypatch):
+    import os
+    import time
+    from src.contract import extract as extract_mod
+    write_outputs(contract_pdf, extract(contract_pdf))
+    (review_dir(contract_pdf) / "findings.json").write_text("{}")
+    out = contract_pdf.parent / f"{contract_pdf.stem}.reviewed.pdf"
+    out.write_bytes(b"%PDF")
+    later = time.time() + 5
+    os.utime(out, (later, later))
+    monkeypatch.setattr(extract_mod, "get_audience", lambda: "lawyer")
+    assert review_status(contract_pdf) == "reviewed"
+    monkeypatch.setattr(extract_mod, "get_audience", lambda: "client")
+    assert review_status(contract_pdf) == "incomplete"
+    summary = contract_pdf.parent / f"{contract_pdf.stem}.summary.md"
+    summary.write_text("<!-- your-ai-lawyer: contract summary -->\n")
+    os.utime(summary, (later, later))
+    assert review_status(contract_pdf) == "reviewed"

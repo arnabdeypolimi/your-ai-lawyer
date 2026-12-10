@@ -24,7 +24,7 @@ uv run python -m src.contract.extract "<pdf>"
 
 If it exits with an error, relay the message and stop. Otherwise note the passage count and any skipped pages.
 
-If the contract file sits inside this git repository, tell the user once that the contract itself is not git-ignored (only `<stem>.review/` and `<stem>.reviewed.pdf` are) and should be kept out of commits.
+If the contract file sits inside this git repository, tell the user once that the contract itself is not git-ignored (only `<stem>.review/`, `<stem>.reviewed.pdf` and `<stem>.summary.md` are) and should be kept out of commits.
 
 ## Step 2b — Rule checks
 
@@ -136,7 +136,10 @@ uv run python -m src.contract.annotate "<pdf>"
 
 If the audience is `client`, write `<dir>/<stem>.summary.md` in the output language, for a reader without legal training:
 
+The first line must be exactly `<!-- your-ai-lawyer: contract summary -->`: `extract` only ever deletes a summary that starts with it, so a file of the user's with the same name is left alone. In client mode `--status` reports `incomplete` until this summary exists and is newer than `findings.json`.
+
 ```markdown
+<!-- your-ai-lawyer: contract summary -->
 # <contract type>: what we found
 
 <Two or three sentences: is anything in this contract against the law, and how serious is it.>

@@ -20,7 +20,7 @@ Offer this curated list and ask the user to pick one (or type a custom BCP-47 co
 | `de` | German     |
 | `pt` | Portuguese |
 
-If the user passed the code directly as `$ARGUMENTS` (e.g. `/setup es`), use that and skip the prompt.
+`$ARGUMENTS` may hold a language code, an audience (`lawyer` or `client`), or both in either order (`/setup es`, `/setup es client`, `/setup client`). Split it into words: a word that is `lawyer` or `client` is the audience (Step 3b); the other word, if any, is the language code. Pass only that one word to `set_language`. If no language word was given, ask for it; never pass `lawyer`, `client` or several words as a language code.
 
 ## Step 3 — Persist the choice
 
@@ -36,7 +36,7 @@ This writes `env.OUTPUT_LANGUAGE` into `.claude/settings.json`. The value is sha
 uv run python -m src.config get_audience
 ```
 
-Ask who will read the answers, unless `$ARGUMENTS` already names `lawyer` or `client` (e.g. `/setup es client`):
+Ask who will read the answers, unless `$ARGUMENTS` already holds `lawyer` or `client` (see Step 2):
 
 | Value | For | `/qa`, `/contract-qa` and `/review-contract` write |
 |-------|-----|------|
@@ -47,7 +47,7 @@ Ask who will read the answers, unless `$ARGUMENTS` already names `lawyer` or `cl
 uv run python -m src.config set_audience <lawyer|client>
 ```
 
-This writes `env.AUDIENCE` into `.claude/settings.json`. An `AUDIENCE` variable in the parent shell overrides it for one session.
+This writes `env.YAL_AUDIENCE` into `.claude/settings.json`. The file wins over a `YAL_AUDIENCE` variable left in the session from before, so the change applies at once.
 
 ## Step 4 — Confirm and point to next steps
 

@@ -10,7 +10,8 @@ import pdfplumber
 import pypdf
 from rich.console import Console
 
-from src.contract.paths import file_md5, resolve_pdf, review_dir, reviewed_pdf, summary_md
+from src.config import get_audience
+from src.contract.paths import file_md5, is_our_summary, resolve_pdf, review_dir, reviewed_pdf, summary_md
 
 MAX_PASSAGE_CHARS = 1200
 SKIP_REASONS = {"no_text": "no extractable text", "rotated": "rotated page"}
@@ -212,9 +213,13 @@ def write_outputs(pdf: Path, doc: dict) -> tuple[Path, Path]:
         and [(p.get("id"), p.get("text")) for p in old_passages]
         == [(p["id"], p["text"]) for p in doc["passages"]]
     )
-    for stale in (out_dir / "rules.json", summary_md(Path(pdf))):
-        if stale.exists() and not same:
-            stale.unlink()
+    if not same:
+        rules = out_dir / "rules.json"
+        if rules.exists():
+            rules.unlink()
+        summary = summary_md(Path(pdf))
+        if summary.exists() and is_our_summary(summary):
+            summary.unlink()
     if findings.exists() and not same:
         findings.unlink()
         console.print(
@@ -239,6 +244,10 @@ def review_status(pdf: Path) -> str:
     out = reviewed_pdf(pdf)
     if not out.exists() or out.stat().st_mtime < findings.stat().st_mtime:
         return "incomplete"
+    if get_audience() == "client":
+        summary = summary_md(pdf)
+        if not (summary.exists() and is_our_summary(summary)) or summary.stat().st_mtime < findings.stat().st_mtime:
+            return "incomplete"  # client mode also needs an up-to-date plain-language summary
     return "reviewed"
 
 

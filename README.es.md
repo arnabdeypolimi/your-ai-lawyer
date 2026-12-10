@@ -89,7 +89,7 @@ La elección se guarda en `.claude/settings.json` como `env.OUTPUT_LANGUAGE`. Lo
 - `lawyer` (por defecto): registro jurídico, citas en línea.
 - `client`: lenguaje llano para personas sin formación jurídica. `/qa` y `/contract-qa` responden con una respuesta breve, qué significa para ti, qué puedes hacer, cuándo acudir a un abogado y las fuentes al final. `/review-contract` añade una línea «In plain words» a cada hallazgo y escribe `lease.summary.md` junto al contrato.
 
-Se guarda como `env.AUDIENCE` (`uv run python -m src.config set_audience client`).
+Se guarda como `env.YAL_AUDIENCE` (`uv run python -m src.config set_audience client`).
 
 ### Compilar algunas leyes
 

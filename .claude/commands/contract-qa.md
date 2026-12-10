@@ -49,7 +49,7 @@ Check the audience:
 uv run python -m src.config get_audience
 ```
 
-If it is `client`, the reader is the person who signed or will sign the contract and has no legal training. Keep every rule above, but write the answer with these headings, in the output language:
+If it is `client`, the reader is the person who signed or will sign the contract and has no legal training. Keep every rule above except where to cite: law and contract citations go in **Sources** at the end, not inline (a status warning from rule 4 is said in plain words in the sentence). Write the answer with these headings, in the output language:
 
 1. **Short answer**: one or two sentences, no jargon.
 2. **What your contract says**: the clause in everyday words, with the passage reference **[¶14, p.2]**.

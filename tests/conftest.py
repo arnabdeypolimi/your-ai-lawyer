@@ -107,3 +107,10 @@ def make_review():
         "not_covered": ["Pets clause (passage 5): no relevant law in the knowledge base"],
         "unreviewed": [],
     }
+
+
+@pytest.fixture(autouse=True)
+def _lawyer_audience(monkeypatch):
+    """Tests do not depend on the audience set in the developer's .claude/settings.json."""
+    from src.contract import extract
+    monkeypatch.setattr(extract, "get_audience", lambda: "lawyer")

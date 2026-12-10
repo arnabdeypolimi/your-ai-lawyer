@@ -89,7 +89,7 @@ The choice lives in `.claude/settings.json` as `env.OUTPUT_LANGUAGE`. New `/comp
 - `lawyer` (default): legal register, citations inline.
 - `client`: plain language for people without legal training. `/qa` and `/contract-qa` answer with a short answer, what it means for you, what to do next, when to see a lawyer, and the sources at the end. `/review-contract` adds an "In plain words" line to each finding and writes `lease.summary.md` beside the contract.
 
-It is stored as `env.AUDIENCE` (`uv run python -m src.config set_audience client`).
+It is stored as `env.YAL_AUDIENCE` (`uv run python -m src.config set_audience client`).
 
 ### Compile some laws
 
