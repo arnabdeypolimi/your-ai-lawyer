@@ -111,6 +111,12 @@ def _check_citation(citation, loc: str, index: CitationIndex, problems: list[str
             problems.append(f"{loc}: {ident} Art. {article} is not in the index")
 
 
+def _check_plain(item: dict, loc: str, problems: list[str]) -> None:
+    """`plain` is optional: a plain-language line for readers without legal training."""
+    if "plain" in item and item["plain"] is not None and not _non_blank(item["plain"]):
+        problems.append(f"{loc}: plain must be a non-empty string or left out")
+
+
 def _citation_list(item: dict, loc: str, problems: list[str]) -> list:
     citations = item.get("citations", [])
     if not isinstance(citations, list):
@@ -159,6 +165,7 @@ def validate(review: dict, passage_ids: set[int], index: CitationIndex) -> list[
             for field in ("issue", "comment"):
                 if not _non_blank(f.get(field)):
                     problems.append(f"{loc}: {field} must be a non-empty string")
+            _check_plain(f, loc, problems)
             if "quote" in f and f["quote"] is not None and not isinstance(f["quote"], str):
                 problems.append(f"{loc}: quote must be a string or null")
             citations = _citation_list(f, loc, problems)
@@ -181,6 +188,7 @@ def validate(review: dict, passage_ids: set[int], index: CitationIndex) -> list[
             for field in ("issue", "comment"):
                 if not _non_blank(o.get(field)):
                     problems.append(f"{loc}: {field} must be a non-empty string")
+            _check_plain(o, loc, problems)
             citations = _citation_list(o, loc, problems)
             if not citations:
                 problems.append(f"{loc}: needs at least one citation")

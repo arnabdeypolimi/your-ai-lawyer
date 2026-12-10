@@ -84,6 +84,13 @@ Built-in: `en`, `es`, `ca`, `fr`, `it`, `de`, `pt`. Any other BCP-47 code works 
 
 The choice lives in `.claude/settings.json` as `env.OUTPUT_LANGUAGE`. New `/compile` runs and `/qa` answers pick it up immediately. Existing notes stay in whatever language they were compiled in, which is deliberate — change the setting, run `/compile <jurisdiction> --force`, and you'll rewrite them.
 
+`/setup` also asks who reads the answers (`/setup es client` sets both at once):
+
+- `lawyer` (default): legal register, citations inline.
+- `client`: plain language for people without legal training. `/qa` and `/contract-qa` answer with a short answer, what it means for you, what to do next, when to see a lawyer, and the sources at the end. `/review-contract` adds an "In plain words" line to each finding and writes `lease.summary.md` beside the contract.
+
+It is stored as `env.YAL_AUDIENCE` (`uv run python -m src.config set_audience client`).
+
 ### Compile some laws
 
 Start small. Cataluña with a limit of 10 is a good smoke test:
@@ -139,7 +146,7 @@ It needs the index from the previous step and works on text PDFs only. [Contract
 
 | Command | Description |
 |---------|-------------|
-| `/setup [<language-code>]` | Pick output language for compiled notes + `/qa` |
+| `/setup [<language-code>] [lawyer\|client]` | Pick output language and audience (plain language for non-lawyers) |
 | `/compile <jurisdiction> [--limit N] [--rank R] [--force]` | Compile raw laws into knowledge graph |
 | `/index [--country X] [--compiled-only] [--raw-only]` | Build / update ChromaDB vector index |
 | `/search <query> [--country X] [--rank R] [--n N]` | Semantic search with ranked results |
@@ -172,6 +179,7 @@ For a Spanish residential lease, fixed **rule checks** run as well: deposit and 
 | `lease.reviewed.pdf` | A copy of the contract with one highlight per finding. Each highlight carries a comment: the issue, the explanation and the citation. A summary note is attached at the top right of page 1, shown as a small blue square |
 | `lease.review/findings.json` | The review itself: findings, missing terms, and topics the knowledge base does not cover |
 | `lease.review/passages.txt` | The contract split into numbered passages, which is what the findings and `/contract-qa` refer to (`[¶14, p.2]`) |
+| `lease.summary.md` | Client mode only: a plain-language summary (what was found, what to do, when to see a lawyer). Git-ignored |
 | `lease.review/rules.json` | The facts the rule checks read and their findings (for reference; the PDF recomputes them) |
 
 ### What the colours mean

@@ -11,6 +11,8 @@ git submodule update --init --recursive    # initialize law submodules
 
 Then run `/setup` inside Claude Code to pick an output language (en/es/ca/fr/it/de/pt). The choice is stored in `.claude/settings.json → env.OUTPUT_LANGUAGE` and every `/compile` + `/qa` reads it via `uv run python -m src.config get_language`. Already-compiled notes are not retroactively translated — use `/compile --force` to re-localize.
 
+`/setup` also sets the audience, `env.YAL_AUDIENCE` = `lawyer` (default) or `client`, read via `uv run python -m src.config get_audience` (a `YAL_AUDIENCE` variable is used only when settings.json has none). In `client` mode `/qa` and `/contract-qa` use a plain-language template (short answer, what it means, what to do next, when to see a lawyer, sources last), and `/review-contract` adds an optional `plain` field to each finding and omission (validated as a non-empty string, shown as "In plain words:" in the PDF) and writes `<stem>.summary.md` beside the contract. Its first line is a marker comment (`paths.SUMMARY_MARKER`): `extract` deletes it when the contract changes only if the marker is there, and in client mode `--status` is `incomplete` until it exists and is newer than `findings.json`. It is git-ignored.
+
 No API key required. `/compile` and `/qa` run entirely within Claude Code using its own intelligence and local ChromaDB embeddings.
 
 ## Slash commands (primary interface)
@@ -18,6 +20,7 @@ No API key required. `/compile` and `/qa` run entirely within Claude Code using 
 | Command | Effect |
 |---------|--------|
 | `/setup es` | Pick output language (en/es/ca/fr/it/de/pt) for compiled notes + `/qa` |
+| `/setup es client` | Also set the audience: `lawyer` (default) or `client` (plain language) |
 | `/compile es` | Compile all Spain laws (national + all regions) |
 | `/compile es-ct --limit 10` | Compile up to 10 Cataluña laws |
 | `/compile es --rank ley --limit 20` | Compile only `ley`-rank laws |
@@ -127,4 +130,4 @@ Placement (`annotate.py`): a finding's `quote` is matched on whole words, ignori
 
 Rule checks (`src/contract/rules/`): `facts.py` reads rent, deposit, extra guarantees, term, advance payment, signing date, landlord type and use (dwelling or other) from the passages with regular expressions; a fact not found is left out, never guessed. `lau.py` holds one function per rule (deposit, guarantee, agency_fees, advance_rent, extension_waiver, withdrawal_penalty, rent_update), each citing its LAU article and applying the wording in force on the signing date (reform dates in `base.py`, sources in `docs/rules/lau.md`). A rule returns findings in the `findings.json` shape plus `source: "rule"` and `rule: <id>`, or an `Unchecked` note when a fact it needs is missing. Rules run only when the contract is a dwelling lease. `annotate` reruns the rules from `passages.json` (so `rules.json` is only a reference copy), validates their citations like Claude's (if the LAU is not indexed the rule findings are left out with a warning), and merges them: a Claude finding on the same passage, citing the same law and article and quoting overlapping words, is dropped as a duplicate; one about another problem in the passage is kept. Rule findings are labelled `rule-based check` in the PDF; the checks that could not run are listed in the summary note. `eval/contracts/` holds synthetic leases with `expected.json`; `eval.run_rules` reports precision and recall.
 
-Staleness: `findings.json` (and `rules.json`) is deleted by `extract` whenever the contract's md5 or the extracted passages change, so findings never point at the wrong text. The contract PDF itself is not git-ignored (only `*.review/` and `*.reviewed.pdf` are); `/review-contract` warns when it sits inside the repo.
+Staleness: `findings.json` (and `rules.json`) is deleted by `extract` whenever the contract's md5 or the extracted passages change, so findings never point at the wrong text. The contract PDF itself is not git-ignored (only `*.review/`, `*.reviewed.pdf` and `*.summary.md` are); `/review-contract` warns when it sits inside the repo.

@@ -41,4 +41,23 @@ Answer in that language. Rules:
 6. End with a **Sources** section listing the cited law identifiers with their titles, and the contract passages used.
 7. This is not legal advice; say so in one line.
 
+### Client mode
+
+Check the audience:
+
+```bash
+uv run python -m src.config get_audience
+```
+
+If it is `client`, the reader is the person who signed or will sign the contract and has no legal training. Keep every rule above except where to cite: law and contract citations go in **Sources** at the end, not inline (a status warning from rule 4 is said in plain words in the sentence). Write the answer with these headings, in the output language:
+
+1. **Short answer**: one or two sentences, no jargon.
+2. **What your contract says**: the clause in everyday words, with the passage reference **[¶14, p.2]**.
+3. **What the law says**: the rule in everyday words, with numbers spelled out. Explain any legal term you cannot avoid.
+4. **What you can do next**: concrete steps (what to ask the other party for, what to put in writing, which deadline to watch). Use the plain-language lines of the findings (`plain` in `findings.json`) where they exist.
+5. **When to see a lawyer**: the situations in which this is not enough.
+6. **Sources**: law citations and contract passages, here at the end.
+
+If it is `lawyer`, answer as described above.
+
 Do not change `findings.json` or the annotated PDF.
