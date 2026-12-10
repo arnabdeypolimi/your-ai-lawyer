@@ -16,11 +16,16 @@ dependencies = [
 [tool.uv]
 package = false
 # Security floors for transitive dependencies (Dependabot alerts).
+# Only uv reads these; the project is installed with `uv sync` only.
+# The opentelemetry packages are released in lockstep, so they share one floor.
 constraint-dependencies = [
     "filelock>=4.3.0",
     "oauthlib>=4.0.1",
     "opentelemetry-api>=1.45.2",
+    "opentelemetry-exporter-otlp-proto-common>=1.45.2",
     "opentelemetry-exporter-otlp-proto-grpc>=1.45.2",
+    "opentelemetry-proto>=1.45.2",
+    "opentelemetry-sdk>=1.45.2",
 ]
 
 [dependency-groups]
