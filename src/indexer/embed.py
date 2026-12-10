@@ -105,12 +105,14 @@ def law_records(doc: LawDocument, source_path: str) -> list[tuple[str, str, dict
     return records
 
 
-def _replace_law_docs(raw_col, identifier: str, records: list[tuple[str, str, dict]], vectors=None) -> None:
+def _replace_law_docs(raw_col, identifier: str, records: list[tuple[str, str, dict]]) -> None:
     """Write a law's current records, then drop its docs that are no longer produced.
 
     Writing first means a failed write leaves the law's previous docs in place instead of
-    removing the law from the index.
+    removing the law from the index. Vectors always come from `_vectors`, so every document of a
+    multilingual collection is embedded with its law title.
     """
+    vectors = _vectors(raw_col)
     for start in range(0, len(records), UPSERT_BATCH):
         batch = records[start:start + UPSERT_BATCH]
         raw_col.upsert(
@@ -175,7 +177,6 @@ def index_raw_chunks(raw_col, country: str, submodule: str | None = None) -> int
         return 0
 
     paths = iter_laws(submodule_dir, country)
-    vectors = _vectors(raw_col)
     total = 0
 
     with Progress(
@@ -192,7 +193,7 @@ def index_raw_chunks(raw_col, country: str, submodule: str | None = None) -> int
             try:
                 doc = parse_law(path)
                 records = law_records(doc, str(path.relative_to(ROOT)))
-                _replace_law_docs(raw_col, doc.identifier, records, vectors)
+                _replace_law_docs(raw_col, doc.identifier, records)
                 total += len(records)
             except Exception as exc:
                 console.print(f"[yellow]Raw index error {path.stem}: {exc}[/yellow]")
@@ -221,6 +222,15 @@ def main() -> None:
     do_raw = not (args.compiled_only or args.keyword_only)
     do_keyword = do_raw or args.keyword_only
 
+    if do_compiled or do_raw:
+        # Load the model before anything is deleted or indexed: a failed download must not cost the
+        # existing index (--rebuild), nor be caught and retried once per law.
+        try:
+            E5Embedding()._load()
+        except Exception as exc:
+            console.print(f"[red]Could not load the embedding model {MODEL_NAME}: {escape(str(exc))}[/red]")
+            sys.exit(1)
+
     CHROMA_DIR.mkdir(parents=True, exist_ok=True)
     client = open_chroma(CHROMA_DIR)
     compiled_col, raw_col = _get_collections(client)
@@ -241,14 +251,6 @@ def main() -> None:
                       "(re-embeds everything, several hours for Spain) or fetch a new prebuilt index. "
                       "--keyword-only still works.[/red]")
         sys.exit(1)
-
-    if do_compiled or do_raw:
-        # Load the model once up front: a failed download would otherwise be caught and retried per law.
-        try:
-            E5Embedding()._load()
-        except Exception as exc:
-            console.print(f"[red]Could not load the embedding model {MODEL_NAME}: {escape(str(exc))}[/red]")
-            sys.exit(1)
 
     if do_compiled:
         console.print("[bold]Indexing compiled notes...[/bold]")

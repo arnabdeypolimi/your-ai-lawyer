@@ -12,6 +12,7 @@ Chroma id and the metadata search filters and ranks on.
 
 import json
 import shutil
+import time
 from pathlib import Path
 
 import bm25s
@@ -23,6 +24,8 @@ BM25_DIR = ROOT / "data" / "bm25"
 DOCS_FILE = "docs.json"
 FORMAT_VERSION = 1
 PAGE = 20000
+LOAD_TRIES = 20  # a load that overlaps a rebuild's swap is retried, LOAD_WAIT seconds apart
+LOAD_WAIT = 0.1
 META_FIELDS = ("identifier", "article_num", "country", "rank", "status")
 
 _stemmer = Stemmer.Stemmer("spanish")
@@ -39,9 +42,9 @@ def doc_text(title: str, text: str) -> str:
 def build(raw_col, out_dir: Path = BM25_DIR) -> int:
     """Index every document of the raw_chunks collection into out_dir; return the count.
 
-    The index is written to a sibling folder and moved into place, so a crash or a search running
-    meanwhile never sees a matrix from one build with ids from another. An empty collection
-    removes any older index, which would point at documents that are gone.
+    The index is written to a sibling folder and moved into place, so a crash never leaves a matrix
+    from one build with ids from another; `KeywordIndex.load` retries a load that overlapped the
+    swap. An empty collection removes any older index, which would point at documents that are gone.
     """
     ids: list[str] = []
     meta: dict[str, list[str]] = {f: [] for f in META_FIELDS}
@@ -72,6 +75,11 @@ def build(raw_col, out_dir: Path = BM25_DIR) -> int:
     return len(ids)
 
 
+def _stamp(path: Path) -> tuple[int, int]:
+    st = path.stat()
+    return st.st_ino, st.st_mtime_ns
+
+
 class KeywordIndex:
     def __init__(self, retriever: bm25s.BM25, docs: dict):
         self.retriever = retriever
@@ -80,14 +88,27 @@ class KeywordIndex:
 
     @classmethod
     def load(cls, path: Path = BM25_DIR) -> "KeywordIndex | None":
-        """The saved index, or None when it has not been built or is from another format version."""
+        """The saved index, or None when it has not been built or is from another format version.
+
+        `build` swaps a new index in with two renames. A load that reads ids from one build and the
+        matrix from the next, or that falls between the renames, is detected and retried.
+        """
         docs_path = path / DOCS_FILE
-        if not docs_path.exists():
-            return None
-        docs = json.loads(docs_path.read_text())
-        if docs.get("version") != FORMAT_VERSION:
-            return None
-        return cls(bm25s.BM25.load(str(path), mmap=True, show_progress=False), docs)
+        swapping = path.with_name(path.name + ".new")
+        for _ in range(LOAD_TRIES):
+            try:
+                before = _stamp(docs_path)
+                docs = json.loads(docs_path.read_text())
+                if docs.get("version") != FORMAT_VERSION:
+                    return None
+                retriever = bm25s.BM25.load(str(path), mmap=True, show_progress=False)
+                if _stamp(docs_path) == before:
+                    return cls(retriever, docs)
+            except FileNotFoundError:
+                if not swapping.exists() and not docs_path.exists():
+                    return None  # not built (or removed), not mid-swap
+            time.sleep(LOAD_WAIT)
+        raise RuntimeError(f"The keyword index in {path} kept changing while it was loaded; try again.")
 
     def __len__(self) -> int:
         return len(self.ids)

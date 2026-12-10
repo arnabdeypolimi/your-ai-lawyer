@@ -165,3 +165,26 @@ def test_results_are_ordered_by_unrounded_score(index, monkeypatch):
         "raw:BOE-A-1994-26003:art9": 0.014749, "raw:BOE-A-1994-26003:art36": 0.014754})
     results = search_mod.search("arrendamientos urbanos", n_results=2, raw=True)
     assert [r["article_num"] for r in results] == ["36", "9"]
+
+
+def test_load_retries_when_the_index_is_swapped_while_loading(index, monkeypatch):
+    _, raw = search_mod._get_collections(open_chroma(index / "chroma"))
+    real_load, swapped = keyword.bm25s.BM25.load, []
+
+    def load_during_rebuild(path, **kw):
+        if not swapped:  # a rebuild with one document fewer lands between reading ids and matrix
+            swapped.append(1)
+            raw.delete(ids=["raw:BOE-A-2015-11430:art14"])
+            keyword.build(raw, index / "bm25")
+        return real_load(path, **kw)
+    monkeypatch.setattr(keyword.bm25s.BM25, "load", staticmethod(load_during_rebuild))
+    monkeypatch.setattr(keyword, "LOAD_WAIT", 0)
+    kw = KeywordIndex.load(index / "bm25")
+    assert len(kw) == len(DOCS) - 1 == kw.retriever.scores["num_docs"]
+
+
+def test_load_waits_out_the_gap_between_renames(index, monkeypatch):
+    (index / "bm25").rename(index / "bm25.new")
+    monkeypatch.setattr(keyword, "LOAD_WAIT", 0)
+    monkeypatch.setattr(keyword.time, "sleep", lambda s: (index / "bm25.new").rename(index / "bm25"))
+    assert len(KeywordIndex.load(index / "bm25")) == len(DOCS)

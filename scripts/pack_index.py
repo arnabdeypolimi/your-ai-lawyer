@@ -41,6 +41,13 @@ def collection_counts(chroma_dir: Path) -> dict:
     return {c.name: c.count() for c in client.list_collections()}
 
 
+def embedding_models(chroma_dir: Path) -> dict:
+    """The embedding model each collection was built with ("" for ChromaDB's English default)."""
+    from src.store import embedding_model, open_chroma
+    client = open_chroma(chroma_dir)
+    return {c.name: embedding_model(client.get_collection(c.name)) for c in client.list_collections()}
+
+
 def split(archive: Path, part_bytes: int, block: int = 1 << 20) -> list[dict]:
     """Split `archive` into parts of at most `part_bytes`, streaming so memory stays small."""
     parts = []
@@ -96,6 +103,7 @@ def pack(root: Path, out_dir: Path, name: str, part_bytes: int = PART_BYTES) -> 
         "created": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "parser_version": PARSER_VERSION,
         "collections": collection_counts(root / "data" / "chroma"),
+        "embedding_models": embedding_models(root / "data" / "chroma"),
         "contents": list(CONTENTS),
     }
     path = out_dir / f"{name}.json"

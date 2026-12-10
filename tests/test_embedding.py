@@ -26,7 +26,7 @@ def test_raw_documents_are_embedded_with_their_law_title(tmp_path, monkeypatch):
     monkeypatch.setattr(E5Embedding, "__call__", lambda self, input: seen.extend(input) or [[0.0] * 384] * len(input))
     _, raw = get_collections(open_chroma(tmp_path / "chroma"))
     meta = {"identifier": "L", "title": "Ley de Arrendamientos Urbanos"}
-    embed._replace_law_docs(raw, "L", [("raw:L:art36", "Artículo 36. Fianza", meta)], embed._vectors(raw))
+    embed._replace_law_docs(raw, "L", [("raw:L:art36", "Artículo 36. Fianza", meta)])
     assert seen == ["Ley de Arrendamientos Urbanos\nArtículo 36. Fianza"]
     assert raw.get(ids=["raw:L:art36"])["documents"] == ["Artículo 36. Fianza"]  # stored text unchanged
 
@@ -102,3 +102,30 @@ def test_model_load_failure_stops_the_run_before_indexing(tmp_path, run_index, m
 
 def test_keyword_only_does_not_load_the_model(run_index):
     assert run_index("--keyword-only") == ["keyword"]
+
+
+def test_rebuild_keeps_the_index_when_the_model_cannot_load(tmp_path, run_index, monkeypatch):
+    from src.indexer.embedding import ModelDownloadError
+    _, raw = get_collections(open_chroma(tmp_path / "chroma"))
+    raw.add(ids=["a"], documents=["fianza"], embeddings=[[0.0] * 384])
+
+    def offline(self):
+        raise ModelDownloadError("offline")
+    monkeypatch.setattr(E5Embedding, "_load", offline)
+    with pytest.raises(SystemExit):
+        run_index("--rebuild")
+    assert get_collections(open_chroma(tmp_path / "chroma"))[1].count() == 1
+
+
+def test_model_is_loaded_and_checked_once_per_process(monkeypatch):
+    from src.indexer import embedding
+    loads = []
+    monkeypatch.setattr(embedding, "_model", None)
+    monkeypatch.setattr(embedding, "_fetch", lambda name: loads.append(name) or name)
+    monkeypatch.setattr("tokenizers.Tokenizer.from_file", lambda path: type("T", (), {
+        "enable_truncation": lambda self, n: None, "enable_padding": lambda self: None})())
+    session = type("S", (), {"get_inputs": lambda self: []})()
+    monkeypatch.setattr("onnxruntime.InferenceSession", lambda *a, **k: session)
+    for _ in range(3):
+        E5Embedding()._load()
+    assert sorted(loads) == sorted(FILES)

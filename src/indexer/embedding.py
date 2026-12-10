@@ -36,6 +36,23 @@ class ModelDownloadError(Exception):
     pass
 
 
+_model = None  # (tokenizer, ONNX session, input names), shared by every E5Embedding in the process
+
+
+def _shared_model():
+    """Load and check the model once per process; every collection and caller reuses it."""
+    global _model
+    if _model is None:
+        import onnxruntime as ort
+        from tokenizers import Tokenizer
+        tokenizer = Tokenizer.from_file(str(_fetch("tokenizer.json")))
+        tokenizer.enable_truncation(MAX_TOKENS)
+        tokenizer.enable_padding()
+        session = ort.InferenceSession(str(_fetch("onnx/model.onnx")), providers=["CPUExecutionProvider"])
+        _model = (tokenizer, session, {i.name for i in session.get_inputs()})
+    return _model
+
+
 def _fetch(filename: str) -> Path:
     from huggingface_hub import hf_hub_download
     path = Path(hf_hub_download(REPO, filename, revision=REVISION))
@@ -75,16 +92,8 @@ class E5Embedding(EmbeddingFunction[Documents]):
         return ["cosine"]
 
     def _load(self) -> None:
-        if self._session is not None:
-            return
-        import onnxruntime as ort
-        from tokenizers import Tokenizer
-        tokenizer = Tokenizer.from_file(str(_fetch("tokenizer.json")))
-        tokenizer.enable_truncation(MAX_TOKENS)
-        tokenizer.enable_padding()
-        self._tokenizer = tokenizer
-        self._session = ort.InferenceSession(str(_fetch("onnx/model.onnx")), providers=["CPUExecutionProvider"])
-        self._inputs = {i.name for i in self._session.get_inputs()}
+        if self._session is None:
+            self._tokenizer, self._session, self._inputs = _shared_model()
 
     def _embed(self, texts: list[str]) -> np.ndarray:
         self._load()
