@@ -1,0 +1,119 @@
+# Primeros pasos
+
+De cero a una primera respuesta, una revisión de contrato y un cálculo. Unos 10 minutos con el índice
+precompilado; unas 2 horas si construyes el índice tú.
+
+_English version: [getting-started.md](getting-started.md)._
+
+## 1. Qué necesitas
+
+- macOS o Linux (Windows mediante WSL).
+- [git](https://git-scm.com/downloads) y [uv](https://docs.astral.sh/uv/getting-started/installation/).
+- [Claude Code](https://claude.com/claude-code), con sesión iniciada. No hace falta clave de API: los
+  comandos se ejecutan dentro de Claude Code.
+- Unos 8 GB libres para las leyes y el índice completo.
+
+## 2. Descarga el código y las leyes
+
+```bash
+git clone https://github.com/arnabdeypolimi/your-ai-lawyer.git
+cd your-ai-lawyer
+uv sync
+git submodule update --init --recursive    # las leyes españolas, menos de 1 GB
+```
+
+## 3. Consigue el índice de búsqueda
+
+**Rápido: descarga el índice precompilado** (cuando el repositorio tenga una versión publicada con él):
+
+```bash
+uv run python -m src.indexer.fetch
+```
+
+Descarga `index-es.tar.gz` de la última versión, comprueba su suma SHA-256 y lo descomprime en
+`data/chroma/` y `knowledge/`. Si ya tienes un índice, se detiene; `--force` mueve antes el anterior a
+`data/chroma.old-<fecha>`.
+
+**Lento: constrúyelo tú.** Dentro de Claude Code ejecuta `/index`, o:
+
+```bash
+uv run python -m src.indexer.embed --country es --raw-only
+```
+
+Lee cada artículo de cada ley (unos 570.000 fragmentos) y tarda unas dos horas en un portátil.
+
+## 4. Abre Claude Code y configúralo
+
+```bash
+claude
+```
+
+Dentro de Claude Code:
+
+```
+/setup es client
+```
+
+`es` hace que las respuestas sean en español (también `en`, `ca`, `fr`, `it`, `de`, `pt`). `client` pide
+lenguaje llano: qué significa, qué hacer, cuándo acudir a un abogado. Usa `lawyer` para un registro
+jurídico.
+
+## 5. Haz una pregunta
+
+```
+/qa ¿Cuánto puede pedir el casero de fianza en un alquiler de vivienda?
+```
+
+La respuesta cita cada ley como `[BOE-A-1994-26003, Art. 36]`, con su estado, la fecha de
+actualización y el enlace al texto oficial al final.
+
+## 6. Revisa un contrato
+
+Guarda los contratos fuera de la carpeta del repositorio, para que nunca acaben en un commit.
+
+```
+/review-contract ~/Downloads/contrato-alquiler.pdf
+```
+
+En un arrendamiento de vivienda español se aplican primero reglas fijas. Leen la renta, la fianza, la
+duración, la fecha de firma y el tipo de arrendador, y los comprueban con la LAU:
+
+![Reglas sobre un contrato de alquiler](img/rules.svg)
+
+Después Claude revisa cada cláusula y escribe `contrato-alquiler.reviewed.pdf` junto al original:
+resaltados rojos, naranjas y amarillos, cada uno con su comentario y su cita, y una nota de resumen en
+la página 1. En modo `client` escribe también `contrato-alquiler.summary.md` en lenguaje llano.
+
+Preguntas de seguimiento:
+
+```
+/contract-qa ~/Downloads/contrato-alquiler.pdf ¿Me tienen que devolver la fianza con intereses?
+```
+
+## 7. Calcula
+
+```
+/calc plazo de 5 días hábiles desde una notificación del 19 de diciembre de 2025
+```
+
+![La calculadora de plazos](img/calc-deadline.svg)
+
+Cada resultado muestra la fórmula, los datos, los artículos y lo que hay que comprobar. La calculadora
+de plazos solo conoce las fiestas nacionales: indica las de tu comunidad y tu municipio, o toma la fecha
+como la más temprana posible.
+
+## 8. Comprueba lo que obtienes
+
+Lee [Para qué sirve y para qué no](../README.es.md#para-qué-sirve-y-para-qué-no) antes de fiarte de
+una respuesta. En resumen: abre cada artículo citado, revisa el estado y la fecha de la ley, y cuenta
+con un abogado para todo lo que importe.
+
+## Si algo falla
+
+| Mensaje | Qué hacer |
+|---|---|
+| `Index not found. Run /index first.` | Paso 3. |
+| `legalize-es/... not found` | `git submodule update --init --recursive` |
+| `Checksum mismatch` al descargar | Repite la descarga; quedó incompleta. |
+| `The contract changed since it was read` | Ejecuta `/review-contract` de nuevo. |
+| Un PDF escaneado no da pasajes | Solo funcionan PDF con capa de texto; no hay OCR. |
