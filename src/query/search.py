@@ -9,7 +9,7 @@ from rich.console import Console
 from rich.markup import escape
 from rich.panel import Panel
 
-from src.indexer.keyword import BM25_DIR, DOCS_FILE, CorruptIndexError
+from src.indexer.keyword import BM25_DIR, DOCS_FILE
 from src.store import embedding_model, get_collections, open_chroma
 from src.query.links import law_url
 
@@ -83,8 +83,8 @@ def keyword_index():
     if _keyword_index is None or _keyword_index[:2] != (docs, stamp):
         try:
             loaded = KeywordIndex.load(BM25_DIR)
-        except CorruptIndexError as exc:
-            console.print(f"[yellow]{escape(str(exc))}[/yellow]")
+        except RuntimeError as exc:  # CorruptIndexError, or a load that kept overlapping a rebuild
+            console.print(f"[yellow]{escape(str(exc))} Searching by vectors only.[/yellow]")
             loaded = None
         _keyword_index = (docs, stamp, loaded)
     return _keyword_index[2]
@@ -161,7 +161,7 @@ def search(
     else:
         vector_hits(raw_col, "raw", dense_weight(raw_col))
         # The keyword index holds compiled notes too (ids "compiled:..."); --raw leaves them out.
-        hits = [h for h in keywords.query(query, pool, filters) if not (raw and h[0].startswith("compiled:"))]
+        hits = keywords.query(query, pool, filters, raw_only=raw)
         for kind, col in (("compiled", compiled_col), ("raw", raw_col)):
             missing = [doc_id for doc_id, _, _ in hits
                        if doc_id not in found and doc_id.startswith("compiled:") == (kind == "compiled")]
@@ -177,10 +177,11 @@ def search(
         for doc_id, score in fused.items()
     ]
 
-    # Best first, one entry per law and article.
+    # Best first, one entry per law and article (a compiled note and its law's text outside any
+    # article are different results).
     seen: dict[str, dict] = {}
     for r in sorted(results, key=lambda x: x["score"], reverse=True):
-        key = f"{r['identifier']}:{r['article_num']}"
+        key = f"{r['type']}:{r['identifier']}:{r['article_num']}"
         if key not in seen:
             seen[key] = r
 

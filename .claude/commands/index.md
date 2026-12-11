@@ -8,7 +8,7 @@ uv run python -m src.indexer.embed $ARGUMENTS
 
 Default usage: `/index` indexes Spain (es) compiled notes and raw law chunks.
 Pass `--country fr` for another country, or `--compiled-only` / `--raw-only` to index a subset.
-Every run that indexes raw chunks also rebuilds the BM25 keyword index (`data/bm25/`); `--keyword-only` rebuilds just that.
+Every run (including `--compiled-only`) rebuilds the BM25 keyword index (`data/bm25/`) from both collections, about 2 minutes for Spain; `--keyword-only` rebuilds just that.
 
 If the command stops because a collection "was built with the old English embedding model", tell the user the
 choice: `--rebuild` re-embeds everything with the multilingual model (several hours for Spain), or

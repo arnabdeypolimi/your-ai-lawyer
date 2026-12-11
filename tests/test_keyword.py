@@ -215,3 +215,41 @@ def test_damaged_index_falls_back_to_vector_search_with_a_hint(index, monkeypatc
 def test_clear_removes_the_index(index):
     keyword.clear(index / "bm25")
     assert KeywordIndex.load(index / "bm25") is None
+
+
+def test_raw_only_query_gives_compiled_notes_no_places(index):
+    compiled, raw = search_mod._get_collections(open_chroma(index / "chroma"))
+    compiled.upsert(ids=["compiled:BOE-A-1994-26003"], documents=["Fianza fianza fianza arrendamientos."],
+                    metadatas=[{**LAU, "type": "compiled"}], embeddings=[[1.0, 0.0, 0.0]])
+    keyword.build(raw, index / "bm25", compiled_col=compiled)
+    kw = KeywordIndex.load(index / "bm25")
+    assert ids(kw.query("fianza", 1))[0] == "compiled:BOE-A-1994-26003"
+    top = kw.query("fianza", 1, raw_only=True)
+    assert len(top) == 1 and top[0][0].startswith("raw:")
+
+
+def test_compiled_note_and_unattached_text_of_one_law_are_both_kept(index):
+    compiled, raw = search_mod._get_collections(open_chroma(index / "chroma"))
+    compiled.upsert(ids=["compiled:BOE-A-1994-26003"], documents=["Resumen: fianza en arrendamientos."],
+                    metadatas=[{**LAU, "type": "compiled"}], embeddings=[[1.0, 0.0, 0.0]])
+    raw.upsert(ids=["raw:BOE-A-1994-26003:chunk0"], documents=["Preámbulo sobre la fianza en arrendamientos."],
+               metadatas=[{**LAU, "article_num": "", "article_label": ""}], embeddings=[[1.0, 0.0, 0.0]])
+    keyword.build(raw, index / "bm25", compiled_col=compiled)
+    kinds = {(r["type"], r["article_num"]) for r in search_mod.search("fianza arrendamientos", n_results=20)
+             if r["identifier"] == LAU["identifier"]}
+    assert {("compiled", ""), ("raw", "")} <= kinds
+
+
+def test_leftover_staging_folder_does_not_hide_a_damaged_index(index, monkeypatch, capsys):
+    import os
+    monkeypatch.setattr(keyword, "LOAD_WAIT", 0)
+    stale = index / "bm25.new"
+    stale.mkdir()
+    old = keyword.time.time() - 2 * keyword.STALE_BUILD
+    os.utime(stale, (old, old))
+    for f in (index / "bm25").iterdir():
+        if f.name != keyword.DOCS_FILE:
+            f.unlink()
+    with pytest.raises(keyword.CorruptIndexError):
+        KeywordIndex.load(index / "bm25")
+    assert search_mod.keyword_index() is None

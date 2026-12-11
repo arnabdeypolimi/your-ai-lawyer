@@ -28,6 +28,7 @@ FORMAT_VERSION = 2  # 2: compiled notes are indexed too
 PAGE = 20000
 LOAD_TRIES = 20  # a load that overlaps a rebuild's swap is retried, LOAD_WAIT seconds apart
 LOAD_WAIT = 0.1
+STALE_BUILD = 120  # seconds: an older staging folder is left over from a build that stopped
 META_FIELDS = ("identifier", "article_num", "country", "rank", "status")
 
 _stemmer = Stemmer.Stemmer("spanish")
@@ -91,6 +92,14 @@ def build(raw_col, out_dir: Path = BM25_DIR, compiled_col=None) -> int:
     return len(ids)
 
 
+def _building(staging: Path) -> bool:
+    """A build is writing `staging` now; a staging folder older than STALE_BUILD is a leftover."""
+    try:
+        return time.time() - staging.stat().st_mtime < STALE_BUILD
+    except FileNotFoundError:
+        return False
+
+
 def _stamp(path: Path) -> tuple[int, int]:
     st = path.stat()
     return st.st_ino, st.st_mtime_ns
@@ -101,6 +110,7 @@ class KeywordIndex:
         self.retriever = retriever
         self.ids: list[str] = docs["ids"]
         self.meta = {f: docs[f] for f in META_FIELDS}
+        self._raw = np.array([not i.startswith("compiled:") for i in self.ids], dtype=bool)
 
     @classmethod
     def load(cls, path: Path = BM25_DIR) -> "KeywordIndex | None":
@@ -126,7 +136,7 @@ class KeywordIndex:
             except ValueError:  # unreadable docs.json or matrix: a rebuild may be writing it
                 pass
             time.sleep(LOAD_WAIT)
-        if docs_path.exists() and not swapping.exists():
+        if docs_path.exists() and not _building(swapping):
             # Nothing is rebuilding it, so a file is missing or damaged rather than mid-swap.
             raise CorruptIndexError(f"The keyword index in {path} is incomplete or damaged. Rebuild it: "
                                     "uv run python -m src.indexer.embed --keyword-only")
@@ -144,13 +154,19 @@ class KeywordIndex:
             keep &= np.array(self.meta[field]) == value
         return keep.astype(np.float32)
 
-    def query(self, text: str, k: int, where: dict[str, str] | None = None) -> list[tuple[str, float, dict]]:
-        """Top-k (chroma id, BM25 score, metadata) for one query; zero-score documents are left out."""
+    def query(self, text: str, k: int, where: dict[str, str] | None = None,
+              raw_only: bool = False) -> list[tuple[str, float, dict]]:
+        """Top-k (chroma id, BM25 score, metadata) for one query; zero-score documents are left out.
+
+        raw_only leaves compiled notes out before ranking, so they take none of the k places.
+        """
         tokens = tokenize([text])
         if not tokens.vocab:
             return []
         k = min(k, len(self.ids))
         mask = self.mask(where or {})
+        if raw_only:
+            mask = self._raw.astype(np.float32) if mask is None else mask * self._raw
         if mask is not None and not mask.any():
             return []
         docs, scores = self.retriever.retrieve(tokens, k=k, show_progress=False, weight_mask=mask)

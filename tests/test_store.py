@@ -28,3 +28,13 @@ def test_collections_record_the_model_revision_and_reject_another(tmp_path):
     other = client.create_collection("other", metadata={"embedding_model": MODEL_NAME,
                                                         EMBEDDING_CONFIG_KEY: "abc123/512"})
     assert embedding_model(other) == f"{MODEL_NAME}@abc123/512"
+
+
+def test_another_revision_is_still_opened_with_the_multilingual_model(tmp_path):
+    from src.indexer.embedding import MODEL_NAME, E5Embedding
+    from src.store import EMBEDDING_CONFIG_KEY, get_collections
+    client = open_chroma(tmp_path / "chroma")
+    client.create_collection("raw_chunks", embedding_function=E5Embedding(),
+                             metadata={"embedding_model": MODEL_NAME, EMBEDDING_CONFIG_KEY: "abc/512"})
+    _, raw = get_collections(client)
+    assert isinstance(raw._embedding_function, E5Embedding)

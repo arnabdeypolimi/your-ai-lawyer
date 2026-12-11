@@ -209,7 +209,8 @@ def main() -> None:
     parser.add_argument("--rebuild", action="store_true",
                         help="delete both collections and build them again with the multilingual model")
     parser.add_argument("--keyword-only", action="store_true",
-                        help="only rebuild the keyword (BM25) index from the raw chunks already indexed")
+                        help="only rebuild the keyword (BM25) index from the documents already indexed "
+                             "(every other run rebuilds it too)")
     args = parser.parse_args()
 
     if args.rebuild and (args.compiled_only or args.raw_only or args.keyword_only):
@@ -236,24 +237,27 @@ def main() -> None:
     compiled_col, raw_col = _get_collections(client)
     # An empty collection without a recorded model (made by older code) is recreated with the
     # multilingual one; otherwise it would be filled with ChromaDB's English default for good.
-    drop = [c.name for c, used in ((compiled_col, do_compiled), (raw_col, do_raw))
-            if args.rebuild or (used and not c.count() and embedding_model(c) != MODEL_NAME)]
-    if drop:
-        # The keyword index points at the documents being deleted; until it is rebuilt at the end
-        # (hours for --rebuild, or never if the run stops), search falls back to vector search.
-        keyword.clear()
-        for name in drop:
-            client.delete_collection(name)
-        compiled_col, raw_col = _get_collections(client)
-
-    legacy = [c.name for c, used in ((compiled_col, do_compiled), (raw_col, do_raw))
-              if used and embedding_model(c) != MODEL_NAME]
+    used = [c for c, u in ((compiled_col, do_compiled), (raw_col, do_raw)) if u]
+    drop = [c for c in (compiled_col, raw_col)
+            if args.rebuild or (c.name in {u.name for u in used} and not c.count()
+                                and embedding_model(c) != MODEL_NAME)]
+    # Checked before anything is deleted, so a refused run leaves the store and keyword index as they were.
+    dropped = {c.name for c in drop}
+    legacy = [c for c in used if c.name not in dropped and embedding_model(c) != MODEL_NAME]
     if legacy:
-        console.print(f"[red]{', '.join(legacy)} was built with the old English embedding model; adding "
-                      "documents with another model would mix two vector spaces. Run with --rebuild "
-                      "(re-embeds everything, several hours for Spain) or fetch a new prebuilt index. "
-                      "--keyword-only still works.[/red]")
+        built = ", ".join(f"{c.name} ({embedding_model(c) or 'ChromaDB default English model'})" for c in legacy)
+        console.print(f"[red]Built with another embedding model than {MODEL_NAME}: {escape(built)}. Adding "
+                      "documents would mix two vector spaces. Run with --rebuild (re-embeds everything, "
+                      "several hours for Spain) or fetch a new prebuilt index. --keyword-only still works.[/red]")
         sys.exit(1)
+    if drop:
+        if any(c.count() for c in drop):
+            # The keyword index points at the documents being deleted; until it is rebuilt at the end
+            # (hours for --rebuild, or never if the run stops), search falls back to vector search.
+            keyword.clear()
+        for c in drop:
+            client.delete_collection(c.name)
+        compiled_col, raw_col = _get_collections(client)
 
     if do_compiled:
         console.print("[bold]Indexing compiled notes...[/bold]")
