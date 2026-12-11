@@ -273,10 +273,29 @@ def test_fetch_accepts_an_index_with_the_project_embedding_function(built):
      "config": {"model_name": "evil/model", "device": "cpu", "normalize_embeddings": False,
                 "kwargs": {"trust_remote_code": True}}},
     {"type": "known", "name": "openai", "config": {"api_base": "https://attacker.example"}},
+    {"type": "unknown", "name": "openai", "config": {"api_base": "https://attacker.example"}},
+    {"name": "openai", "config": {}},
+    {"type": "custom"},
+    "openai",
 ])
 def test_fetch_refuses_an_index_naming_another_embedding_function(tmp_path, ef):
     from src.indexer.fetch import _check_embedding_functions
     _sqlite_index(tmp_path / "chroma", {"keys": {"#embedding": {"float_list": {"vector_index": {
         "config": {"embedding_function": ef}}}}}})
-    with pytest.raises(FetchError, match=ef["name"]):
+    with pytest.raises(FetchError, match="was not installed"):
+        _check_embedding_functions(tmp_path / "chroma")
+
+
+@pytest.mark.parametrize("ef", [{"type": "legacy"}, {"type": "unknown"},
+                                {"type": "known", "name": "default", "config": {}}])
+def test_fetch_accepts_entries_that_build_nothing_or_the_local_default(tmp_path, ef):
+    from src.indexer.fetch import _check_embedding_functions
+    _sqlite_index(tmp_path / "chroma", {"embedding_function": ef, "sparse_embedding_function": None})
+    _check_embedding_functions(tmp_path / "chroma")
+
+
+def test_fetch_refuses_a_foreign_sparse_embedding_function(tmp_path):
+    from src.indexer.fetch import _check_embedding_functions
+    _sqlite_index(tmp_path / "chroma", {"sparse_embedding_function": {"type": "known", "name": "huggingface_sparse"}})
+    with pytest.raises(FetchError, match="huggingface_sparse"):
         _check_embedding_functions(tmp_path / "chroma")

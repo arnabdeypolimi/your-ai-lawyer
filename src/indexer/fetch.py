@@ -196,17 +196,33 @@ def _unpack(paths: list[Path], staging: Path) -> None:
 
 
 def _embedding_functions(value) -> list[dict]:
-    """Every "embedding_function" entry in a parsed collection config, however deeply nested."""
+    """Every embedding-function entry ("embedding_function", "sparse_embedding_function", ...) in a
+    parsed collection config, however deeply nested; a non-dict entry is returned as is, to be refused."""
     found = []
     if isinstance(value, dict):
         for key, item in value.items():
-            if key == "embedding_function" and isinstance(item, dict):
+            if key.endswith("embedding_function") and item is not None:
                 found.append(item)
             found.extend(_embedding_functions(item))
     elif isinstance(value, list):
         for item in value:
             found.extend(_embedding_functions(item))
     return found
+
+
+def _allowed_embedding_function(ef) -> bool:
+    """Fail closed: only our model, ChromaDB's local default, or an entry that names no function.
+
+    ChromaDB builds the named function for every type except "legacy" (some code paths ignore the
+    type), so any entry with a name must name an allowed function. Both allowed ones ignore their
+    stored config, so it needs no check.
+    """
+    from src.indexer.embedding import MODEL_NAME
+    if not isinstance(ef, dict):
+        return False
+    if "name" in ef:
+        return ef["name"] in (MODEL_NAME, "default")
+    return ef.get("type") in ("legacy", "unknown")
 
 
 def _check_embedding_functions(chroma_dir: Path) -> None:
@@ -237,11 +253,10 @@ def _check_embedding_functions(chroma_dir: Path) -> None:
             except ValueError:
                 raise FetchError(f"Collection {name} in the archive has an unreadable config. Nothing was changed.")
             for ef in _embedding_functions(parsed):
-                # "default" is ChromaDB's own local ONNX model (older indexes); anything else could
-                # load remote code or call a remote service.
-                if ef.get("type") == "known" and ef.get("name") not in (MODEL_NAME, "default"):
+                if not _allowed_embedding_function(ef):
+                    shown = ef.get("name") if isinstance(ef, dict) else ef
                     raise FetchError(f"Collection {name} in the archive uses the embedding function "
-                                     f"{ef.get('name')!r}, not {MODEL_NAME}. It was not installed. Nothing was changed.")
+                                     f"{shown!r}, not {MODEL_NAME}. It was not installed. Nothing was changed.")
 
 
 def _merge_missing(src: Path, dest: Path) -> tuple[int, int]:
