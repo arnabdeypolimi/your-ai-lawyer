@@ -339,3 +339,15 @@ def test_fetch_refuses_journal_files(tmp_path):
     (tmp_path / "chroma" / "chroma.sqlite3-wal").write_bytes(b"x")
     with pytest.raises(FetchError, match="journal"):
         _check_embedding_functions(tmp_path / "chroma")
+
+
+@pytest.mark.parametrize("sql", [
+    'CREATE VIRTUAL TABLE "a"USING/**/rtree(x USING fts5(y))',
+    "CREATE VIRTUAL TABLE other USING fts5(x)",
+    "CREATE VIRTUAL TABLE embedding_fulltext_search USING rtree(id, a, b)",
+])
+def test_only_chromas_own_fts5_table_is_allowed(sql):
+    from src.indexer.fetch import _plain_schema_object
+    assert not _plain_schema_object("table", "x", sql)
+    assert _plain_schema_object("table", "embedding_fulltext_search",
+                                "CREATE VIRTUAL TABLE embedding_fulltext_search USING fts5(string_value, tokenize='trigram')")

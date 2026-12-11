@@ -227,7 +227,9 @@ def _allowed_embedding_function(ef) -> bool:
 
 
 _TABLE_SQL = re.compile(r"CREATE\s+TABLE\s", re.IGNORECASE)
-_FTS_SQL = re.compile(r"CREATE\s+VIRTUAL\s+TABLE\s+\S+\s+USING\s+fts5\s*\(", re.IGNORECASE)
+# The one virtual table ChromaDB creates, matched exactly: a free-form name pattern could swallow a
+# different module ('"a"USING/**/evil(x USING fts5(').
+_FTS_SQL = re.compile(r"CREATE VIRTUAL TABLE embedding_fulltext_search USING fts5\(")
 _INDEX_SQL = re.compile(r"CREATE\s+(UNIQUE\s+)?INDEX\s", re.IGNORECASE)
 
 
