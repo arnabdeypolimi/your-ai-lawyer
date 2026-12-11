@@ -245,6 +245,42 @@ def _plain_schema_object(kind: str, name: str, sql: str | None) -> bool:
     return False
 
 
+# Pickle opcodes that only build plain data (dicts, lists, tuples, strings, numbers, bytes). Anything
+# else can import and call code when unpickled (GLOBAL, STACK_GLOBAL, REDUCE, BUILD, INST, OBJ, ...).
+_DATA_OPCODES = frozenset({
+    "PROTO", "FRAME", "STOP", "MARK", "POP", "POP_MARK", "DUP",
+    "NONE", "NEWTRUE", "NEWFALSE", "INT", "BININT", "BININT1", "BININT2", "LONG", "LONG1", "LONG4",
+    "FLOAT", "BINFLOAT", "STRING", "BINSTRING", "SHORT_BINSTRING", "UNICODE", "BINUNICODE",
+    "SHORT_BINUNICODE", "BINUNICODE8", "BINBYTES", "SHORT_BINBYTES", "BINBYTES8", "BYTEARRAY8",
+    "EMPTY_DICT", "DICT", "SETITEM", "SETITEMS", "EMPTY_LIST", "LIST", "APPEND", "APPENDS",
+    "EMPTY_TUPLE", "TUPLE", "TUPLE1", "TUPLE2", "TUPLE3", "EMPTY_SET", "ADDITEMS", "FROZENSET",
+    "PUT", "BINPUT", "LONG_BINPUT", "MEMOIZE", "GET", "BINGET", "LONG_BINGET",
+})
+
+
+def _check_pickles(chroma_dir: Path) -> None:
+    """Refuse pickle files that do more than build plain data.
+
+    Each vector segment has an index_metadata.pickle. ChromaDB's Rust backend reads it as data, but
+    its Python segment code still has a pickle.load path, which would run code from a crafted file.
+    The files ChromaDB writes hold only dicts of strings and ints, so anything else is refused.
+    """
+    import pickletools
+    for path in chroma_dir.rglob("*"):
+        if not path.is_file() or not path.name.lower().endswith(".pickle"):
+            continue
+        try:
+            for opcode, _, _ in pickletools.genops(path.read_bytes()):
+                if opcode.name not in _DATA_OPCODES:
+                    raise FetchError(f"{path.name} in the archive's index can run code when loaded "
+                                     f"(pickle opcode {opcode.name}). It was not installed. Nothing was changed.")
+        except FetchError:
+            raise
+        except Exception as exc:
+            raise FetchError(f"{path.name} in the archive's index is not a readable pickle ({exc}). "
+                             "It was not installed. Nothing was changed.")
+
+
 def _check_embedding_functions(chroma_dir: Path) -> None:
     """Refuse an index whose collections record an embedding function other than the project's.
 
@@ -258,13 +294,16 @@ def _check_embedding_functions(chroma_dir: Path) -> None:
     db = chroma_dir / "chroma.sqlite3"
     if not db.is_file():
         raise FetchError("The archive's data/chroma has no chroma.sqlite3. Nothing was changed.")
-    # A write-ahead log is applied when ChromaDB opens the database, so the checked content could
-    # differ from what it uses. A packed index is closed and never has one.
-    if any(chroma_dir.glob("chroma.sqlite3-*")):
-        raise FetchError("The archive's index ships SQLite journal files (chroma.sqlite3-wal/-shm). "
-                         "It was not installed. Nothing was changed.")
+    # Only chroma.sqlite3 and segment folders at the top. A write-ahead log (chroma.sqlite3-wal/-shm)
+    # is applied when ChromaDB opens the database, so the checked content could differ from what it
+    # uses; names are compared ignoring case, as macOS file systems do. A packed index has none.
+    extra = [p.name for p in chroma_dir.iterdir() if not p.is_dir() and p.name.lower() != "chroma.sqlite3"]
+    if extra:
+        raise FetchError(f"The archive's index has unexpected files ({', '.join(extra[:5])}), such as SQLite "
+                         "journal files. It was not installed. Nothing was changed.")
+    _check_pickles(chroma_dir)
     try:
-        con = sqlite3.connect(f"file:{db}?mode=ro", uri=True)
+        con = sqlite3.connect(db.resolve().as_uri() + "?mode=ro", uri=True)  # as_uri escapes #, ? and %
         try:
             # Only plain tables and indexes, as ChromaDB creates. A trigger fires when ChromaDB later
             # writes to its own database and could rewrite a config after this check; a view could show
@@ -276,6 +315,9 @@ def _check_embedding_functions(chroma_dir: Path) -> None:
                 raise FetchError(f"The archive's index contains SQLite objects ChromaDB does not create "
                                  f"({', '.join(odd[:5])}). It was not installed. Nothing was changed.")
             rows = con.execute("SELECT name, config_json_str, schema_str FROM collections").fetchall()
+            # Not read for embedding functions by ChromaDB 1.5, but checked too in case a later version does.
+            rows += [("embeddings_queue_config", raw, None) for (raw,) in
+                     con.execute("SELECT config_json_str FROM embeddings_queue_config").fetchall()]
         finally:
             con.close()
     except sqlite3.Error as exc:
@@ -284,9 +326,10 @@ def _check_embedding_functions(chroma_dir: Path) -> None:
         for raw in configs:
             try:
                 parsed = json.loads(raw) if raw else {}
-            except ValueError:
+                found = _embedding_functions(parsed)
+            except (ValueError, RecursionError):
                 raise FetchError(f"Collection {name} in the archive has an unreadable config. Nothing was changed.")
-            for ef in _embedding_functions(parsed):
+            for ef in found:
                 if not _allowed_embedding_function(ef):
                     shown = ef.get("name") if isinstance(ef, dict) else ef
                     raise FetchError(f"Collection {name} in the archive uses the embedding function "

@@ -257,15 +257,23 @@ def _sqlite_index(chroma_dir, schema: dict):
     chroma_dir.mkdir(parents=True)
     con = sqlite3.connect(chroma_dir / "chroma.sqlite3")
     con.execute("CREATE TABLE collections (id TEXT, name TEXT, config_json_str TEXT, schema_str TEXT)")
+    if schema is not None:
+        con.execute("CREATE TABLE IF NOT EXISTS embeddings_queue_config (id INTEGER PRIMARY KEY, config_json_str TEXT)")
     con.execute("INSERT INTO collections VALUES ('1', 'raw_chunks', '{}', ?)", (json.dumps(schema),))
     con.commit()
     con.close()
 
 
-def test_fetch_accepts_an_index_with_the_project_embedding_function(built):
+def test_fetch_accepts_an_index_with_the_project_embedding_function(tmp_path):
     from src.indexer.fetch import _check_embedding_functions
-    path, _ = built
-    _check_embedding_functions(path.parents[1] / "src" / "data" / "chroma")
+    from src.store import get_collections
+    _, raw = get_collections(open_chroma(tmp_path / "chroma"))
+    raw.add(ids=["a"], documents=["fianza"], embeddings=[[0.0] * 384])
+    _check_embedding_functions(tmp_path / "chroma")
+    import sqlite3
+    schema = sqlite3.connect(tmp_path / "chroma" / "chroma.sqlite3").execute(
+        "SELECT schema_str FROM collections WHERE name = 'raw_chunks'").fetchone()[0]
+    assert f'"name": "{MODEL_NAME}"' in schema or f'"name":"{MODEL_NAME}"' in schema  # the allowed path ran
 
 
 @pytest.mark.parametrize("ef", [
@@ -333,11 +341,61 @@ def test_fetch_refuses_a_trigger_disguised_with_another_type_label(tmp_path):
         _check_embedding_functions(tmp_path / "chroma")
 
 
-def test_fetch_refuses_journal_files(tmp_path):
+@pytest.mark.parametrize("name", ["chroma.sqlite3-wal", "CHROMA.SQLITE3-WAL", "chroma.sqlite3-shm"])
+def test_fetch_refuses_journal_files(tmp_path, name):
     from src.indexer.fetch import _check_embedding_functions
     _sqlite_index(tmp_path / "chroma", {"embedding_function": {"type": "legacy"}})
-    (tmp_path / "chroma" / "chroma.sqlite3-wal").write_bytes(b"x")
+    (tmp_path / "chroma" / name).write_bytes(b"x")
     with pytest.raises(FetchError, match="journal"):
+        _check_embedding_functions(tmp_path / "chroma")
+
+
+def test_fetch_reads_an_index_under_a_path_with_uri_characters(tmp_path):
+    from src.indexer.fetch import _check_embedding_functions
+    chroma = tmp_path / "Projects #2 ?%41" / "chroma"
+    _sqlite_index(chroma, {"embedding_function": {"type": "legacy"}})
+    _check_embedding_functions(chroma)
+
+
+def test_fetch_accepts_data_only_pickles_and_refuses_code(tmp_path):
+    import pickle
+    from src.indexer.fetch import _check_embedding_functions
+
+    class Boom:
+        def __reduce__(self):
+            return (print, ("pwned",))
+    _sqlite_index(tmp_path / "chroma", {"embedding_function": {"type": "legacy"}})
+    seg = tmp_path / "chroma" / "seg"
+    seg.mkdir()
+    (seg / "index_metadata.pickle").write_bytes(pickle.dumps({"id_to_label": {"a": 1}, "max": None}, 1))
+    _check_embedding_functions(tmp_path / "chroma")
+    (seg / "index_metadata.pickle").write_bytes(pickle.dumps({"x": Boom()}))
+    with pytest.raises(FetchError, match="can run code"):
+        _check_embedding_functions(tmp_path / "chroma")
+
+
+def test_fetch_refuses_a_deeply_nested_config_cleanly(tmp_path):
+    from src.indexer.fetch import _check_embedding_functions
+    _sqlite_index(tmp_path / "chroma", {})
+    import sqlite3
+    con = sqlite3.connect(tmp_path / "chroma" / "chroma.sqlite3")
+    con.execute("UPDATE collections SET schema_str = ?", ("[" * 200000 + "]" * 200000,))
+    con.commit()
+    con.close()
+    with pytest.raises(FetchError, match="unreadable config"):
+        _check_embedding_functions(tmp_path / "chroma")
+
+
+def test_fetch_checks_the_queue_config_too(tmp_path):
+    import sqlite3
+    from src.indexer.fetch import _check_embedding_functions
+    _sqlite_index(tmp_path / "chroma", {})
+    con = sqlite3.connect(tmp_path / "chroma" / "chroma.sqlite3")
+    con.execute("INSERT INTO embeddings_queue_config VALUES (1, ?)",
+                (json.dumps({"embedding_function": {"type": "known", "name": "openai"}}),))
+    con.commit()
+    con.close()
+    with pytest.raises(FetchError, match="openai"):
         _check_embedding_functions(tmp_path / "chroma")
 
 
