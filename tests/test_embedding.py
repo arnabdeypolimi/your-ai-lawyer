@@ -63,7 +63,8 @@ def run_index(tmp_path, monkeypatch):
     monkeypatch.setattr(E5Embedding, "_load", lambda self: calls.append("load"))
     monkeypatch.setattr(embed, "index_compiled", lambda col, country: calls.append("compiled") or 0)
     monkeypatch.setattr(embed, "index_raw_chunks", lambda col, country: calls.append("raw") or 0)
-    monkeypatch.setattr(embed.keyword, "build", lambda col: calls.append("keyword") or 0)
+    monkeypatch.setattr(embed.keyword, "build", lambda col, compiled_col=None: calls.append("keyword") or 0)
+    monkeypatch.setattr(embed.keyword, "clear", lambda: calls.append("clear"))
 
     def run(*args):
         monkeypatch.setattr("sys.argv", ["embed", *args])
@@ -84,7 +85,7 @@ def test_rebuild_refuses_a_partial_scope_and_deletes_nothing(tmp_path, run_index
 
 def test_empty_collection_from_older_code_is_recreated_with_the_multilingual_model(tmp_path, run_index):
     open_chroma(tmp_path / "chroma").create_collection("raw_chunks", metadata={"hnsw:space": "cosine"})
-    assert run_index("--raw-only") == ["load", "raw", "keyword"]
+    assert run_index("--raw-only") == ["load", "clear", "raw", "keyword"]
     _, raw = get_collections(open_chroma(tmp_path / "chroma"))
     assert embedding_model(raw) == MODEL_NAME
 
@@ -102,6 +103,14 @@ def test_model_load_failure_stops_the_run_before_indexing(tmp_path, run_index, m
 
 def test_keyword_only_does_not_load_the_model(run_index):
     assert run_index("--keyword-only") == ["keyword"]
+
+
+def test_compiled_only_rebuilds_the_keyword_index(run_index):
+    assert run_index("--compiled-only") == ["load", "compiled", "keyword"]
+
+
+def test_rebuild_removes_the_keyword_index_before_deleting_the_collections(run_index):
+    assert run_index("--rebuild") == ["load", "clear", "compiled", "raw", "keyword"]
 
 
 def test_rebuild_keeps_the_index_when_the_model_cannot_load(tmp_path, run_index, monkeypatch):

@@ -19,6 +19,14 @@ def open_chroma(path: Path | str) -> chromadb.ClientAPI:
 
 COLLECTIONS = ("compiled", "raw_chunks")
 EMBEDDING_MODEL_KEY = "embedding_model"
+# The model's pinned revision and token limit: vectors from another revision or truncation are in a
+# different space. Collections made before this key existed (the v0.5.0 index) used the current ones.
+EMBEDDING_CONFIG_KEY = "embedding_config"
+
+
+def _embedding_config() -> str:
+    from src.indexer.embedding import MAX_TOKENS, REVISION
+    return f"{REVISION}/{MAX_TOKENS}"
 
 
 def get_collections(client: chromadb.ClientAPI):
@@ -43,10 +51,20 @@ def get_collections(client: chromadb.ClientAPI):
         except NotFoundError:
             out.append(client.create_collection(
                 name, embedding_function=E5Embedding(),
-                metadata={"hnsw:space": "cosine", EMBEDDING_MODEL_KEY: MODEL_NAME}))
+                metadata={"hnsw:space": "cosine", EMBEDDING_MODEL_KEY: MODEL_NAME,
+                          EMBEDDING_CONFIG_KEY: _embedding_config()}))
     return tuple(out)
 
 
 def embedding_model(collection) -> str:
-    """The `embedding_model` a collection was created with; "" for one built with ChromaDB's default."""
-    return (collection.metadata or {}).get(EMBEDDING_MODEL_KEY, "")
+    """The `embedding_model` a collection was created with; "" for one built with ChromaDB's default.
+
+    A collection built with another revision or token limit of the model gets "<model>@<config>", so
+    every check against MODEL_NAME treats it like a collection from another model.
+    """
+    meta = collection.metadata or {}
+    model = meta.get(EMBEDDING_MODEL_KEY, "")
+    config = meta.get(EMBEDDING_CONFIG_KEY)
+    if model and config is not None and config != _embedding_config():
+        return f"{model}@{config}"
+    return model

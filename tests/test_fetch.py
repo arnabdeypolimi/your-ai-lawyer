@@ -13,6 +13,14 @@ from src.indexer.embedding import MODEL_NAME
 from src.store import open_chroma
 
 E5 = {"embedding_model": MODEL_NAME}
+BOTH_E5 = {"compiled": MODEL_NAME, "raw_chunks": MODEL_NAME}
+
+
+def make_store(chroma_dir):
+    """Both collections, recorded as built with the multilingual model; returns raw_chunks."""
+    client = open_chroma(chroma_dir)
+    client.get_or_create_collection("compiled", metadata=E5)
+    return client.get_or_create_collection("raw_chunks", metadata=E5)
 
 spec = importlib.util.spec_from_file_location("pack_index", Path(__file__).parents[1] / "scripts" / "pack_index.py")
 pack_index = importlib.util.module_from_spec(spec)
@@ -22,8 +30,7 @@ spec.loader.exec_module(pack_index)
 @pytest.fixture
 def built(tmp_path):
     src = tmp_path / "src"
-    client = open_chroma(src / "data" / "chroma")
-    client.get_or_create_collection("raw_chunks", metadata=E5).add(
+    make_store(src / "data" / "chroma").add(
         ids=["a"], documents=["fianza"], embeddings=[[0.1, 0.2]])
     (src / "knowledge" / "laws").mkdir(parents=True)
     (src / "knowledge" / "laws" / "note.md").write_text("# Note\n")
@@ -36,7 +43,7 @@ def test_pack_writes_manifest_and_parts(built):
     assert len(manifest["parts"]) > 1
     assert all((path.parent / p["file"]).stat().st_size <= 4096 for p in manifest["parts"])
     assert not (path.parent / "index-es.tar.gz").exists()
-    assert manifest["collections"] == {"raw_chunks": 1}
+    assert manifest["collections"] == {"compiled": 0, "raw_chunks": 1}
 
 
 def test_fetch_round_trip(built, tmp_path):
@@ -72,7 +79,7 @@ def test_fetch_keeps_existing_notes(built, tmp_path):
 
 def test_pack_leaves_out_obsidian_workspace(tmp_path):
     src = tmp_path / "src"
-    open_chroma(src / "data" / "chroma").get_or_create_collection("raw_chunks", metadata=E5)
+    make_store(src / "data" / "chroma")
     (src / "knowledge" / ".obsidian").mkdir(parents=True)
     (src / "knowledge" / ".obsidian" / "workspace.json").write_text("{}")
     (src / "knowledge" / ".obsidian" / "app.json").write_text("{}")
@@ -120,14 +127,14 @@ def test_fetch_rejects_paths_outside_index(tmp_path):
     digest = hashlib.sha256(data).hexdigest()
     manifest = tmp_path / "evil.json"
     manifest.write_text(json.dumps({"sha256": digest, "parts": [{"file": part.name, "bytes": len(data), "sha256": digest}],
-                                    "embedding_models": {"raw_chunks": MODEL_NAME}}))
+                                    "embedding_models": BOTH_E5}))
     with pytest.raises(FetchError, match="Unexpected path"):
         fetch(str(manifest), root=tmp_path / "clone")
 
 
 def test_fetch_adds_tracker_entries_for_new_laws_only(tmp_path):
     src = tmp_path / "src"
-    open_chroma(src / "data" / "chroma").get_or_create_collection("raw_chunks", metadata=E5)
+    make_store(src / "data" / "chroma")
     (src / "knowledge" / "laws").mkdir(parents=True)
     (src / "data" / "index.json").write_text(json.dumps({"A": {"status": "compiled"}, "B": {"status": "compiled"}}))
     path, _ = pack_index.pack(src, tmp_path / "dist", "index-es")
@@ -204,7 +211,11 @@ def test_failed_swap_adds_no_notes(built, tmp_path, monkeypatch):
 
 def test_failed_keyword_build_after_fetch_exits_with_a_clear_error(tmp_path, monkeypatch, capsys):
     from src.indexer import fetch as fetch_mod
-    open_chroma(tmp_path / "chroma").get_or_create_collection("compiled")  # no raw_chunks collection
+    from src.indexer import keyword
+
+    def broken(*a, **k):
+        raise OSError("disk full")
+    monkeypatch.setattr(keyword, "build", broken)
     monkeypatch.setattr(fetch_mod, "fetch", lambda url, force: tmp_path / "chroma")
     monkeypatch.setattr("sys.argv", ["fetch"])
     with pytest.raises(SystemExit) as exc:
@@ -214,10 +225,11 @@ def test_failed_keyword_build_after_fetch_exits_with_a_clear_error(tmp_path, mon
 
 
 def test_pack_records_embedding_models(built):
-    assert built[1]["embedding_models"] == {"raw_chunks": MODEL_NAME}
+    assert built[1]["embedding_models"] == BOTH_E5
 
 
-@pytest.mark.parametrize("models", [None, {"raw_chunks": ""}])
+@pytest.mark.parametrize("models", [None, {"raw_chunks": ""}, {"raw_chunks": MODEL_NAME},
+                                    {"raw_chunks": MODEL_NAME, "compiled": ""}])
 def test_fetch_refuses_an_index_built_with_another_model_before_downloading(built, tmp_path, models):
     path, manifest = built
     manifest = {k: v for k, v in manifest.items() if k != "embedding_models"}
@@ -226,5 +238,15 @@ def test_fetch_refuses_an_index_built_with_another_model_before_downloading(buil
     path.write_text(json.dumps(manifest))
     for p in manifest["parts"]:
         (path.parent / p["file"]).unlink()  # nothing may be downloaded
-    with pytest.raises(FetchError, match="older embedding model"):
+    with pytest.raises(FetchError, match="another embedding model"):
         fetch(str(path), root=tmp_path / "clone")
+
+
+def test_fetch_removes_the_keyword_index_of_the_replaced_index(built, tmp_path):
+    path, _ = built
+    dest = tmp_path / "clone"
+    make_store(dest / "data" / "chroma")
+    (dest / "data" / "bm25").mkdir()
+    (dest / "data" / "bm25" / "docs.json").write_text("{}")
+    fetch(str(path), root=dest, force=True)
+    assert not (dest / "data" / "bm25").exists()

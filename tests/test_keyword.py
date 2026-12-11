@@ -188,3 +188,30 @@ def test_load_waits_out_the_gap_between_renames(index, monkeypatch):
     monkeypatch.setattr(keyword, "LOAD_WAIT", 0)
     monkeypatch.setattr(keyword.time, "sleep", lambda s: (index / "bm25.new").rename(index / "bm25"))
     assert len(KeywordIndex.load(index / "bm25")) == len(DOCS)
+
+
+def test_compiled_notes_are_found_by_keyword_search(index):
+    compiled, raw = search_mod._get_collections(open_chroma(index / "chroma"))
+    compiled.upsert(ids=["compiled:BOE-A-1994-26003"], documents=["Resumen: fianza obligatoria en los arrendamientos."],
+                    metadatas=[{**LAU, "type": "compiled"}], embeddings=[[1.0, 0.0, 0.0]])
+    assert keyword.build(raw, index / "bm25", compiled_col=compiled) == len(DOCS) + 1
+    # Found even though DENSE_WEIGHTS gives the compiled vectors no weight in this fixture.
+    results = search_mod.search("fianza arrendamientos", n_results=10)
+    assert any(r["type"] == "compiled" and r["identifier"] == LAU["identifier"] for r in results)
+    assert all(r["type"] == "raw" for r in search_mod.search("fianza arrendamientos", n_results=10, raw=True))
+
+
+def test_damaged_index_falls_back_to_vector_search_with_a_hint(index, monkeypatch, capsys):
+    monkeypatch.setattr(keyword, "LOAD_WAIT", 0)
+    for f in (index / "bm25").iterdir():
+        if f.name != keyword.DOCS_FILE:
+            f.unlink()
+    with pytest.raises(keyword.CorruptIndexError):
+        KeywordIndex.load(index / "bm25")
+    assert search_mod.keyword_index() is None
+    assert "--keyword-only" in capsys.readouterr().out
+
+
+def test_clear_removes_the_index(index):
+    keyword.clear(index / "bm25")
+    assert KeywordIndex.load(index / "bm25") is None

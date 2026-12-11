@@ -220,7 +220,7 @@ def main() -> None:
 
     do_compiled = not (args.raw_only or args.keyword_only)
     do_raw = not (args.compiled_only or args.keyword_only)
-    do_keyword = do_raw or args.keyword_only
+    do_keyword = True  # the keyword index holds both collections, so every run rebuilds it
 
     if do_compiled or do_raw:
         # Load the model before anything is deleted or indexed: a failed download must not cost the
@@ -239,6 +239,9 @@ def main() -> None:
     drop = [c.name for c, used in ((compiled_col, do_compiled), (raw_col, do_raw))
             if args.rebuild or (used and not c.count() and embedding_model(c) != MODEL_NAME)]
     if drop:
+        # The keyword index points at the documents being deleted; until it is rebuilt at the end
+        # (hours for --rebuild, or never if the run stops), search falls back to vector search.
+        keyword.clear()
         for name in drop:
             client.delete_collection(name)
         compiled_col, raw_col = _get_collections(client)
@@ -264,7 +267,7 @@ def main() -> None:
 
     if do_keyword:
         console.print("[bold]Building keyword index...[/bold]")
-        n = keyword.build(raw_col)
+        n = keyword.build(raw_col, compiled_col=compiled_col)
         console.print(f"  Keyword index: {n} docs")
 
     console.print("\n[green]Index complete.[/green]")
