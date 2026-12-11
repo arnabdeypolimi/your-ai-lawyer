@@ -19,6 +19,14 @@ def open_chroma(path: Path | str) -> chromadb.ClientAPI:
 
 COLLECTIONS = ("compiled", "raw_chunks")
 EMBEDDING_MODEL_KEY = "embedding_model"
+# The model's pinned revision and token limit: vectors from another revision or truncation are in a
+# different space. Collections made before this key existed (the v0.5.0 index) used the current ones.
+EMBEDDING_CONFIG_KEY = "embedding_config"
+
+
+def _embedding_config() -> str:
+    from src.indexer.embedding import MAX_TOKENS, REVISION
+    return f"{REVISION}/{MAX_TOKENS}"
 
 
 def get_collections(client: chromadb.ClientAPI):
@@ -37,16 +45,33 @@ def get_collections(client: chromadb.ClientAPI):
     for name in COLLECTIONS:
         try:
             col = client.get_collection(name)
-            if embedding_model(col) == MODEL_NAME:
+            # Attach E5 whenever its vectors are E5, even from another revision: a query must be embedded
+            # by the same model family, never by ChromaDB's English default. Whether the collection may
+            # be added to or weighted is decided by embedding_model(), which marks another revision.
+            if recorded_model(col) == MODEL_NAME:
                 col = client.get_collection(name, embedding_function=E5Embedding())
             out.append(col)
         except NotFoundError:
             out.append(client.create_collection(
                 name, embedding_function=E5Embedding(),
-                metadata={"hnsw:space": "cosine", EMBEDDING_MODEL_KEY: MODEL_NAME}))
+                metadata={"hnsw:space": "cosine", EMBEDDING_MODEL_KEY: MODEL_NAME,
+                          EMBEDDING_CONFIG_KEY: _embedding_config()}))
     return tuple(out)
 
 
-def embedding_model(collection) -> str:
-    """The `embedding_model` a collection was created with; "" for one built with ChromaDB's default."""
+def recorded_model(collection) -> str:
+    """The model name in the collection's metadata, ignoring revision; "" for ChromaDB's default."""
     return (collection.metadata or {}).get(EMBEDDING_MODEL_KEY, "")
+
+
+def embedding_model(collection) -> str:
+    """The `embedding_model` a collection was created with; "" for one built with ChromaDB's default.
+
+    A collection built with another revision or token limit of the model gets "<model>@<config>", so
+    every check against MODEL_NAME treats it like a collection from another model.
+    """
+    model = recorded_model(collection)
+    config = (collection.metadata or {}).get(EMBEDDING_CONFIG_KEY)
+    if model and config is not None and config != _embedding_config():
+        return f"{model}@{config}"
+    return model

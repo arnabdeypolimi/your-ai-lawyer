@@ -81,7 +81,12 @@ def keyword_index():
         return None
     stamp = (st.st_ino, st.st_mtime_ns)
     if _keyword_index is None or _keyword_index[:2] != (docs, stamp):
-        _keyword_index = (docs, stamp, KeywordIndex.load(BM25_DIR))
+        try:
+            loaded = KeywordIndex.load(BM25_DIR)
+        except RuntimeError as exc:  # CorruptIndexError, or a load that kept overlapping a rebuild
+            console.print(f"[yellow]{escape(str(exc))} Searching by vectors only.[/yellow]")
+            loaded = None
+        _keyword_index = (docs, stamp, loaded)
     return _keyword_index[2]
 
 
@@ -155,12 +160,15 @@ def search(
         vector_hits(raw_col, "raw", 1.0)
     else:
         vector_hits(raw_col, "raw", dense_weight(raw_col))
-        hits = keywords.query(query, pool, filters)
-        missing = [doc_id for doc_id, _, _ in hits if doc_id not in found]
-        if missing:
-            got = raw_col.get(ids=missing, include=["documents", "metadatas"])
-            for doc_id, doc, meta in zip(got["ids"], got["documents"], got["metadatas"]):
-                found[doc_id] = ("raw", doc, meta)
+        # The keyword index holds compiled notes too (ids "compiled:..."); --raw leaves them out.
+        hits = keywords.query(query, pool, filters, raw_only=raw)
+        for kind, col in (("compiled", compiled_col), ("raw", raw_col)):
+            missing = [doc_id for doc_id, _, _ in hits
+                       if doc_id not in found and doc_id.startswith("compiled:") == (kind == "compiled")]
+            if missing:
+                got = col.get(ids=missing, include=["documents", "metadatas"])
+                for doc_id, doc, meta in zip(got["ids"], got["documents"], got["metadatas"]):
+                    found[doc_id] = (kind, doc, meta)
         rankings.append(([doc_id for doc_id, _, _ in hits if doc_id in found], 1.0))
 
     fused = fuse(rankings)
@@ -169,10 +177,11 @@ def search(
         for doc_id, score in fused.items()
     ]
 
-    # Best first, one entry per law and article.
+    # Best first, one entry per law and article (a compiled note and its law's text outside any
+    # article are different results).
     seen: dict[str, dict] = {}
     for r in sorted(results, key=lambda x: x["score"], reverse=True):
-        key = f"{r['identifier']}:{r['article_num']}"
+        key = f"{r['type']}:{r['identifier']}:{r['article_num']}"
         if key not in seen:
             seen[key] = r
 

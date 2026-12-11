@@ -179,8 +179,8 @@ It needs the index from the previous step and works on text PDFs only. [Contract
 |---------|-------------|
 | `/setup [<language-code>] [lawyer\|client]` | Pick output language and audience (plain language for non-lawyers) |
 | `/compile <jurisdiction> [--limit N] [--rank R] [--force]` | Compile raw laws into knowledge graph |
-| `/index [--country X] [--compiled-only] [--raw-only]` | Build / update ChromaDB vector index |
-| `/search <query> [--country X] [--rank R] [--n N]` | Keyword + semantic search with ranked results |
+| `/index [--country X] [--compiled-only] [--raw-only] [--keyword-only] [--rebuild]` | Build / update the vector index (ChromaDB, local multilingual embeddings) and the BM25 keyword index |
+| `/search <query> [--country X] [--rank R] [--n N]` | Keyword (BM25) + vector search, merged by rank fusion, over articles and compiled notes |
 | `/qa <question>` | RAG answer with inline citations |
 | `/lint [--jurisdiction X] [--broken-links]` | Health check on knowledge base |
 | `/review-contract <pdf> [--country X] [--force]` | Check a contract PDF against the laws; returns a highlighted copy |
@@ -259,7 +259,7 @@ your-ai-lawyer/
     ├── compiler/             # parser, extractor, batch, tracker, lint
     ├── contract/             # Contract review: extract passages, validate findings, annotate PDF
     ├── indexer/              # ChromaDB embedding pipeline
-    └── query/                # Semantic search
+    └── query/                # Keyword + vector search, rank fusion
 ```
 
 ### Compilation pipeline
@@ -275,10 +275,10 @@ legalize-<country>/
 knowledge/laws/<country>/
   compiled notes with [[wikilinks]]
           │
-          ▼  /index (local ONNX embeddings — no API key)
+          ▼  /index (local multilingual ONNX embeddings — no API key)
           │
-data/chroma/
-  compiled collection + raw_chunks collection
+data/chroma/ + data/bm25/
+  compiled + raw_chunks collections, BM25 keyword index over both
           │
           ▼  /qa or /search
   citations: [BOE-A-XXXX-XXXXX, Art. N]

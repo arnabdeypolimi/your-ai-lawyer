@@ -63,7 +63,8 @@ def run_index(tmp_path, monkeypatch):
     monkeypatch.setattr(E5Embedding, "_load", lambda self: calls.append("load"))
     monkeypatch.setattr(embed, "index_compiled", lambda col, country: calls.append("compiled") or 0)
     monkeypatch.setattr(embed, "index_raw_chunks", lambda col, country: calls.append("raw") or 0)
-    monkeypatch.setattr(embed.keyword, "build", lambda col: calls.append("keyword") or 0)
+    monkeypatch.setattr(embed.keyword, "build", lambda col, compiled_col=None: calls.append("keyword") or 0)
+    monkeypatch.setattr(embed.keyword, "clear", lambda: calls.append("clear"))
 
     def run(*args):
         monkeypatch.setattr("sys.argv", ["embed", *args])
@@ -84,7 +85,7 @@ def test_rebuild_refuses_a_partial_scope_and_deletes_nothing(tmp_path, run_index
 
 def test_empty_collection_from_older_code_is_recreated_with_the_multilingual_model(tmp_path, run_index):
     open_chroma(tmp_path / "chroma").create_collection("raw_chunks", metadata={"hnsw:space": "cosine"})
-    assert run_index("--raw-only") == ["load", "raw", "keyword"]
+    assert run_index("--raw-only") == ["load", "raw", "keyword"]  # nothing deleted, keyword index kept
     _, raw = get_collections(open_chroma(tmp_path / "chroma"))
     assert embedding_model(raw) == MODEL_NAME
 
@@ -102,6 +103,45 @@ def test_model_load_failure_stops_the_run_before_indexing(tmp_path, run_index, m
 
 def test_keyword_only_does_not_load_the_model(run_index):
     assert run_index("--keyword-only") == ["keyword"]
+
+
+def test_compiled_only_rebuilds_the_keyword_index(run_index):
+    assert run_index("--compiled-only") == ["load", "compiled", "keyword"]
+
+
+def test_rebuild_removes_the_keyword_index_before_deleting_the_collections(tmp_path, run_index):
+    _, raw = get_collections(open_chroma(tmp_path / "chroma"))
+    raw.add(ids=["a"], documents=["fianza"], embeddings=[[0.0] * 384])
+    assert run_index("--rebuild") == ["load", "clear", "compiled", "raw", "keyword"]
+
+
+def test_legacy_refusal_deletes_nothing_and_keeps_the_keyword_index(tmp_path, run_index, capsys, monkeypatch):
+    cleared = []
+    monkeypatch.setattr(embed.keyword, "clear", lambda: cleared.append(1))
+    client = open_chroma(tmp_path / "chroma")
+    client.create_collection("compiled", metadata={"hnsw:space": "cosine"})  # empty, legacy
+    client.create_collection("raw_chunks", metadata={"hnsw:space": "cosine"}).add(
+        ids=["a"], documents=["fianza"], embeddings=[[0.0] * 384])  # filled, legacy
+    with pytest.raises(SystemExit):
+        run_index()
+    assert not cleared
+    names = {c.name for c in open_chroma(tmp_path / "chroma").list_collections()}
+    assert names == {"compiled", "raw_chunks"}
+    out = capsys.readouterr().out
+    assert "ChromaDB default English model" in out
+
+
+def test_refusal_names_another_revision_of_the_model(tmp_path, run_index, capsys):
+    from src.store import EMBEDDING_CONFIG_KEY
+    client = open_chroma(tmp_path / "chroma")
+    get_collections(client)
+    client.delete_collection("raw_chunks")
+    client.create_collection("raw_chunks", embedding_function=E5Embedding(),
+                             metadata={"embedding_model": MODEL_NAME, EMBEDDING_CONFIG_KEY: "abc/512"}).add(
+        ids=["a"], documents=["fianza"], embeddings=[[0.0] * 384])
+    with pytest.raises(SystemExit):
+        run_index("--raw-only")
+    assert f"{MODEL_NAME}@abc/512" in capsys.readouterr().out
 
 
 def test_rebuild_keeps_the_index_when_the_model_cannot_load(tmp_path, run_index, monkeypatch):

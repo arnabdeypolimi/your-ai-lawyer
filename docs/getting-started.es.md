@@ -1,7 +1,7 @@
 # Primeros pasos
 
 De cero a una primera respuesta, una revisión de contrato y un cálculo. Unos 10 minutos con el índice
-precompilado; unas 2 horas si construyes el índice tú.
+precompilado; unas 5 horas si construyes el índice tú.
 
 _English version: [getting-started.md](getting-started.md)._
 
@@ -11,7 +11,7 @@ _English version: [getting-started.md](getting-started.md)._
 - [git](https://git-scm.com/downloads) y [uv](https://docs.astral.sh/uv/getting-started/installation/).
 - [Claude Code](https://claude.com/claude-code), con sesión iniciada. No hace falta clave de API: los
   comandos se ejecutan dentro de Claude Code.
-- Unos 8 GB libres para las leyes y el índice completo, y unos 15 GB mientras se descarga el índice
+- Unos 10 GB libres para las leyes y el índice completo, y unos 15 GB mientras se descarga el índice
   precompilado (las partes comprimidas y el índice descomprimido coexisten).
 
 ## Un comando en lugar de los pasos 2 y 3
@@ -53,7 +53,20 @@ lo descomprime en `data/chroma/` y `knowledge/`. Si ya tienes un índice, se det
 uv run python -m src.indexer.embed --country es --raw-only
 ```
 
-Lee cada artículo de cada ley (unos 570.000 fragmentos) y tarda unas dos horas en un portátil.
+Lee cada artículo de cada ley (unos 685.000 fragmentos), los convierte en vectores con un modelo
+multilingüe local (se descarga una vez, unos 470 MB) y construye el índice de palabras clave. Tarda unas
+cinco horas en la CPU de un portátil.
+
+**Si vienes de una versión anterior.** Después de `git pull && uv sync`, reconstruye el índice de
+palabras clave (unos 2 minutos):
+
+```bash
+uv run python -m src.indexer.embed --keyword-only
+```
+
+Un índice anterior a la v0.5.0 usa además el antiguo modelo de vectores solo en inglés, y `/index` se
+niega a ampliarlo. Sustitúyelo por el precompilado (`uv run python -m src.indexer.fetch --force`) o
+recalcúlalo (`uv run python -m src.indexer.embed --rebuild`, unas cinco horas).
 
 ## 4. Abre Claude Code y configúralo
 
@@ -128,5 +141,8 @@ con un abogado para todo lo que importe.
 | `Index not found. Run /index first.` | Paso 3. |
 | `legalize-es/... not found` | `git submodule update --init --recursive` |
 | `Checksum mismatch` al descargar | Repite la descarga; quedó incompleta. |
+| `No keyword index, so results are from vector search only` | `uv run python -m src.indexer.embed --keyword-only` |
+| `The keyword index ... is incomplete or damaged` | `uv run python -m src.indexer.embed --keyword-only` |
+| `... was built with the old English embedding model` | `uv run python -m src.indexer.fetch --force`, o `--rebuild` (paso 3). |
 | `The contract changed since it was read` | Ejecuta `/review-contract` de nuevo. |
 | Un PDF escaneado no da pasajes | Solo funcionan PDF con capa de texto; no hay OCR. |

@@ -46,7 +46,7 @@
 
 <main id="main">
   <div class="wrap doc">
-    <nav class="toc glass" aria-label="Documentation"><a class="body-6" href="#install">Install</a><a class="body-6" href="#index">Build or download the index</a><a class="body-6" href="#setup">Language and audience</a><a class="body-6" href="#ask">Ask a question</a><a class="body-6" href="#review">Review a contract</a><a class="body-6" href="#rules">Lease checks</a><a class="body-6" href="#calc">Calculators</a><a class="body-6" href="#commands">All commands</a><a class="body-6" href="#countries">Add a country</a><a class="body-6" href="#verify">Check an answer</a><a class="body-6" href="#troubleshooting">Troubleshooting</a></nav>
+    <nav class="toc glass" aria-label="Documentation"><a class="body-6" href="#install">Install</a><a class="body-6" href="#index">Build or download the index</a><a class="body-6" href="#setup">Language and audience</a><a class="body-6" href="#ask">Ask a question</a><a class="body-6" href="#review">Review a contract</a><a class="body-6" href="#rules">Lease checks</a><a class="body-6" href="#calc">Calculators</a><a class="body-6" href="#commands">All commands</a><a class="body-6" href="#countries">Add a country</a><a class="body-6" href="#accuracy">How accurate it is</a><a class="body-6" href="#verify">Check an answer</a><a class="body-6" href="#troubleshooting">Troubleshooting</a></nav>
     <article class="doc-body">
       <h1 class="heading-2">Documentation</h1>
       <p class="body-3" style="margin-top:16px">Everything you need to install Your AI Lawyer, get answers cited to the article, review a contract and run the calculators. Commands are typed into Claude Code unless they start with <code>uv</code> or <code>git</code>, which go in a terminal.</p>
@@ -58,7 +58,7 @@
 <p>Or let your own Claude Code do it, step by step, asking before each command:</p>
 <pre><code>claude "Set up Your AI Lawyer for me: clone https://github.com/arnabdeypolimi/your-ai-lawyer into ~/your-ai-lawyer and follow its docs/getting-started.md"</code></pre>
 <h3>Step by step</h3>
-<p>You need macOS or Linux (Windows through WSL), <a href="https://git-scm.com/downloads">git</a>, <a href="https://docs.astral.sh/uv/">uv</a> and <a href="https://claude.com/claude-code">Claude Code</a>, signed in. No API key is needed. Plan for about 8 GB of disk: under 1 GB of Spanish law and about 6 GB of index, and about 15 GB free while a prebuilt index downloads.</p>
+<p>You need macOS or Linux (Windows through WSL), <a href="https://git-scm.com/downloads">git</a>, <a href="https://docs.astral.sh/uv/">uv</a> and <a href="https://claude.com/claude-code">Claude Code</a>, signed in. No API key is needed. Plan for about 10 GB of disk: under 1 GB of Spanish law and about 9 GB of index, and about 15 GB free while a prebuilt index downloads.</p>
 <ol>
 <li>Get the code and install its dependencies:
 <pre><code>git clone https://github.com/arnabdeypolimi/your-ai-lawyer.git
@@ -69,19 +69,23 @@ uv sync</code></pre></li>
 <li>Open Claude Code in the folder:
 <pre><code>claude</code></pre></li>
 </ol><h2 class="heading-5" id="index">Build or download the index</h2>
-<p>The index holds every article of every law, about 570,000 pieces for Spain.</p>
+<p>The index holds every article of every law, about 685,000 pieces for Spain, in two parts: vectors from a local multilingual model (about 470 MB, downloaded once from Hugging Face) and a keyword index. Search merges both.</p>
 <h3>Download a prebuilt index</h3>
 <pre><code>uv run python -m src.indexer.fetch</code></pre>
 <p>It downloads the index from the latest release in parts under 2 GB, checks every SHA-256 checksum, and unpacks it into <code>data/chroma/</code> and <code>knowledge/</code>. An existing index stops it; <code>--force</code> moves the old one to <code>data/chroma.old-&lt;date&gt;</code>. Notes you already have are never overwritten.</p>
 <h3>Build it yourself</h3>
 <pre><code>/index</code></pre>
-<p>Or from a terminal, <code>uv run python -m src.indexer.embed --country es --raw-only</code>. This takes about two hours on a laptop.</p><h2 class="heading-5" id="setup">Language and audience</h2>
+<p>Or from a terminal, <code>uv run python -m src.indexer.embed --country es --raw-only</code>. This takes about five hours on a laptop CPU.</p>
+<h3>Update from an earlier version</h3>
+<p>After <code>git pull &amp;&amp; uv sync</code>, rebuild the keyword index (about 2 minutes):</p>
+<pre><code>uv run python -m src.indexer.embed --keyword-only</code></pre>
+<p>An index built before v0.5.0 also uses the old English-only embedding model, and <code>/index</code> refuses to add to it. Replace it with <code>uv run python -m src.indexer.fetch --force</code>, or re-embed it with <code>uv run python -m src.indexer.embed --rebuild</code> (about five hours).</p><h2 class="heading-5" id="setup">Language and audience</h2>
 <pre><code>/setup es client</code></pre>
 <p>The language code sets the language of answers and compiled notes: <code>en</code>, <code>es</code>, <code>ca</code>, <code>fr</code>, <code>it</code>, <code>de</code> or <code>pt</code>. The audience is <code>lawyer</code> (legal register, citations inline, the default) or <code>client</code> (plain language: what it means, what to do next, when to see a lawyer, sources at the end).</p><h2 class="heading-5" id="ask">Ask a question</h2>
 <pre><code>/qa ¿Cuánto puede pedir el casero de fianza en un alquiler de vivienda?</code></pre>
 <p>Claude searches the index, reads the matching articles and answers with citations such as <code>[BOE-A-1994-26003, Art. 36]</code>. Each source shows its status (in force, repealed) and the date its consolidated text was last updated, with a link to the official text. For a search with no model in the loop:</p>
 <pre><code>/search derecho a la vivienda --country es --n 10</code></pre>
-<p>Write searches in the language of the laws (Spanish for Spain): the local search matches poorly across languages.</p><h2 class="heading-5" id="review">Review a contract</h2>
+<p>Results are listed best first. The score next to each one is a rank-fusion score (about 0.005 to 0.035), not a percentage: compare it only within one list. Write searches in the language of the laws (Spanish for Spain): the keyword index matches Spanish words, and the multilingual vectors only partly make up for a question in another language.</p><h2 class="heading-5" id="review">Review a contract</h2>
 <pre><code>/review-contract ~/Downloads/contrato-alquiler.pdf
 /contract-qa ~/Downloads/contrato-alquiler.pdf ¿Me tienen que devolver la fianza con intereses?</code></pre>
 <p>For <code>&lt;stem&gt;.pdf</code> you get:</p>
@@ -116,8 +120,8 @@ uv sync</code></pre></li>
 <table><thead><tr><th>Command</th><th>What it does</th></tr></thead><tbody>
 <tr><td><code>/setup [lang] [lawyer|client]</code></td><td>Output language and audience</td></tr>
 <tr><td><code>/compile es [--limit N] [--rank R]</code></td><td>Compile laws into Obsidian notes with summaries and concept links</td></tr>
-<tr><td><code>/index [--country X] [--raw-only]</code></td><td>Build or update the search index</td></tr>
-<tr><td><code>/search &lt;query&gt; [--country X]</code></td><td>Semantic search with citations, no model in the loop</td></tr>
+<tr><td><code>/index [--country X] [--raw-only] [--keyword-only] [--rebuild]</code></td><td>Build or update the search index; <code>--keyword-only</code> rebuilds only the keyword index, <code>--rebuild</code> re-embeds everything</td></tr>
+<tr><td><code>/search &lt;query&gt; [--country X]</code></td><td>Keyword and vector search with citations, no model in the loop</td></tr>
 <tr><td><code>/qa &lt;question&gt;</code></td><td>Answer with citations</td></tr>
 <tr><td><code>/review-contract &lt;pdf&gt; [--force]</code></td><td>Check a contract and write a highlighted copy</td></tr>
 <tr><td><code>/contract-qa &lt;pdf&gt; &lt;question&gt;</code></td><td>Follow-up questions about a reviewed contract</td></tr>
@@ -128,7 +132,15 @@ uv sync</code></pre></li>
 <pre><code>git submodule add https://github.com/legalize-dev/legalize-fr.git legalize-fr
 /compile fr --limit 20
 /index --country fr</code></pre>
-<p>Only Spain has been indexed and tested so far. Lease checks and calculators are written for Spanish law and do not apply to other countries.</p><h2 class="heading-5" id="verify">Check an answer</h2>
+<p>Only Spain has been indexed and tested so far. Lease checks and calculators are written for Spanish law and do not apply to other countries.</p><h2 class="heading-5" id="accuracy">How accurate it is</h2>
+<p>Search is measured on 71 Spanish questions whose answer (law and article) is checked against the current text, on the full Spain index (685,216 pieces), with keyword and multilingual vector search combined (v0.5.0) and no model in the loop.</p>
+<table><thead><tr><th>Found in the first</th><th>1 result</th><th>5 results</th><th>10 results</th></tr></thead><tbody>
+<tr><td>Right law</td><td>44%</td><td>72%</td><td>78%</td></tr>
+<tr><td>Right article</td><td>31%</td><td>56%</td><td>66%</td></tr>
+</tbody></table>
+<p>So the right article is in the first ten results for about two questions in three, and first for about one in three. Search is weakest on civil law (right article first 9% of the time): the Código Civil competes with many regional and sectoral laws that use the same words. This is why <code>/qa</code> reads several results before it answers, and why you should open every cited article.</p>
+<p>The lease checks are measured on 32 synthetic leases, 12 of them written blind from the specification: 100% precision (every flag right) and 100% recall (every problem found, 23 of 23).</p>
+<div class="callout"><svg class="icon-svg" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" fill="currentColor"><path d="M224,128a96,96,0,1,1-96-96A96,96,0,0,1,224,128Z" opacity="0.2"/><path d="M128,24A104,104,0,1,0,232,128,104.11,104.11,0,0,0,128,24Zm0,192a88,88,0,1,1,88-88A88.1,88.1,0,0,1,128,216Zm-8-80V80a8,8,0,0,1,16,0v56a8,8,0,0,1-16,0Zm20,36a12,12,0,1,1-12-12A12,12,0,0,1,140,172Z"/></svg><p class="body-6">Limits: no lawyer has reviewed the 71 questions yet, the in-force and rank preference was chosen while looking at them (about +2 points), all test leases are synthetic and the rules were corrected against them, and answers from <code>/qa</code> are not scored yet. Method, per-area scores and how to rerun: <a href="https://github.com/arnabdeypolimi/your-ai-lawyer/blob/main/eval/README.md">eval/README.md</a>.</p></div><h2 class="heading-5" id="verify">Check an answer</h2>
 <ol>
 <li>Open every cited law with its official link and read the article itself. Check it says what the answer says.</li>
 <li>Check the status and last updated date shown with each law. A repealed law or an old consolidated text can be wrong today.</li>
@@ -141,6 +153,8 @@ uv sync</code></pre></li>
 <tr><td><code>Index not found. Run /index first.</code></td><td>Build or download the index</td></tr>
 <tr><td><code>legalize-es/... not found</code></td><td><code>git submodule update --init --recursive</code></td></tr>
 <tr><td><code>Checksum mismatch</code> when fetching</td><td>Run the fetch again; the download was damaged</td></tr>
+<tr><td><code>No keyword index</code>, or <code>The keyword index ... is incomplete or damaged</code></td><td><code>uv run python -m src.indexer.embed --keyword-only</code></td></tr>
+<tr><td><code>... was built with the old English embedding model</code></td><td><code>uv run python -m src.indexer.fetch --force</code>, or <code>--rebuild</code></td></tr>
 <tr><td><code>The contract changed since it was read</code></td><td>Run <code>/review-contract</code> again</td></tr>
 <tr><td>A scanned PDF gives no passages</td><td>Only PDFs with a text layer work</td></tr>
 </tbody></table>
