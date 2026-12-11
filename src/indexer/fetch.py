@@ -22,6 +22,7 @@ Disk space: the parts (the compressed archive) plus the unpacked index, at the s
 import argparse
 import hashlib
 import json
+import re
 import shutil
 import sys
 import tarfile
@@ -195,6 +196,146 @@ def _unpack(paths: list[Path], staging: Path) -> None:
         raise FetchError(f"Could not unpack the archive: {exc}. Nothing was changed.")
 
 
+def _embedding_functions(value) -> list[dict]:
+    """Every embedding-function entry ("embedding_function", "sparse_embedding_function", ...) in a
+    parsed collection config, however deeply nested; a non-dict entry is returned as is, to be refused."""
+    found = []
+    if isinstance(value, dict):
+        for key, item in value.items():
+            if key.endswith("embedding_function") and item is not None:
+                found.append(item)
+            found.extend(_embedding_functions(item))
+    elif isinstance(value, list):
+        for item in value:
+            found.extend(_embedding_functions(item))
+    return found
+
+
+def _allowed_embedding_function(ef) -> bool:
+    """Fail closed: only our model, ChromaDB's local default, or an entry that names no function.
+
+    ChromaDB builds the named function for every type except "legacy" (some code paths ignore the
+    type), so any entry with a name must name an allowed function. Both allowed ones ignore their
+    stored config, so it needs no check.
+    """
+    from src.indexer.embedding import MODEL_NAME
+    if not isinstance(ef, dict):
+        return False
+    if "name" in ef:
+        return ef["name"] in (MODEL_NAME, "default")
+    return ef.get("type") in ("legacy", "unknown")
+
+
+_TABLE_SQL = re.compile(r"CREATE\s+TABLE\s", re.IGNORECASE)
+# The one virtual table ChromaDB creates, matched exactly: a free-form name pattern could swallow a
+# different module ('"a"USING/**/evil(x USING fts5(').
+_FTS_SQL = re.compile(r"CREATE VIRTUAL TABLE embedding_fulltext_search USING fts5\(")
+_INDEX_SQL = re.compile(r"CREATE\s+(UNIQUE\s+)?INDEX\s", re.IGNORECASE)
+
+
+def _plain_schema_object(kind: str, name: str, sql: str | None) -> bool:
+    """A table, fts5 virtual table or index as ChromaDB creates it; fail closed on anything else.
+
+    The SQL must start with the statement (no leading comment), so it cannot hide a trigger or view.
+    """
+    if kind == "index":
+        return (sql is None and str(name).startswith("sqlite_autoindex_")) or bool(sql and _INDEX_SQL.match(sql))
+    if kind == "table":
+        return bool(sql and (_TABLE_SQL.match(sql) or _FTS_SQL.match(sql)))
+    return False
+
+
+# Pickle opcodes that only build plain data (dicts, lists, tuples, strings, numbers, bytes). Anything
+# else can import and call code when unpickled (GLOBAL, STACK_GLOBAL, REDUCE, BUILD, INST, OBJ, ...).
+_DATA_OPCODES = frozenset({
+    "PROTO", "FRAME", "STOP", "MARK", "POP", "POP_MARK", "DUP",
+    "NONE", "NEWTRUE", "NEWFALSE", "INT", "BININT", "BININT1", "BININT2", "LONG", "LONG1", "LONG4",
+    "FLOAT", "BINFLOAT", "STRING", "BINSTRING", "SHORT_BINSTRING", "UNICODE", "BINUNICODE",
+    "SHORT_BINUNICODE", "BINUNICODE8", "BINBYTES", "SHORT_BINBYTES", "BINBYTES8", "BYTEARRAY8",
+    "EMPTY_DICT", "DICT", "SETITEM", "SETITEMS", "EMPTY_LIST", "LIST", "APPEND", "APPENDS",
+    "EMPTY_TUPLE", "TUPLE", "TUPLE1", "TUPLE2", "TUPLE3", "EMPTY_SET", "ADDITEMS", "FROZENSET",
+    "PUT", "BINPUT", "LONG_BINPUT", "MEMOIZE", "GET", "BINGET", "LONG_BINGET",
+})
+
+
+def _check_pickles(chroma_dir: Path) -> None:
+    """Refuse pickle files that do more than build plain data.
+
+    Each vector segment has an index_metadata.pickle. ChromaDB's Rust backend reads it as data, but
+    its Python segment code still has a pickle.load path, which would run code from a crafted file.
+    The files ChromaDB writes hold only dicts of strings and ints, so anything else is refused.
+    """
+    import pickletools
+    for path in chroma_dir.rglob("*"):
+        if not path.is_file() or not path.name.lower().endswith(".pickle"):
+            continue
+        try:
+            for opcode, _, _ in pickletools.genops(path.read_bytes()):
+                if opcode.name not in _DATA_OPCODES:
+                    raise FetchError(f"{path.name} in the archive's index can run code when loaded "
+                                     f"(pickle opcode {opcode.name}). It was not installed. Nothing was changed.")
+        except FetchError:
+            raise
+        except Exception as exc:
+            raise FetchError(f"{path.name} in the archive's index is not a readable pickle ({exc}). "
+                             "It was not installed. Nothing was changed.")
+
+
+def _check_embedding_functions(chroma_dir: Path) -> None:
+    """Refuse an index whose collections record an embedding function other than the project's.
+
+    ChromaDB rebuilds the embedding function stored in a collection's config when it opens it. A
+    downloaded index naming another one could make opening it load remote model code or send every
+    query to a remote API (see the ChromaDB code-injection advisories GHSA-f4j7-r4q5-qw2c and
+    GHSA-36p7-vc44-83pf). The SQLite file is read directly, so nothing is built before the check.
+    """
+    import sqlite3
+    from src.indexer.embedding import MODEL_NAME
+    db = chroma_dir / "chroma.sqlite3"
+    if not db.is_file():
+        raise FetchError("The archive's data/chroma has no chroma.sqlite3. Nothing was changed.")
+    # Only chroma.sqlite3 and segment folders at the top. A write-ahead log (chroma.sqlite3-wal/-shm)
+    # is applied when ChromaDB opens the database, so the checked content could differ from what it
+    # uses; names are compared ignoring case, as macOS file systems do. A packed index has none.
+    extra = [p.name for p in chroma_dir.iterdir() if not p.is_dir() and p.name.lower() != "chroma.sqlite3"]
+    if extra:
+        raise FetchError(f"The archive's index has unexpected files ({', '.join(extra[:5])}), such as SQLite "
+                         "journal files. It was not installed. Nothing was changed.")
+    _check_pickles(chroma_dir)
+    try:
+        con = sqlite3.connect(db.resolve().as_uri() + "?mode=ro", uri=True)  # as_uri escapes #, ? and %
+        try:
+            # Only plain tables and indexes, as ChromaDB creates. A trigger fires when ChromaDB later
+            # writes to its own database and could rewrite a config after this check; a view could show
+            # this check other rows than ChromaDB uses. SQLite decides what an object is by parsing its
+            # SQL, not by the type label, which a crafted file can set freely, so both are checked.
+            odd = [f"{t} {n}" for t, n, sql in con.execute("SELECT type, name, sql FROM sqlite_master")
+                   if not _plain_schema_object(t, n, sql)]
+            if odd:
+                raise FetchError(f"The archive's index contains SQLite objects ChromaDB does not create "
+                                 f"({', '.join(odd[:5])}). It was not installed. Nothing was changed.")
+            rows = con.execute("SELECT name, config_json_str, schema_str FROM collections").fetchall()
+            # Not read for embedding functions by ChromaDB 1.5, but checked too in case a later version does.
+            rows += [("embeddings_queue_config", raw, None) for (raw,) in
+                     con.execute("SELECT config_json_str FROM embeddings_queue_config").fetchall()]
+        finally:
+            con.close()
+    except sqlite3.Error as exc:
+        raise FetchError(f"The archive's index could not be read ({exc}). Nothing was changed.")
+    for name, *configs in rows:
+        for raw in configs:
+            try:
+                parsed = json.loads(raw) if raw else {}
+                found = _embedding_functions(parsed)
+            except (ValueError, RecursionError):
+                raise FetchError(f"Collection {name} in the archive has an unreadable config. Nothing was changed.")
+            for ef in found:
+                if not _allowed_embedding_function(ef):
+                    shown = ef.get("name") if isinstance(ef, dict) else ef
+                    raise FetchError(f"Collection {name} in the archive uses the embedding function "
+                                     f"{shown!r}, not {MODEL_NAME}. It was not installed. Nothing was changed.")
+
+
 def _merge_missing(src: Path, dest: Path) -> tuple[int, int]:
     """Move files from `src` that do not exist under `dest`; never overwrite. (added, kept)."""
     added = kept = 0
@@ -241,6 +382,7 @@ def fetch(url: str, root: Path = ROOT, force: bool = False) -> Path:
         _unpack(_download_parts(url, tmp), staging)
         if not (staging / "data" / "chroma").is_dir():
             raise FetchError("The archive has no data/chroma. Nothing was changed.")
+        _check_embedding_functions(staging / "data" / "chroma")
         moved = None
         if chroma.exists():
             moved = chroma.with_name(f"chroma.old-{datetime.now():%Y%m%d-%H%M%S}")
