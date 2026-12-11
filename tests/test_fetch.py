@@ -299,3 +299,20 @@ def test_fetch_refuses_a_foreign_sparse_embedding_function(tmp_path):
     _sqlite_index(tmp_path / "chroma", {"sparse_embedding_function": {"type": "known", "name": "huggingface_sparse"}})
     with pytest.raises(FetchError, match="huggingface_sparse"):
         _check_embedding_functions(tmp_path / "chroma")
+
+
+@pytest.mark.parametrize("ddl", [
+    "CREATE TRIGGER t AFTER INSERT ON collections BEGIN UPDATE collections SET schema_str = "
+    "'{\"embedding_function\": {\"type\": \"known\", \"name\": \"openai\"}}'; END",
+    "CREATE VIEW v AS SELECT * FROM collections",
+])
+def test_fetch_refuses_an_index_with_triggers_or_views(tmp_path, ddl):
+    import sqlite3
+    from src.indexer.fetch import _check_embedding_functions
+    _sqlite_index(tmp_path / "chroma", {"embedding_function": {"type": "legacy"}})
+    con = sqlite3.connect(tmp_path / "chroma" / "chroma.sqlite3")
+    con.execute(ddl)
+    con.commit()
+    con.close()
+    with pytest.raises(FetchError, match="does not create"):
+        _check_embedding_functions(tmp_path / "chroma")

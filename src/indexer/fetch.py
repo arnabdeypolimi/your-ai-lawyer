@@ -241,6 +241,13 @@ def _check_embedding_functions(chroma_dir: Path) -> None:
     try:
         con = sqlite3.connect(f"file:{db}?mode=ro", uri=True)
         try:
+            # A trigger fires when ChromaDB later writes to its own database (migrations, collection
+            # updates) and could rewrite a config after this check; a view could show this check other
+            # rows than ChromaDB stores. ChromaDB's schema has neither.
+            hidden = con.execute("SELECT type, name FROM sqlite_master WHERE type IN ('trigger', 'view')").fetchall()
+            if hidden:
+                raise FetchError(f"The archive's index contains SQLite {', '.join(f'{t} {n}' for t, n in hidden)}, "
+                                 "which ChromaDB does not create. It was not installed. Nothing was changed.")
             rows = con.execute("SELECT name, config_json_str, schema_str FROM collections").fetchall()
         finally:
             con.close()
