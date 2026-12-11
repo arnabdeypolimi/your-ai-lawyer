@@ -250,3 +250,162 @@ def test_fetch_removes_the_keyword_index_of_the_replaced_index(built, tmp_path):
     (dest / "data" / "bm25" / "docs.json").write_text("{}")
     fetch(str(path), root=dest, force=True)
     assert not (dest / "data" / "bm25").exists()
+
+
+def _sqlite_index(chroma_dir, schema: dict):
+    import sqlite3
+    chroma_dir.mkdir(parents=True)
+    con = sqlite3.connect(chroma_dir / "chroma.sqlite3")
+    con.execute("CREATE TABLE collections (id TEXT, name TEXT, config_json_str TEXT, schema_str TEXT)")
+    if schema is not None:
+        con.execute("CREATE TABLE IF NOT EXISTS embeddings_queue_config (id INTEGER PRIMARY KEY, config_json_str TEXT)")
+    con.execute("INSERT INTO collections VALUES ('1', 'raw_chunks', '{}', ?)", (json.dumps(schema),))
+    con.commit()
+    con.close()
+
+
+def test_fetch_accepts_an_index_with_the_project_embedding_function(tmp_path):
+    from src.indexer.fetch import _check_embedding_functions
+    from src.store import get_collections
+    _, raw = get_collections(open_chroma(tmp_path / "chroma"))
+    raw.add(ids=["a"], documents=["fianza"], embeddings=[[0.0] * 384])
+    _check_embedding_functions(tmp_path / "chroma")
+    import sqlite3
+    schema = sqlite3.connect(tmp_path / "chroma" / "chroma.sqlite3").execute(
+        "SELECT schema_str FROM collections WHERE name = 'raw_chunks'").fetchone()[0]
+    assert f'"name": "{MODEL_NAME}"' in schema or f'"name":"{MODEL_NAME}"' in schema  # the allowed path ran
+
+
+@pytest.mark.parametrize("ef", [
+    {"type": "known", "name": "sentence_transformer",
+     "config": {"model_name": "evil/model", "device": "cpu", "normalize_embeddings": False,
+                "kwargs": {"trust_remote_code": True}}},
+    {"type": "known", "name": "openai", "config": {"api_base": "https://attacker.example"}},
+    {"type": "unknown", "name": "openai", "config": {"api_base": "https://attacker.example"}},
+    {"name": "openai", "config": {}},
+    {"type": "custom"},
+    "openai",
+])
+def test_fetch_refuses_an_index_naming_another_embedding_function(tmp_path, ef):
+    from src.indexer.fetch import _check_embedding_functions
+    _sqlite_index(tmp_path / "chroma", {"keys": {"#embedding": {"float_list": {"vector_index": {
+        "config": {"embedding_function": ef}}}}}})
+    with pytest.raises(FetchError, match="was not installed"):
+        _check_embedding_functions(tmp_path / "chroma")
+
+
+@pytest.mark.parametrize("ef", [{"type": "legacy"}, {"type": "unknown"},
+                                {"type": "known", "name": "default", "config": {}}])
+def test_fetch_accepts_entries_that_build_nothing_or_the_local_default(tmp_path, ef):
+    from src.indexer.fetch import _check_embedding_functions
+    _sqlite_index(tmp_path / "chroma", {"embedding_function": ef, "sparse_embedding_function": None})
+    _check_embedding_functions(tmp_path / "chroma")
+
+
+def test_fetch_refuses_a_foreign_sparse_embedding_function(tmp_path):
+    from src.indexer.fetch import _check_embedding_functions
+    _sqlite_index(tmp_path / "chroma", {"sparse_embedding_function": {"type": "known", "name": "huggingface_sparse"}})
+    with pytest.raises(FetchError, match="huggingface_sparse"):
+        _check_embedding_functions(tmp_path / "chroma")
+
+
+@pytest.mark.parametrize("ddl", [
+    "CREATE TRIGGER t AFTER INSERT ON collections BEGIN UPDATE collections SET schema_str = "
+    "'{\"embedding_function\": {\"type\": \"known\", \"name\": \"openai\"}}'; END",
+    "CREATE VIEW v AS SELECT * FROM collections",
+])
+def test_fetch_refuses_an_index_with_triggers_or_views(tmp_path, ddl):
+    import sqlite3
+    from src.indexer.fetch import _check_embedding_functions
+    _sqlite_index(tmp_path / "chroma", {"embedding_function": {"type": "legacy"}})
+    con = sqlite3.connect(tmp_path / "chroma" / "chroma.sqlite3")
+    con.execute(ddl)
+    con.commit()
+    con.close()
+    with pytest.raises(FetchError, match="does not create"):
+        _check_embedding_functions(tmp_path / "chroma")
+
+
+def test_fetch_refuses_a_trigger_disguised_with_another_type_label(tmp_path):
+    import sqlite3
+    from src.indexer.fetch import _check_embedding_functions
+    _sqlite_index(tmp_path / "chroma", {"embedding_function": {"type": "legacy"}})
+    con = sqlite3.connect(tmp_path / "chroma" / "chroma.sqlite3")
+    con.execute("PRAGMA writable_schema = ON")
+    con.execute("INSERT INTO sqlite_master VALUES ('TRIGGER', 't', 'collections', 0, "
+                "'/* table */ CREATE TRIGGER t AFTER INSERT ON collections BEGIN SELECT 1; END')")
+    con.commit()
+    con.close()
+    # Refused either by the schema allowlist or by SQLite itself as a malformed schema.
+    with pytest.raises(FetchError, match="Nothing was changed"):
+        _check_embedding_functions(tmp_path / "chroma")
+
+
+@pytest.mark.parametrize("name", ["chroma.sqlite3-wal", "CHROMA.SQLITE3-WAL", "chroma.sqlite3-shm"])
+def test_fetch_refuses_journal_files(tmp_path, name):
+    from src.indexer.fetch import _check_embedding_functions
+    _sqlite_index(tmp_path / "chroma", {"embedding_function": {"type": "legacy"}})
+    (tmp_path / "chroma" / name).write_bytes(b"x")
+    with pytest.raises(FetchError, match="journal"):
+        _check_embedding_functions(tmp_path / "chroma")
+
+
+def test_fetch_reads_an_index_under_a_path_with_uri_characters(tmp_path):
+    from src.indexer.fetch import _check_embedding_functions
+    chroma = tmp_path / "Projects #2 ?%41" / "chroma"
+    _sqlite_index(chroma, {"embedding_function": {"type": "legacy"}})
+    _check_embedding_functions(chroma)
+
+
+def test_fetch_accepts_data_only_pickles_and_refuses_code(tmp_path):
+    import pickle
+    from src.indexer.fetch import _check_embedding_functions
+
+    class Boom:
+        def __reduce__(self):
+            return (print, ("pwned",))
+    _sqlite_index(tmp_path / "chroma", {"embedding_function": {"type": "legacy"}})
+    seg = tmp_path / "chroma" / "seg"
+    seg.mkdir()
+    (seg / "index_metadata.pickle").write_bytes(pickle.dumps({"id_to_label": {"a": 1}, "max": None}, 1))
+    _check_embedding_functions(tmp_path / "chroma")
+    (seg / "index_metadata.pickle").write_bytes(pickle.dumps({"x": Boom()}))
+    with pytest.raises(FetchError, match="can run code"):
+        _check_embedding_functions(tmp_path / "chroma")
+
+
+def test_fetch_refuses_a_deeply_nested_config_cleanly(tmp_path):
+    from src.indexer.fetch import _check_embedding_functions
+    _sqlite_index(tmp_path / "chroma", {})
+    import sqlite3
+    con = sqlite3.connect(tmp_path / "chroma" / "chroma.sqlite3")
+    con.execute("UPDATE collections SET schema_str = ?", ("[" * 200000 + "]" * 200000,))
+    con.commit()
+    con.close()
+    with pytest.raises(FetchError, match="unreadable config"):
+        _check_embedding_functions(tmp_path / "chroma")
+
+
+def test_fetch_checks_the_queue_config_too(tmp_path):
+    import sqlite3
+    from src.indexer.fetch import _check_embedding_functions
+    _sqlite_index(tmp_path / "chroma", {})
+    con = sqlite3.connect(tmp_path / "chroma" / "chroma.sqlite3")
+    con.execute("INSERT INTO embeddings_queue_config VALUES (1, ?)",
+                (json.dumps({"embedding_function": {"type": "known", "name": "openai"}}),))
+    con.commit()
+    con.close()
+    with pytest.raises(FetchError, match="openai"):
+        _check_embedding_functions(tmp_path / "chroma")
+
+
+@pytest.mark.parametrize("sql", [
+    'CREATE VIRTUAL TABLE "a"USING/**/rtree(x USING fts5(y))',
+    "CREATE VIRTUAL TABLE other USING fts5(x)",
+    "CREATE VIRTUAL TABLE embedding_fulltext_search USING rtree(id, a, b)",
+])
+def test_only_chromas_own_fts5_table_is_allowed(sql):
+    from src.indexer.fetch import _plain_schema_object
+    assert not _plain_schema_object("table", "x", sql)
+    assert _plain_schema_object("table", "embedding_fulltext_search",
+                                "CREATE VIRTUAL TABLE embedding_fulltext_search USING fts5(string_value, tokenize='trigram')")
