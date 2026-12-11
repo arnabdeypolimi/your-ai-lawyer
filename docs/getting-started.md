@@ -1,7 +1,7 @@
 # Getting started
 
 From nothing to a first answer, a contract review and a calculation. About 10 minutes with the
-prebuilt index; about 2 hours if you build the index yourself.
+prebuilt index; about 5 hours if you build the index yourself.
 
 _Versión en español: [getting-started.es.md](getting-started.es.md)._
 
@@ -11,7 +11,7 @@ _Versión en español: [getting-started.es.md](getting-started.es.md)._
 - [git](https://git-scm.com/downloads) and [uv](https://docs.astral.sh/uv/getting-started/installation/).
 - [Claude Code](https://claude.com/claude-code), signed in. No API key is needed: the commands run
   inside Claude Code.
-- About 8 GB of free disk space for the laws and the full search index, and about 15 GB while the
+- About 10 GB of free disk space for the laws and the full search index, and about 15 GB while the
   prebuilt index downloads (the compressed parts and the unpacked index exist at the same time).
 
 ## One command instead of steps 2 and 3
@@ -54,7 +54,19 @@ added, and the compile tracker learns about them so `/compile` does not redo the
 uv run python -m src.indexer.embed --country es --raw-only
 ```
 
-This reads every article of every law (about 570,000 pieces) and takes around two hours on a laptop.
+This reads every article of every law (about 685,000 pieces), embeds them with a local multilingual
+model (downloaded once, about 470 MB) and builds the keyword index. It takes around five hours on a laptop CPU.
+
+**Updating from an earlier version.** After `git pull && uv sync`, rebuild the keyword index (about 2
+minutes):
+
+```bash
+uv run python -m src.indexer.embed --keyword-only
+```
+
+An index built before v0.5.0 also uses the old English-only embedding model, and `/index` refuses
+to add to it. Replace it with the prebuilt one (`uv run python -m src.indexer.fetch --force`) or
+re-embed it (`uv run python -m src.indexer.embed --rebuild`, about five hours).
 
 ## 4. Open Claude Code and set it up
 
@@ -128,5 +140,8 @@ and keep a lawyer in the loop for anything that matters.
 | `Index not found. Run /index first.` | Step 3. |
 | `legalize-es/... not found` | `git submodule update --init --recursive` |
 | `Checksum mismatch` when fetching | Run the fetch again; the download was incomplete. |
+| `No keyword index, so results are from vector search only` | `uv run python -m src.indexer.embed --keyword-only` |
+| `The keyword index ... is incomplete or damaged` | `uv run python -m src.indexer.embed --keyword-only` |
+| `... was built with the old English embedding model` | `uv run python -m src.indexer.fetch --force`, or `--rebuild` (step 3). |
 | `The contract changed since it was read` | Run `/review-contract` again. |
 | A scanned PDF gives no passages | Only PDFs with a text layer work; there is no OCR. |

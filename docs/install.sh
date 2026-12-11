@@ -113,17 +113,23 @@ ok "Python environment ready"
 step "Search index"
 if [ -d data/chroma ] && [ -n "$(ls -A data/chroma 2>/dev/null)" ]; then
   ok "An index already exists in data/chroma; keeping it"
+  printf '    %sUpdating its keyword index (about 2 minutes).%s\n' "$D" "$N"
+  if uv run python -m src.indexer.embed --keyword-only >/dev/null; then
+    ok "Keyword index up to date"
+  else
+    warn "Could not build the keyword index. Later: uv run python -m src.indexer.embed --keyword-only"
+  fi
 elif [ "$INDEX" = "skip" ]; then
   warn "Skipped (YAL_INDEX=skip). Later: run /index inside Claude Code"
 elif [ "$INDEX" = "build" ]; then
-  printf '    %sBuilding the index from the laws. This takes about two hours.%s\n' "$D" "$N"
+  printf '    %sBuilding the index from the laws. This takes about five hours.%s\n' "$D" "$N"
   uv run python -m src.indexer.embed --country es --raw-only
   ok "Index built"
 else
   if uv run python -m src.indexer.fetch; then
     ok "Prebuilt index downloaded"
   else
-    warn "No prebuilt index could be downloaded. Build it with /index inside Claude Code (about two hours),"
+    warn "No prebuilt index could be downloaded. Build it with /index inside Claude Code (about five hours),"
     warn "or build it now: cd \"$DIR\" && uv run python -m src.indexer.embed --country es --raw-only"
   fi
 fi

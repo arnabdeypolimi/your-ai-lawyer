@@ -167,7 +167,7 @@ T = {
         "how_label": "How it works", "how_h": "From clone to first answer in three steps",
         "steps": [("Get the code and the laws", "Each country's laws come as a git submodule. Spain is under 1 GB of consolidated text.",
                    "git clone …/your-ai-lawyer\nuv sync\ngit submodule update --init"),
-                  ("Build or download the index", "Build it once on your laptop in about two hours, or download a prebuilt one.",
+                  ("Build or download the index", "Build it once on your laptop in about five hours, or download a prebuilt one.",
                    "uv run python -m src.indexer.fetch"),
                   ("Ask inside Claude Code", "Pick your language and who the answers are for, then ask.",
                    "/setup en client\n/qa Can my landlord keep the deposit?")],
@@ -361,7 +361,7 @@ T = {
         "how_label": "Cómo funciona", "how_h": "Del clon a la primera respuesta en tres pasos",
         "steps": [("Descarga el código y las leyes", "Las leyes de cada país llegan como submódulo de git. España ocupa menos de 1 GB de texto consolidado.",
                    "git clone …/your-ai-lawyer\nuv sync\ngit submodule update --init"),
-                  ("Construye o descarga el índice", "Constrúyelo una vez en tu portátil en unas dos horas, o descarga uno ya hecho.",
+                  ("Construye o descarga el índice", "Constrúyelo una vez en tu portátil en unas cinco horas, o descarga uno ya hecho.",
                    "uv run python -m src.indexer.fetch"),
                   ("Pregunta en Claude Code", "Elige el idioma y a quién van dirigidas las respuestas, y pregunta.",
                    "/setup es client\n/qa ¿Puede el casero quedarse la fianza?")],
@@ -1055,7 +1055,7 @@ DOC = {
 <p>Or let your own Claude Code do it, step by step, asking before each command:</p>
 <pre><code>claude "Set up Your AI Lawyer for me: clone https://github.com/arnabdeypolimi/your-ai-lawyer into ~/your-ai-lawyer and follow its docs/getting-started.md"</code></pre>
 <h3>Step by step</h3>
-<p>You need macOS or Linux (Windows through WSL), <a href="https://git-scm.com/downloads">git</a>, <a href="https://docs.astral.sh/uv/">uv</a> and <a href="https://claude.com/claude-code">Claude Code</a>, signed in. No API key is needed. Plan for about 8 GB of disk: under 1 GB of Spanish law and about 6 GB of index, and about 15 GB free while a prebuilt index downloads.</p>
+<p>You need macOS or Linux (Windows through WSL), <a href="https://git-scm.com/downloads">git</a>, <a href="https://docs.astral.sh/uv/">uv</a> and <a href="https://claude.com/claude-code">Claude Code</a>, signed in. No API key is needed. Plan for about 10 GB of disk: under 1 GB of Spanish law and about 9 GB of index, and about 15 GB free while a prebuilt index downloads.</p>
 <ol>
 <li>Get the code and install its dependencies:
 <pre><code>git clone https://github.com/arnabdeypolimi/your-ai-lawyer.git
@@ -1067,13 +1067,17 @@ uv sync</code></pre></li>
 <pre><code>claude</code></pre></li>
 </ol>"""),
             ("index", "Build or download the index", """
-<p>The index holds every article of every law, about 570,000 pieces for Spain.</p>
+<p>The index holds every article of every law, about 685,000 pieces for Spain, in two parts: vectors from a local multilingual model (about 470 MB, downloaded once from Hugging Face) and a keyword index. Search merges both.</p>
 <h3>Download a prebuilt index</h3>
 <pre><code>uv run python -m src.indexer.fetch</code></pre>
 <p>It downloads the index from the latest release in parts under 2 GB, checks every SHA-256 checksum, and unpacks it into <code>data/chroma/</code> and <code>knowledge/</code>. An existing index stops it; <code>--force</code> moves the old one to <code>data/chroma.old-&lt;date&gt;</code>. Notes you already have are never overwritten.</p>
 <h3>Build it yourself</h3>
 <pre><code>/index</code></pre>
-<p>Or from a terminal, <code>uv run python -m src.indexer.embed --country es --raw-only</code>. This takes about two hours on a laptop.</p>"""),
+<p>Or from a terminal, <code>uv run python -m src.indexer.embed --country es --raw-only</code>. This takes about five hours on a laptop CPU.</p>
+<h3>Update from an earlier version</h3>
+<p>After <code>git pull &amp;&amp; uv sync</code>, rebuild the keyword index (about 2 minutes):</p>
+<pre><code>uv run python -m src.indexer.embed --keyword-only</code></pre>
+<p>An index built before v0.5.0 also uses the old English-only embedding model, and <code>/index</code> refuses to add to it. Replace it with <code>uv run python -m src.indexer.fetch --force</code>, or re-embed it with <code>uv run python -m src.indexer.embed --rebuild</code> (about five hours).</p>"""),
             ("setup", "Language and audience", """
 <pre><code>/setup es client</code></pre>
 <p>The language code sets the language of answers and compiled notes: <code>en</code>, <code>es</code>, <code>ca</code>, <code>fr</code>, <code>it</code>, <code>de</code> or <code>pt</code>. The audience is <code>lawyer</code> (legal register, citations inline, the default) or <code>client</code> (plain language: what it means, what to do next, when to see a lawyer, sources at the end).</p>"""),
@@ -1081,7 +1085,7 @@ uv sync</code></pre></li>
 <pre><code>/qa ¿Cuánto puede pedir el casero de fianza en un alquiler de vivienda?</code></pre>
 <p>Claude searches the index, reads the matching articles and answers with citations such as <code>[BOE-A-1994-26003, Art. 36]</code>. Each source shows its status (in force, repealed) and the date its consolidated text was last updated, with a link to the official text. For a search with no model in the loop:</p>
 <pre><code>/search derecho a la vivienda --country es --n 10</code></pre>
-<p>Write searches in the language of the laws (Spanish for Spain): the local search matches poorly across languages.</p>"""),
+<p>Results are listed best first. The score next to each one is a rank-fusion score (about 0.005 to 0.035), not a percentage: compare it only within one list. Write searches in the language of the laws (Spanish for Spain): the keyword index matches Spanish words, and the multilingual vectors only partly make up for a question in another language.</p>"""),
             ("review", "Review a contract", """
 <pre><code>/review-contract ~/Downloads/contrato-alquiler.pdf
 /contract-qa ~/Downloads/contrato-alquiler.pdf ¿Me tienen que devolver la fianza con intereses?</code></pre>
@@ -1120,8 +1124,8 @@ uv sync</code></pre></li>
 <table><thead><tr><th>Command</th><th>What it does</th></tr></thead><tbody>
 <tr><td><code>/setup [lang] [lawyer|client]</code></td><td>Output language and audience</td></tr>
 <tr><td><code>/compile es [--limit N] [--rank R]</code></td><td>Compile laws into Obsidian notes with summaries and concept links</td></tr>
-<tr><td><code>/index [--country X] [--raw-only]</code></td><td>Build or update the search index</td></tr>
-<tr><td><code>/search &lt;query&gt; [--country X]</code></td><td>Semantic search with citations, no model in the loop</td></tr>
+<tr><td><code>/index [--country X] [--raw-only] [--keyword-only] [--rebuild]</code></td><td>Build or update the search index; <code>--keyword-only</code> rebuilds only the keyword index, <code>--rebuild</code> re-embeds everything</td></tr>
+<tr><td><code>/search &lt;query&gt; [--country X]</code></td><td>Keyword and vector search with citations, no model in the loop</td></tr>
 <tr><td><code>/qa &lt;question&gt;</code></td><td>Answer with citations</td></tr>
 <tr><td><code>/review-contract &lt;pdf&gt; [--force]</code></td><td>Check a contract and write a highlighted copy</td></tr>
 <tr><td><code>/contract-qa &lt;pdf&gt; &lt;question&gt;</code></td><td>Follow-up questions about a reviewed contract</td></tr>
@@ -1148,6 +1152,8 @@ uv sync</code></pre></li>
 <tr><td><code>Index not found. Run /index first.</code></td><td>Build or download the index</td></tr>
 <tr><td><code>legalize-es/... not found</code></td><td><code>git submodule update --init --recursive</code></td></tr>
 <tr><td><code>Checksum mismatch</code> when fetching</td><td>Run the fetch again; the download was damaged</td></tr>
+<tr><td><code>No keyword index</code>, or <code>The keyword index ... is incomplete or damaged</code></td><td><code>uv run python -m src.indexer.embed --keyword-only</code></td></tr>
+<tr><td><code>... was built with the old English embedding model</code></td><td><code>uv run python -m src.indexer.fetch --force</code>, or <code>--rebuild</code></td></tr>
 <tr><td><code>The contract changed since it was read</code></td><td>Run <code>/review-contract</code> again</td></tr>
 <tr><td>A scanned PDF gives no passages</td><td>Only PDFs with a text layer work</td></tr>
 </tbody></table>"""),
@@ -1169,7 +1175,7 @@ uv sync</code></pre></li>
 <p>O deja que tu propio Claude Code lo haga, paso a paso, pidiendo permiso antes de cada comando:</p>
 <pre><code>claude "Instala Your AI Lawyer: clona https://github.com/arnabdeypolimi/your-ai-lawyer en ~/your-ai-lawyer y sigue su docs/getting-started.es.md"</code></pre>
 <h3>Paso a paso</h3>
-<p>Necesitas macOS o Linux (Windows mediante WSL), <a href="https://git-scm.com/downloads">git</a>, <a href="https://docs.astral.sh/uv/">uv</a> y <a href="https://claude.com/claude-code">Claude Code</a> con sesión iniciada. No hace falta clave de API. Calcula unos 8 GB de disco: menos de 1 GB de leyes españolas y unos 6 GB de índice, y unos 15 GB libres mientras se descarga un índice ya hecho.</p>
+<p>Necesitas macOS o Linux (Windows mediante WSL), <a href="https://git-scm.com/downloads">git</a>, <a href="https://docs.astral.sh/uv/">uv</a> y <a href="https://claude.com/claude-code">Claude Code</a> con sesión iniciada. No hace falta clave de API. Calcula unos 10 GB de disco: menos de 1 GB de leyes españolas y unos 9 GB de índice, y unos 15 GB libres mientras se descarga un índice ya hecho.</p>
 <ol>
 <li>Descarga el código e instala sus dependencias:
 <pre><code>git clone https://github.com/arnabdeypolimi/your-ai-lawyer.git
@@ -1181,13 +1187,17 @@ uv sync</code></pre></li>
 <pre><code>claude</code></pre></li>
 </ol>"""),
             ("index", "Construir o descargar el índice", """
-<p>El índice contiene cada artículo de cada ley, unos 570.000 fragmentos para España.</p>
+<p>El índice contiene cada artículo de cada ley, unos 685.000 fragmentos para España, en dos partes: vectores de un modelo multilingüe local (unos 470 MB, se descarga una vez de Hugging Face) y un índice de palabras clave. La búsqueda combina ambos.</p>
 <h3>Descargar un índice ya hecho</h3>
 <pre><code>uv run python -m src.indexer.fetch</code></pre>
 <p>Descarga el índice de la última versión en partes de menos de 2 GB, comprueba cada suma SHA-256 y lo descomprime en <code>data/chroma/</code> y <code>knowledge/</code>. Si ya tienes un índice, se detiene; <code>--force</code> mueve el anterior a <code>data/chroma.old-&lt;fecha&gt;</code>. Nunca sobrescribe tus notas.</p>
 <h3>Construirlo tú</h3>
 <pre><code>/index</code></pre>
-<p>O desde una terminal, <code>uv run python -m src.indexer.embed --country es --raw-only</code>. Tarda unas dos horas en un portátil.</p>"""),
+<p>O desde una terminal, <code>uv run python -m src.indexer.embed --country es --raw-only</code>. Tarda unas cinco horas en la CPU de un portátil.</p>
+<h3>Actualizar desde una versión anterior</h3>
+<p>Después de <code>git pull &amp;&amp; uv sync</code>, reconstruye el índice de palabras clave (unos 2 minutos):</p>
+<pre><code>uv run python -m src.indexer.embed --keyword-only</code></pre>
+<p>Un índice anterior a la v0.5.0 usa además el antiguo modelo de vectores solo en inglés, y <code>/index</code> se niega a ampliarlo. Sustitúyelo con <code>uv run python -m src.indexer.fetch --force</code>, o recalcúlalo con <code>uv run python -m src.indexer.embed --rebuild</code> (unas cinco horas).</p>"""),
             ("setup", "Idioma y público", """
 <pre><code>/setup es client</code></pre>
 <p>El código de idioma fija el idioma de las respuestas y las notas: <code>en</code>, <code>es</code>, <code>ca</code>, <code>fr</code>, <code>it</code>, <code>de</code> o <code>pt</code>. El público es <code>lawyer</code> (registro jurídico, citas en línea, por defecto) o <code>client</code> (lenguaje llano: qué significa, qué hacer, cuándo acudir a un abogado, fuentes al final).</p>"""),
@@ -1195,7 +1205,7 @@ uv sync</code></pre></li>
 <pre><code>/qa ¿Cuánto puede pedir el casero de fianza en un alquiler de vivienda?</code></pre>
 <p>Claude busca en el índice, lee los artículos que encajan y responde con citas como <code>[BOE-A-1994-26003, Art. 36]</code>. Cada fuente muestra su estado (vigente, derogada) y la fecha de su última actualización, con enlace al texto oficial. Para buscar sin modelo de por medio:</p>
 <pre><code>/search derecho a la vivienda --country es --n 10</code></pre>
-<p>Escribe las búsquedas en el idioma de las leyes (español para España): la búsqueda local funciona mal entre idiomas.</p>"""),
+<p>Los resultados salen del mejor al peor. La puntuación de cada uno es de fusión de rangos (entre 0,005 y 0,035 aprox.), no un porcentaje: compárala solo dentro de una misma lista. Escribe las búsquedas en el idioma de las leyes (español para España): el índice de palabras clave busca palabras en español, y los vectores multilingües solo compensan en parte una pregunta en otro idioma.</p>"""),
             ("review", "Revisar un contrato", """
 <pre><code>/review-contract ~/Downloads/contrato-alquiler.pdf
 /contract-qa ~/Downloads/contrato-alquiler.pdf ¿Me tienen que devolver la fianza con intereses?</code></pre>
@@ -1234,8 +1244,8 @@ uv sync</code></pre></li>
 <table><thead><tr><th>Comando</th><th>Qué hace</th></tr></thead><tbody>
 <tr><td><code>/setup [idioma] [lawyer|client]</code></td><td>Idioma de salida y público</td></tr>
 <tr><td><code>/compile es [--limit N] [--rank R]</code></td><td>Compila leyes en notas de Obsidian con resúmenes y enlaces a conceptos</td></tr>
-<tr><td><code>/index [--country X] [--raw-only]</code></td><td>Construye o actualiza el índice de búsqueda</td></tr>
-<tr><td><code>/search &lt;consulta&gt; [--country X]</code></td><td>Búsqueda semántica con citas, sin modelo</td></tr>
+<tr><td><code>/index [--country X] [--raw-only] [--keyword-only] [--rebuild]</code></td><td>Construye o actualiza el índice de búsqueda; <code>--keyword-only</code> reconstruye solo el de palabras clave, <code>--rebuild</code> recalcula todos los vectores</td></tr>
+<tr><td><code>/search &lt;consulta&gt; [--country X]</code></td><td>Búsqueda por palabras clave y vectorial con citas, sin modelo</td></tr>
 <tr><td><code>/qa &lt;pregunta&gt;</code></td><td>Respuesta con citas</td></tr>
 <tr><td><code>/review-contract &lt;pdf&gt; [--force]</code></td><td>Revisa un contrato y escribe una copia resaltada</td></tr>
 <tr><td><code>/contract-qa &lt;pdf&gt; &lt;pregunta&gt;</code></td><td>Preguntas de seguimiento sobre un contrato revisado</td></tr>
@@ -1262,6 +1272,8 @@ uv sync</code></pre></li>
 <tr><td><code>Index not found. Run /index first.</code></td><td>Construye o descarga el índice</td></tr>
 <tr><td><code>legalize-es/... not found</code></td><td><code>git submodule update --init --recursive</code></td></tr>
 <tr><td><code>Checksum mismatch</code> al descargar</td><td>Repite la descarga; llegó dañada</td></tr>
+<tr><td><code>No keyword index</code>, o <code>The keyword index ... is incomplete or damaged</code></td><td><code>uv run python -m src.indexer.embed --keyword-only</code></td></tr>
+<tr><td><code>... was built with the old English embedding model</code></td><td><code>uv run python -m src.indexer.fetch --force</code>, o <code>--rebuild</code></td></tr>
 <tr><td><code>The contract changed since it was read</code></td><td>Ejecuta <code>/review-contract</code> de nuevo</td></tr>
 <tr><td>Un PDF escaneado no da pasajes</td><td>Solo funcionan PDF con capa de texto</td></tr>
 </tbody></table>"""),
