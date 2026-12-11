@@ -195,6 +195,55 @@ def _unpack(paths: list[Path], staging: Path) -> None:
         raise FetchError(f"Could not unpack the archive: {exc}. Nothing was changed.")
 
 
+def _embedding_functions(value) -> list[dict]:
+    """Every "embedding_function" entry in a parsed collection config, however deeply nested."""
+    found = []
+    if isinstance(value, dict):
+        for key, item in value.items():
+            if key == "embedding_function" and isinstance(item, dict):
+                found.append(item)
+            found.extend(_embedding_functions(item))
+    elif isinstance(value, list):
+        for item in value:
+            found.extend(_embedding_functions(item))
+    return found
+
+
+def _check_embedding_functions(chroma_dir: Path) -> None:
+    """Refuse an index whose collections record an embedding function other than the project's.
+
+    ChromaDB rebuilds the embedding function stored in a collection's config when it opens it. A
+    downloaded index naming another one could make opening it load remote model code or send every
+    query to a remote API (see the ChromaDB code-injection advisories GHSA-f4j7-r4q5-qw2c and
+    GHSA-36p7-vc44-83pf). The SQLite file is read directly, so nothing is built before the check.
+    """
+    import sqlite3
+    from src.indexer.embedding import MODEL_NAME
+    db = chroma_dir / "chroma.sqlite3"
+    if not db.is_file():
+        raise FetchError("The archive's data/chroma has no chroma.sqlite3. Nothing was changed.")
+    try:
+        con = sqlite3.connect(f"file:{db}?mode=ro", uri=True)
+        try:
+            rows = con.execute("SELECT name, config_json_str, schema_str FROM collections").fetchall()
+        finally:
+            con.close()
+    except sqlite3.Error as exc:
+        raise FetchError(f"The archive's index could not be read ({exc}). Nothing was changed.")
+    for name, *configs in rows:
+        for raw in configs:
+            try:
+                parsed = json.loads(raw) if raw else {}
+            except ValueError:
+                raise FetchError(f"Collection {name} in the archive has an unreadable config. Nothing was changed.")
+            for ef in _embedding_functions(parsed):
+                # "default" is ChromaDB's own local ONNX model (older indexes); anything else could
+                # load remote code or call a remote service.
+                if ef.get("type") == "known" and ef.get("name") not in (MODEL_NAME, "default"):
+                    raise FetchError(f"Collection {name} in the archive uses the embedding function "
+                                     f"{ef.get('name')!r}, not {MODEL_NAME}. It was not installed. Nothing was changed.")
+
+
 def _merge_missing(src: Path, dest: Path) -> tuple[int, int]:
     """Move files from `src` that do not exist under `dest`; never overwrite. (added, kept)."""
     added = kept = 0
@@ -241,6 +290,7 @@ def fetch(url: str, root: Path = ROOT, force: bool = False) -> Path:
         _unpack(_download_parts(url, tmp), staging)
         if not (staging / "data" / "chroma").is_dir():
             raise FetchError("The archive has no data/chroma. Nothing was changed.")
+        _check_embedding_functions(staging / "data" / "chroma")
         moved = None
         if chroma.exists():
             moved = chroma.with_name(f"chroma.old-{datetime.now():%Y%m%d-%H%M%S}")

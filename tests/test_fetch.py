@@ -250,3 +250,33 @@ def test_fetch_removes_the_keyword_index_of_the_replaced_index(built, tmp_path):
     (dest / "data" / "bm25" / "docs.json").write_text("{}")
     fetch(str(path), root=dest, force=True)
     assert not (dest / "data" / "bm25").exists()
+
+
+def _sqlite_index(chroma_dir, schema: dict):
+    import sqlite3
+    chroma_dir.mkdir(parents=True)
+    con = sqlite3.connect(chroma_dir / "chroma.sqlite3")
+    con.execute("CREATE TABLE collections (id TEXT, name TEXT, config_json_str TEXT, schema_str TEXT)")
+    con.execute("INSERT INTO collections VALUES ('1', 'raw_chunks', '{}', ?)", (json.dumps(schema),))
+    con.commit()
+    con.close()
+
+
+def test_fetch_accepts_an_index_with_the_project_embedding_function(built):
+    from src.indexer.fetch import _check_embedding_functions
+    path, _ = built
+    _check_embedding_functions(path.parents[1] / "src" / "data" / "chroma")
+
+
+@pytest.mark.parametrize("ef", [
+    {"type": "known", "name": "sentence_transformer",
+     "config": {"model_name": "evil/model", "device": "cpu", "normalize_embeddings": False,
+                "kwargs": {"trust_remote_code": True}}},
+    {"type": "known", "name": "openai", "config": {"api_base": "https://attacker.example"}},
+])
+def test_fetch_refuses_an_index_naming_another_embedding_function(tmp_path, ef):
+    from src.indexer.fetch import _check_embedding_functions
+    _sqlite_index(tmp_path / "chroma", {"keys": {"#embedding": {"float_list": {"vector_index": {
+        "config": {"embedding_function": ef}}}}}})
+    with pytest.raises(FetchError, match=ef["name"]):
+        _check_embedding_functions(tmp_path / "chroma")
