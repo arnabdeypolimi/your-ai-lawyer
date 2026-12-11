@@ -51,7 +51,7 @@ Spain is wired up (12,000+ laws from the BOE). 27 more countries are one `git su
 
 ### What runs where
 
-- **Stays on your machine:** the raw laws, the compiled notes, the embeddings (a local ONNX model) and the ChromaDB index. There is no server, account, telemetry or analytics; ChromaDB's own anonymous telemetry is switched off in code (`src/store.py`).
+- **Stays on your machine:** the raw laws, the compiled notes, the embeddings (a local multilingual ONNX model, downloaded once from Hugging Face), the ChromaDB index and the keyword index. There is no server, account, telemetry or analytics; ChromaDB's own anonymous telemetry is switched off in code (`src/store.py`).
 - **Goes to Anthropic through Claude Code:** the law text `/compile` reads, your `/qa` and `/search` queries along with the passages they pull up, and the text of any contract you pass to `/review-contract` or `/contract-qa`. Whatever data terms apply to your Claude Code account apply here.
 
 If you want a search with no model in the loop, run it directly: `uv run python -m src.query.search "right to housing" --country es`.
@@ -179,8 +179,8 @@ It needs the index from the previous step and works on text PDFs only. [Contract
 |---------|-------------|
 | `/setup [<language-code>] [lawyer\|client]` | Pick output language and audience (plain language for non-lawyers) |
 | `/compile <jurisdiction> [--limit N] [--rank R] [--force]` | Compile raw laws into knowledge graph |
-| `/index [--country X] [--compiled-only] [--raw-only]` | Build / update ChromaDB vector index |
-| `/search <query> [--country X] [--rank R] [--n N]` | Semantic search with ranked results |
+| `/index [--country X] [--compiled-only] [--raw-only] [--keyword-only] [--rebuild]` | Build / update the vector index (ChromaDB, local multilingual embeddings) and the BM25 keyword index |
+| `/search <query> [--country X] [--rank R] [--n N]` | Keyword (BM25) + vector search, merged by rank fusion, over articles and compiled notes |
 | `/qa <question>` | RAG answer with inline citations |
 | `/lint [--jurisdiction X] [--broken-links]` | Health check on knowledge base |
 | `/review-contract <pdf> [--country X] [--force]` | Check a contract PDF against the laws; returns a highlighted copy |
@@ -259,7 +259,7 @@ your-ai-lawyer/
     ├── compiler/             # parser, extractor, batch, tracker, lint
     ├── contract/             # Contract review: extract passages, validate findings, annotate PDF
     ├── indexer/              # ChromaDB embedding pipeline
-    └── query/                # Semantic search
+    └── query/                # Keyword + vector search, rank fusion
 ```
 
 ### Compilation pipeline
@@ -275,10 +275,10 @@ legalize-<country>/
 knowledge/laws/<country>/
   compiled notes with [[wikilinks]]
           │
-          ▼  /index (local ONNX embeddings — no API key)
+          ▼  /index (local multilingual ONNX embeddings — no API key)
           │
-data/chroma/
-  compiled collection + raw_chunks collection
+data/chroma/ + data/bm25/
+  compiled + raw_chunks collections, BM25 keyword index over both
           │
           ▼  /qa or /search
   citations: [BOE-A-XXXX-XXXXX, Art. N]

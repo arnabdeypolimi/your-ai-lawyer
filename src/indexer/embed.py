@@ -8,10 +8,13 @@ from pathlib import Path
 import chromadb
 import frontmatter
 from rich.console import Console
+from rich.markup import escape
 from rich.progress import BarColumn, MofNCompleteColumn, Progress, SpinnerColumn, TextColumn
 
-from src.store import open_chroma
+from src.indexer.embedding import MODEL_NAME, E5Embedding
+from src.store import embedding_model, get_collections, open_chroma
 from src.compiler.parser import PARSER_VERSION, LawDocument, iter_laws, parse_law
+from src.indexer import keyword
 
 ROOT = Path(__file__).parents[2]
 KNOWLEDGE_DIR = ROOT / "knowledge"
@@ -24,15 +27,19 @@ UPSERT_BATCH = 1000
 
 
 def _get_collections(client: chromadb.ClientAPI):
-    compiled = client.get_or_create_collection(
-        "compiled",
-        metadata={"hnsw:space": "cosine"},
-    )
-    raw_chunks = client.get_or_create_collection(
-        "raw_chunks",
-        metadata={"hnsw:space": "cosine"},
-    )
-    return compiled, raw_chunks
+    return get_collections(client)
+
+
+def _vectors(col):
+    """Embedding function for documents written to `col`, or None to let ChromaDB embed them.
+
+    With the multilingual model each raw document is embedded as "<law title>\n<text>", since an
+    article rarely names its law; the stored text stays as it is.
+    """
+    if embedding_model(col) != MODEL_NAME:
+        return None
+    embed = E5Embedding()
+    return lambda records: embed([keyword.doc_text(r[2].get("title", ""), r[1]) for r in records])
 
 
 def _chunk_text(text: str, max_chars: int = MAX_DOC_CHARS) -> list[str]:
@@ -102,14 +109,17 @@ def _replace_law_docs(raw_col, identifier: str, records: list[tuple[str, str, di
     """Write a law's current records, then drop its docs that are no longer produced.
 
     Writing first means a failed write leaves the law's previous docs in place instead of
-    removing the law from the index.
+    removing the law from the index. Vectors always come from `_vectors`, so every document of a
+    multilingual collection is embedded with its law title.
     """
+    vectors = _vectors(raw_col)
     for start in range(0, len(records), UPSERT_BATCH):
         batch = records[start:start + UPSERT_BATCH]
         raw_col.upsert(
             ids=[r[0] for r in batch],
             documents=[r[1] for r in batch],
             metadatas=[r[2] for r in batch],
+            embeddings=vectors(batch) if vectors else None,
         )
     current = {r[0] for r in records}
     stale = [i for i in raw_col.get(where={"identifier": identifier}, include=[])["ids"] if i not in current]
@@ -196,21 +206,73 @@ def main() -> None:
     parser.add_argument("--country", default="es", help="Country code (default: es)")
     parser.add_argument("--compiled-only", action="store_true")
     parser.add_argument("--raw-only", action="store_true")
+    parser.add_argument("--rebuild", action="store_true",
+                        help="delete both collections and build them again with the multilingual model")
+    parser.add_argument("--keyword-only", action="store_true",
+                        help="only rebuild the keyword (BM25) index from the documents already indexed "
+                             "(every other run rebuilds it too)")
     args = parser.parse_args()
+
+    if args.rebuild and (args.compiled_only or args.raw_only or args.keyword_only):
+        # --rebuild deletes both collections; a partial run would leave one of them empty.
+        console.print("[red]--rebuild re-embeds both collections; it cannot be combined with "
+                      "--compiled-only, --raw-only or --keyword-only.[/red]")
+        sys.exit(1)
+
+    do_compiled = not (args.raw_only or args.keyword_only)
+    do_raw = not (args.compiled_only or args.keyword_only)
+    do_keyword = True  # the keyword index holds both collections, so every run rebuilds it
+
+    if do_compiled or do_raw:
+        # Load the model before anything is deleted or indexed: a failed download must not cost the
+        # existing index (--rebuild), nor be caught and retried once per law.
+        try:
+            E5Embedding()._load()
+        except Exception as exc:
+            console.print(f"[red]Could not load the embedding model {MODEL_NAME}: {escape(str(exc))}[/red]")
+            sys.exit(1)
 
     CHROMA_DIR.mkdir(parents=True, exist_ok=True)
     client = open_chroma(CHROMA_DIR)
     compiled_col, raw_col = _get_collections(client)
+    # An empty collection without a recorded model (made by older code) is recreated with the
+    # multilingual one; otherwise it would be filled with ChromaDB's English default for good.
+    used = [c for c, u in ((compiled_col, do_compiled), (raw_col, do_raw)) if u]
+    drop = [c for c in (compiled_col, raw_col)
+            if args.rebuild or (c.name in {u.name for u in used} and not c.count()
+                                and embedding_model(c) != MODEL_NAME)]
+    # Checked before anything is deleted, so a refused run leaves the store and keyword index as they were.
+    dropped = {c.name for c in drop}
+    legacy = [c for c in used if c.name not in dropped and embedding_model(c) != MODEL_NAME]
+    if legacy:
+        built = ", ".join(f"{c.name} ({embedding_model(c) or 'ChromaDB default English model'})" for c in legacy)
+        console.print(f"[red]Built with another embedding model than {MODEL_NAME}: {escape(built)}. Adding "
+                      "documents would mix two vector spaces. Run with --rebuild (re-embeds everything, "
+                      "several hours for Spain) or fetch a new prebuilt index. --keyword-only still works.[/red]")
+        sys.exit(1)
+    if drop:
+        if any(c.count() for c in drop):
+            # The keyword index points at the documents being deleted; until it is rebuilt at the end
+            # (hours for --rebuild, or never if the run stops), search falls back to vector search.
+            keyword.clear()
+        for c in drop:
+            client.delete_collection(c.name)
+        compiled_col, raw_col = _get_collections(client)
 
-    if not args.raw_only:
+    if do_compiled:
         console.print("[bold]Indexing compiled notes...[/bold]")
         n = index_compiled(compiled_col, args.country)
         console.print(f"  Compiled notes indexed: {n}")
 
-    if not args.compiled_only:
+    if do_raw:
         console.print("[bold]Indexing raw law chunks...[/bold]")
         n = index_raw_chunks(raw_col, args.country)
         console.print(f"  Raw chunks indexed: {n}")
+
+    if do_keyword:
+        console.print("[bold]Building keyword index...[/bold]")
+        n = keyword.build(raw_col, compiled_col=compiled_col)
+        console.print(f"  Keyword index: {n} docs")
 
     console.print("\n[green]Index complete.[/green]")
     console.print(f"  compiled collection: {compiled_col.count()} docs")

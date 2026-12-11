@@ -13,6 +13,8 @@ only at the end moves data/chroma into place.
   tracker (data/index.json, data/manifest.json) gets entries only for laws it does not know yet.
 - Any failure before the final move leaves the repository unchanged; a failed move puts the old index
   back.
+- The keyword (BM25) index is not shipped: it is rebuilt from the new data/chroma (about 2 minutes),
+  so it always matches it.
 
 Disk space: the parts (the compressed archive) plus the unpacked index, at the same time.
 """
@@ -142,12 +144,22 @@ def _download_parts(url: str, tmp: Path) -> list[Path]:
         if exc.code == 404:
             raise FetchError(f"No prebuilt index is published at {url} yet. Build it with /index instead.")
         raise
+    from src.store import COLLECTIONS
     try:
         manifest = json.loads(manifest_path.read_text())
         parts = [(Path(p["file"]).name, int(p["bytes"]), str(p["sha256"])) for p in manifest["parts"]]
         expected = str(manifest["sha256"])
-    except (ValueError, KeyError, TypeError):
+        models = manifest.get("embedding_models") or {}
+        old_models = {name: models.get(name, "") for name in COLLECTIONS}
+    except (ValueError, KeyError, TypeError, AttributeError):
         raise FetchError(f"{url} is not an index manifest.")
+    from src.indexer.embedding import MODEL_NAME
+    old_models = {name: model for name, model in old_models.items() if model != MODEL_NAME}
+    if old_models:
+        # Checked before downloading: /index would refuse such an index and search would ignore its vectors.
+        used = ", ".join(f"{name}: {model or 'ChromaDB default'}" for name, model in old_models.items())
+        raise FetchError(f"The prebuilt index at {url} was built with another embedding model ({used}), "
+                         f"not {MODEL_NAME}. Rebuild locally instead: uv run python -m src.indexer.embed --rebuild")
     # Parts come from the release the manifest was served from ("latest" resolved once), so a release
     # published during the download cannot mix two indexes.
     # Parts sit beside the manifest in the same release (the URL is pinned to a tag above). Never use
@@ -239,6 +251,9 @@ def fetch(url: str, root: Path = ROOT, force: bool = False) -> Path:
             if moved is not None:
                 moved.rename(chroma)
             raise FetchError(f"Could not move the new index into place ({exc}); the old index was kept.")
+        # The keyword index belonged to the index just replaced; main() builds a new one.
+        from src.indexer import keyword
+        keyword.clear(root / "data" / "bm25")
         # Notes and tracker entries only once the index is in place, so a failed swap changes nothing.
         added, kept = _merge_missing(staging / "knowledge", root / "knowledge")
         tracked = sum(_merge_tracker(staging / f, root / f) for f in TRACKER_FILES)
@@ -259,6 +274,18 @@ def main() -> None:
     except (FetchError, OSError) as exc:
         console.print(str(exc), style="red", markup=False, highlight=False, soft_wrap=True)
         sys.exit(1)
+    from src.indexer import keyword
+    from src.store import get_collections, open_chroma
+    console.print("Building the keyword index (about 2 minutes)...", markup=False, highlight=False)
+    try:
+        compiled_col, raw_col = get_collections(open_chroma(chroma))
+        n = keyword.build(raw_col, compiled_col=compiled_col)
+    except Exception as exc:
+        console.print(f"The index was installed in {chroma}, but building the keyword index failed: {exc}. "
+                      "Retry with: uv run python -m src.indexer.embed --keyword-only",
+                      style="red", markup=False, highlight=False, soft_wrap=True)
+        sys.exit(1)
+    console.print(f"Keyword index: {n} docs.", markup=False, highlight=False)
     console.print(f"Index ready in {chroma}. Try: /qa ¿Cuánto puede ser la fianza de un alquiler?",
                   markup=False, highlight=False)
 
