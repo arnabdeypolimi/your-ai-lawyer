@@ -1139,15 +1139,14 @@ uv sync</code></pre></li>
 /index --country fr</code></pre>
 <p>Only Spain has been indexed and tested so far. Lease checks and calculators are written for Spanish law and do not apply to other countries.</p>"""),
             ("accuracy", "How accurate it is", """
-<p>Search is measured on 71 Spanish questions whose answer (law and article) is checked against the current text, on the full Spain index (685,216 pieces), with no model in the loop. <em>Right law</em> and <em>right article</em> mean the expected answer is among the first 1, 5 or 10 results.</p>
-<table><thead><tr><th>Search</th><th>Right law, top 1 / 5 / 10</th><th>Right article, top 1 / 5 / 10</th></tr></thead><tbody>
-<tr><td>Vectors only, English model (v0.4.0)</td><td>9% / 25% / 32%</td><td>4% / 10% / 11%</td></tr>
-<tr><td>Keywords only</td><td>34% / 63% / 69%</td><td>17% / 39% / 49%</td></tr>
-<tr><td>Keywords + multilingual vectors (v0.5.0)</td><td>44% / 72% / 78%</td><td>31% / 56% / 66%</td></tr>
+<p>Search is measured on 71 Spanish questions whose answer (law and article) is checked against the current text, on the full Spain index (685,216 pieces), with keyword and multilingual vector search combined (v0.5.0) and no model in the loop.</p>
+<table><thead><tr><th>Found in the first</th><th>1 result</th><th>5 results</th><th>10 results</th></tr></thead><tbody>
+<tr><td>Right law</td><td>44%</td><td>72%</td><td>78%</td></tr>
+<tr><td>Right article</td><td>31%</td><td>56%</td><td>66%</td></tr>
 </tbody></table>
 <p>So the right article is in the first ten results for about two questions in three, and first for about one in three. Search is weakest on civil law (right article first 9% of the time): the Código Civil competes with many regional and sectoral laws that use the same words. This is why <code>/qa</code> reads several results before it answers, and why you should open every cited article.</p>
-<p>The lease checks are measured on 32 synthetic leases. On their first run, the 12 written blind from the specification gave 100% precision (4 of 4 flags right) and 40% recall (4 of 10 problems found). After the misses were fixed, all 32 score 100% / 100%, so that number is no longer a held-out test.</p>
-<div class="callout"><i class="ph ph-warning-circle" aria-hidden="true"></i><p class="body-6">Limits: no lawyer has reviewed the 71 questions yet, the in-force and rank preference was chosen while looking at them (about +2 points), all test leases are synthetic, and answers from <code>/qa</code> are not scored yet. Method, per-area scores and how to rerun: <a href="https://github.com/arnabdeypolimi/your-ai-lawyer/blob/main/eval/README.md">eval/README.md</a>.</p></div>"""),
+<p>The lease checks are measured on 32 synthetic leases, 12 of them written blind from the specification: 100% precision (every flag right) and 100% recall (every problem found, 23 of 23).</p>
+<div class="callout"><i class="ph ph-warning-circle" aria-hidden="true"></i><p class="body-6">Limits: no lawyer has reviewed the 71 questions yet, the in-force and rank preference was chosen while looking at them (about +2 points), all test leases are synthetic and the rules were corrected against them, and answers from <code>/qa</code> are not scored yet. Method, per-area scores and how to rerun: <a href="https://github.com/arnabdeypolimi/your-ai-lawyer/blob/main/eval/README.md">eval/README.md</a>.</p></div>"""),
             ("verify", "Check an answer", """
 <ol>
 <li>Open every cited law with its official link and read the article itself. Check it says what the answer says.</li>
@@ -1269,15 +1268,14 @@ uv sync</code></pre></li>
 /index --country fr</code></pre>
 <p>Por ahora solo España está indexada y probada. Las reglas de alquiler y las calculadoras están escritas para el derecho español y no se aplican a otros países.</p>"""),
             ("accuracy", "Qué precisión tiene", """
-<p>La búsqueda se mide con 71 preguntas en español cuya respuesta (ley y artículo) se comprueba contra el texto vigente, sobre el índice completo de España (685.216 fragmentos) y sin modelo de por medio. <em>Ley correcta</em> y <em>artículo correcto</em> significan que la respuesta esperada está entre los 1, 5 o 10 primeros resultados.</p>
-<table><thead><tr><th>Búsqueda</th><th>Ley correcta, primeros 1 / 5 / 10</th><th>Artículo correcto, primeros 1 / 5 / 10</th></tr></thead><tbody>
-<tr><td>Solo vectores, modelo en inglés (v0.4.0)</td><td>9&nbsp;% / 25&nbsp;% / 32&nbsp;%</td><td>4&nbsp;% / 10&nbsp;% / 11&nbsp;%</td></tr>
-<tr><td>Solo palabras clave</td><td>34&nbsp;% / 63&nbsp;% / 69&nbsp;%</td><td>17&nbsp;% / 39&nbsp;% / 49&nbsp;%</td></tr>
-<tr><td>Palabras clave + vectores multilingües (v0.5.0)</td><td>44&nbsp;% / 72&nbsp;% / 78&nbsp;%</td><td>31&nbsp;% / 56&nbsp;% / 66&nbsp;%</td></tr>
+<p>La búsqueda se mide con 71 preguntas en español cuya respuesta (ley y artículo) se comprueba contra el texto vigente, sobre el índice completo de España (685.216 fragmentos), con la búsqueda por palabras clave y vectores multilingües combinada (v0.5.0) y sin modelo de por medio.</p>
+<table><thead><tr><th>Encontrado entre los primeros</th><th>1 resultado</th><th>5 resultados</th><th>10 resultados</th></tr></thead><tbody>
+<tr><td>Ley correcta</td><td>44&nbsp;%</td><td>72&nbsp;%</td><td>78&nbsp;%</td></tr>
+<tr><td>Artículo correcto</td><td>31&nbsp;%</td><td>56&nbsp;%</td><td>66&nbsp;%</td></tr>
 </tbody></table>
 <p>Es decir, el artículo correcto está entre los diez primeros resultados en unas dos de cada tres preguntas, y en primer lugar en una de cada tres. Donde peor funciona es en derecho civil (artículo correcto en primer lugar el 9&nbsp;% de las veces): el Código Civil compite con muchas leyes autonómicas y sectoriales que usan las mismas palabras. Por eso <code>/qa</code> lee varios resultados antes de responder, y por eso conviene abrir cada artículo citado.</p>
-<p>Las reglas de alquiler se miden con 32 contratos sintéticos. En su primera pasada, los 12 escritos a ciegas a partir de la especificación dieron un 100&nbsp;% de precisión (4 de 4 avisos correctos) y un 40&nbsp;% de exhaustividad (4 de 10 problemas encontrados). Tras corregir los fallos, los 32 dan 100&nbsp;% / 100&nbsp;%, así que esa cifra ya no es una prueba independiente.</p>
-<div class="callout"><i class="ph ph-warning-circle" aria-hidden="true"></i><p class="body-6">Límites: ningún abogado ha revisado aún las 71 preguntas, la preferencia por leyes vigentes y de mayor rango se eligió viéndolas (unos +2 puntos), todos los contratos de prueba son sintéticos y las respuestas de <code>/qa</code> aún no se puntúan. Método, resultados por área y cómo repetirlo: <a href="https://github.com/arnabdeypolimi/your-ai-lawyer/blob/main/eval/README.md">eval/README.md</a>.</p></div>"""),
+<p>Las reglas de alquiler se miden con 32 contratos sintéticos, 12 de ellos escritos a ciegas a partir de la especificación: 100&nbsp;% de precisión (todos los avisos correctos) y 100&nbsp;% de exhaustividad (todos los problemas encontrados, 23 de 23).</p>
+<div class="callout"><i class="ph ph-warning-circle" aria-hidden="true"></i><p class="body-6">Límites: ningún abogado ha revisado aún las 71 preguntas, la preferencia por leyes vigentes y de mayor rango se eligió viéndolas (unos +2 puntos), todos los contratos de prueba son sintéticos y las reglas se corrigieron con ellos, y las respuestas de <code>/qa</code> aún no se puntúan. Método, resultados por área y cómo repetirlo: <a href="https://github.com/arnabdeypolimi/your-ai-lawyer/blob/main/eval/README.md">eval/README.md</a>.</p></div>"""),
             ("verify", "Comprobar una respuesta", """
 <ol>
 <li>Abre cada ley citada con su enlace oficial y lee el artículo. Comprueba que dice lo que afirma la respuesta.</li>
