@@ -316,3 +316,26 @@ def test_fetch_refuses_an_index_with_triggers_or_views(tmp_path, ddl):
     con.close()
     with pytest.raises(FetchError, match="does not create"):
         _check_embedding_functions(tmp_path / "chroma")
+
+
+def test_fetch_refuses_a_trigger_disguised_with_another_type_label(tmp_path):
+    import sqlite3
+    from src.indexer.fetch import _check_embedding_functions
+    _sqlite_index(tmp_path / "chroma", {"embedding_function": {"type": "legacy"}})
+    con = sqlite3.connect(tmp_path / "chroma" / "chroma.sqlite3")
+    con.execute("PRAGMA writable_schema = ON")
+    con.execute("INSERT INTO sqlite_master VALUES ('TRIGGER', 't', 'collections', 0, "
+                "'/* table */ CREATE TRIGGER t AFTER INSERT ON collections BEGIN SELECT 1; END')")
+    con.commit()
+    con.close()
+    # Refused either by the schema allowlist or by SQLite itself as a malformed schema.
+    with pytest.raises(FetchError, match="Nothing was changed"):
+        _check_embedding_functions(tmp_path / "chroma")
+
+
+def test_fetch_refuses_journal_files(tmp_path):
+    from src.indexer.fetch import _check_embedding_functions
+    _sqlite_index(tmp_path / "chroma", {"embedding_function": {"type": "legacy"}})
+    (tmp_path / "chroma" / "chroma.sqlite3-wal").write_bytes(b"x")
+    with pytest.raises(FetchError, match="journal"):
+        _check_embedding_functions(tmp_path / "chroma")

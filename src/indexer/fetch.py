@@ -22,6 +22,7 @@ Disk space: the parts (the compressed archive) plus the unpacked index, at the s
 import argparse
 import hashlib
 import json
+import re
 import shutil
 import sys
 import tarfile
@@ -225,6 +226,23 @@ def _allowed_embedding_function(ef) -> bool:
     return ef.get("type") in ("legacy", "unknown")
 
 
+_TABLE_SQL = re.compile(r"CREATE\s+TABLE\s", re.IGNORECASE)
+_FTS_SQL = re.compile(r"CREATE\s+VIRTUAL\s+TABLE\s+\S+\s+USING\s+fts5\s*\(", re.IGNORECASE)
+_INDEX_SQL = re.compile(r"CREATE\s+(UNIQUE\s+)?INDEX\s", re.IGNORECASE)
+
+
+def _plain_schema_object(kind: str, name: str, sql: str | None) -> bool:
+    """A table, fts5 virtual table or index as ChromaDB creates it; fail closed on anything else.
+
+    The SQL must start with the statement (no leading comment), so it cannot hide a trigger or view.
+    """
+    if kind == "index":
+        return (sql is None and str(name).startswith("sqlite_autoindex_")) or bool(sql and _INDEX_SQL.match(sql))
+    if kind == "table":
+        return bool(sql and (_TABLE_SQL.match(sql) or _FTS_SQL.match(sql)))
+    return False
+
+
 def _check_embedding_functions(chroma_dir: Path) -> None:
     """Refuse an index whose collections record an embedding function other than the project's.
 
@@ -238,16 +256,23 @@ def _check_embedding_functions(chroma_dir: Path) -> None:
     db = chroma_dir / "chroma.sqlite3"
     if not db.is_file():
         raise FetchError("The archive's data/chroma has no chroma.sqlite3. Nothing was changed.")
+    # A write-ahead log is applied when ChromaDB opens the database, so the checked content could
+    # differ from what it uses. A packed index is closed and never has one.
+    if any(chroma_dir.glob("chroma.sqlite3-*")):
+        raise FetchError("The archive's index ships SQLite journal files (chroma.sqlite3-wal/-shm). "
+                         "It was not installed. Nothing was changed.")
     try:
         con = sqlite3.connect(f"file:{db}?mode=ro", uri=True)
         try:
-            # A trigger fires when ChromaDB later writes to its own database (migrations, collection
-            # updates) and could rewrite a config after this check; a view could show this check other
-            # rows than ChromaDB stores. ChromaDB's schema has neither.
-            hidden = con.execute("SELECT type, name FROM sqlite_master WHERE type IN ('trigger', 'view')").fetchall()
-            if hidden:
-                raise FetchError(f"The archive's index contains SQLite {', '.join(f'{t} {n}' for t, n in hidden)}, "
-                                 "which ChromaDB does not create. It was not installed. Nothing was changed.")
+            # Only plain tables and indexes, as ChromaDB creates. A trigger fires when ChromaDB later
+            # writes to its own database and could rewrite a config after this check; a view could show
+            # this check other rows than ChromaDB uses. SQLite decides what an object is by parsing its
+            # SQL, not by the type label, which a crafted file can set freely, so both are checked.
+            odd = [f"{t} {n}" for t, n, sql in con.execute("SELECT type, name, sql FROM sqlite_master")
+                   if not _plain_schema_object(t, n, sql)]
+            if odd:
+                raise FetchError(f"The archive's index contains SQLite objects ChromaDB does not create "
+                                 f"({', '.join(odd[:5])}). It was not installed. Nothing was changed.")
             rows = con.execute("SELECT name, config_json_str, schema_str FROM collections").fetchall()
         finally:
             con.close()
