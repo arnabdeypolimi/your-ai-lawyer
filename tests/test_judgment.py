@@ -189,3 +189,39 @@ def test_ground_titles_versus_wrapped_text():
 def test_outcomes(ruling, outcome):
     j = parse_text(f"Roj: STS 1/2026 - ECLI:ES:TS:2026:1\nFALLO\n{ruling}\n", RESOLVER)
     assert j.outcome == outcome
+
+
+# --- review fixes (PR #31) ---
+
+def test_thousands_dot_article_numbers():
+    got = [(c.identifier, c.article) for c in extract_citations(
+        "conforme al art. 1.902 del Código Civil y los arts. 1.091 y 1.258 CC; art. 1.124.2 CC; art. 24.1 CE",
+        RESOLVER)]
+    assert got == [("BOE-A-1889-4763", "1902"), ("BOE-A-1889-4763", "1091"), ("BOE-A-1889-4763", "1258"),
+                   ("BOE-A-1889-4763", "1124"), ("BOE-A-1978-31229", "24")]
+
+
+def test_lowercase_word_on_its_own_line_is_not_a_heading():
+    text = ("Roj: STS 2/2026 - ECLI:ES:TS:2026:2\nANTECEDENTES DE HECHO\nPRIMERO.- Las partes no alcanzaron ningún\n"
+            "acuerdo.\nfallo.\nvoto particular de nadie\nFUNDAMENTOS DE DERECHO\nPRIMERO.- Costas\nSe imponen.\n"
+            "FALLO\nDesestimar el recurso.\n")
+    j = parse_text(text, RESOLVER)
+    assert j.ruling == "Desestimar el recurso." and j.outcome == "dismissed"
+    assert "acuerdo." in j.background and j.dissent == ""
+    assert j.grounds[0].text == "Se imponen."
+
+
+def test_quoted_lower_court_ruling_is_not_this_ruling():
+    text = ("Roj: SAP M 3/2026 - ECLI:ES:APM:2026:3\nANTECEDENTES DE HECHO\nPrimero.La sentencia apelada dice:\n"
+            "FALLO\nQue debo estimar y estimo la demanda.\nFUNDAMENTOS DE DERECHO\nPRIMERO.- Fondo\nNo procede.\n"
+            "FALLAMOS\nDesestimamos el recurso.\n")
+    j = parse_text(text, RESOLVER)
+    assert j.ruling == "Desestimamos el recurso." and j.outcome == "dismissed"
+    assert "estimo la demanda" in j.background
+    assert j.grounds[0].text == "No procede."
+
+
+def test_outcome_is_the_first_decision():
+    j = parse_text("Roj: STS 4/2026 - ECLI:ES:TS:2026:4\nFALLO\n1.º Estimar el recurso de casación. "
+                   "2.º Casar la sentencia. 3.º Desestimar el recurso de apelación.\n", RESOLVER)
+    assert j.outcome == "upheld"

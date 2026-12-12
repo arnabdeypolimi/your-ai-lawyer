@@ -97,7 +97,7 @@ def build_query(text: str = "", *, court: str | None = None, jurisdiction: str |
     if text.strip():
         fields.append(("TEXT", text.strip()))
     if roj:
-        fields.append(("ROJ", roj))
+        fields.append(("ROJ", " ".join(roj.split()).upper()))
     if court:
         if court not in COURTS:
             raise ValueError(f"unknown court {court!r}; one of: {', '.join(COURTS)}")
@@ -170,10 +170,24 @@ def pdf_url(doc_url: str) -> str:
 
 def case_slug(roj: str) -> str:
     """File name stem for a ROJ, as CENDOJ names its PDFs: 'STS 4404/2026' -> 'STS_4404_2026'."""
-    slug = re.sub(r"[^A-Za-z0-9]+", "_", roj).strip("_")
+    slug = re.sub(r"[^A-Za-z0-9]+", "_", roj.upper()).strip("_")  # "sts 1/2026" is "STS 1/2026"
     if not slug:
         raise ValueError(f"bad ROJ: {roj!r}")
     return slug
+
+
+def wait_turn(cases_dir: Path = CASES_DIR, clock=time.time, sleep=time.sleep) -> None:
+    """Wait until MIN_INTERVAL after the last request to CENDOJ (by any run), then stamp this one."""
+    cases_dir.mkdir(parents=True, exist_ok=True)
+    stamp = cases_dir / STAMP_FILE
+    try:
+        last = float(stamp.read_text())
+    except (FileNotFoundError, ValueError):
+        last = 0.0
+    wait = last + MIN_INTERVAL - clock()
+    if wait > 0:
+        sleep(min(wait, MIN_INTERVAL))
+    stamp.write_text(str(clock()))
 
 
 def _check_status(status: int, url: str) -> None:
@@ -192,16 +206,7 @@ class Client:
         self.clock, self.sleep = clock, sleep
 
     def _wait_turn(self) -> None:
-        self.cases_dir.mkdir(parents=True, exist_ok=True)
-        stamp = self.cases_dir / STAMP_FILE
-        try:
-            last = float(stamp.read_text())
-        except (FileNotFoundError, ValueError):
-            last = 0.0
-        wait = last + MIN_INTERVAL - self.clock()
-        if wait > 0:
-            self.sleep(min(wait, MIN_INTERVAL))
-        stamp.write_text(str(self.clock()))
+        wait_turn(self.cases_dir, self.clock, self.sleep)
 
     def search(self, text: str = "", n: int = MAX_RESULTS, **filters) -> tuple[int, list[Hit]]:
         """One request: the first page of hits, newest first, at most n (and MAX_RESULTS) of them."""
@@ -239,16 +244,20 @@ class Client:
         if path := self.cached(roj):
             return path
         _, hits = self.search(roj=roj, n=1)
-        match = [h for h in hits if h.roj.replace(" ", "") == roj.replace(" ", "")]
+        match = [h for h in hits if _roj_key(h.roj) == _roj_key(roj)]
         if not match:
             raise CendojError(f"No judgment with ROJ {roj} on CENDOJ.")
         return self.fetch(match[0])
 
 
+def _roj_key(roj: str) -> str:
+    return re.sub(r"\s+", "", roj).upper()
+
+
 class BrowserTransport:
     """Requests made from inside a headless Chromium page on poderjudicial.es."""
 
-    def __init__(self):
+    def __init__(self, cases_dir: Path = CASES_DIR):
         try:
             from playwright.sync_api import sync_playwright
         except ImportError:
@@ -262,6 +271,7 @@ class BrowserTransport:
         self._page = self._browser.new_page()
         self._page.set_default_timeout(TIMEOUT_MS)
         try:
+            wait_turn(cases_dir)  # the page load is a request to CENDOJ too
             resp = self._guard(lambda: self._page.goto(SEARCH_PAGE, wait_until="domcontentloaded"), SEARCH_PAGE)
             _check_status(resp.status if resp else 0, SEARCH_PAGE)
         except CendojError:

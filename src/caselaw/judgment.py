@@ -50,12 +50,14 @@ _HEADER_KEYS = {
     "nº de recurso": "appeal", "nº de resolución": "resolution", "procedimiento": "procedure",
     "ponente": "ponente", "tipo de resolución": "kind", "resoluciones del caso": "related",
 }
+# Section headings are matched in upper case only, as CENDOJ prints them: a wrapped line holding
+# just "acuerdo." or "fallo." is text, not a heading.
 _SECTIONS = [
-    ("background", re.compile(r"^ANTECEDENTES\s+DE\s+HECHO\b\.?$", re.I)),
-    ("facts", re.compile(r"^HECHOS\s+PROBADOS\b\.?$", re.I)),
-    ("grounds", re.compile(r"^(FUNDAMENTOS\s+DE\s+DERECHO|FUNDAMENTOS\s+JUR[ÍI]DICOS|RAZONAMIENTOS\s+JUR[ÍI]DICOS)\b\.?$", re.I)),
-    ("ruling", re.compile(r"^(F\s*A\s*L\s*L\s*O|F\s*A\s*L\s*L\s*A\s*M\s*O\s*S|PARTE\s+DISPOSITIVA|LA\s+SALA\s+ACUERDA|DISPONGO|ACUERDO)\s*[:.]?$", re.I)),
-    ("dissent", re.compile(r"^VOTOS?\s+PARTICULAR(ES)?\b.*$", re.I)),
+    ("background", re.compile(r"^ANTECEDENTES\s+DE\s+HECHO\.?$")),
+    ("facts", re.compile(r"^HECHOS\s+PROBADOS\.?$")),
+    ("grounds", re.compile(r"^(FUNDAMENTOS\s+DE\s+DERECHO|FUNDAMENTOS\s+JUR[ÍI]DICOS|RAZONAMIENTOS\s+JUR[ÍI]DICOS)\.?$")),
+    ("ruling", re.compile(r"^(F\s*A\s*L\s*L\s*O|F\s*A\s*L\s*L\s*A\s*M\s*O\s*S|PARTE\s+DISPOSITIVA|LA\s+SALA\s+ACUERDA|DISPONGO|ACUERDO)\s*[:.]?$")),
+    ("dissent", re.compile(r"^VOTOS?\s+PARTICULAR(ES)?\b[^a-z]*$")),
 ]
 _GROUND = re.compile(r"^(?P<ord>[A-Za-zÁÉÍÓÚáéíóú]+(?:\s+[A-Za-zÁÉÍÓÚáéíóú]+)?)\s*(?:\.\s*-|\.|-|:)\s*(?P<rest>.*)$")
 _OUTCOMES = [  # first label whose pattern occurs in the ruling's opening; order matters
@@ -260,11 +262,14 @@ def _is_title(rest: str, next_line: str, wrapped: bool = False) -> bool:
 
 
 def _outcome(ruling: str) -> str:
+    """The label of the ruling's first decision verb ("1.º Estimar ... 3.º Desestimar" -> upheld).
+
+    At the same position the list order decides ("estimar parcialmente" before "estimar").
+    """
     head = _fold(ruling[:600])
-    for label, pattern in _OUTCOMES:
-        if re.search(pattern, head):
-            return label
-    return ""
+    found = [(m.start(), order, label) for order, (label, pattern) in enumerate(_OUTCOMES)
+             if (m := re.search(pattern, head))]
+    return min(found)[2] if found else ""
 
 
 def parse_text(text: str, resolver: "LawResolver | None" = None) -> Judgment:
@@ -273,8 +278,14 @@ def parse_text(text: str, resolver: "LawResolver | None" = None) -> Judgment:
     start = _parse_header(lines, j)
     parts: dict[str, list[str]] = {}
     current = None
-    for line in lines[start:]:
+    body_lines = lines[start:]
+    # An appeal judgment often quotes the lower court's FALLO in its ANTECEDENTES. When the text
+    # has legal grounds, only a ruling heading after them is this judgment's ruling.
+    has_grounds = any(_section_of(line) == "grounds" for line in body_lines)
+    for line in body_lines:
         name = _section_of(line)
+        if name == "ruling" and has_grounds and "grounds" not in parts:
+            name = None
         if name and (name not in parts or name == "dissent"):
             current = name
             parts.setdefault(name, [])
@@ -373,6 +384,9 @@ def extract_citations(text: str, resolver: LawResolver) -> list[Citation]:
         dotted = False
         for num in re.findall(_ART_NUM, m.group("nums")):
             parts = re.split(r"\s*\.\s*", num)
+            if len(parts) > 1 and re.fullmatch(r"\d{1,2}", parts[0]) and re.fullmatch(r"\d{3}", parts[1]) \
+                    and re.search(r"\d\.\d{3}(?!\d)", num):
+                parts = [parts[0] + parts[1], *parts[2:]]  # "1.902" (Código Civil style) is article 1902
             if dotted and len(parts) == 1:
                 continue  # "art. 439.6 y 7": after a paragraph, a bare number is another paragraph
             dotted = len(parts) > 1

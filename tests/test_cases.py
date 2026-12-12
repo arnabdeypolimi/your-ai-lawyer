@@ -169,3 +169,45 @@ def test_high_finding_still_needs_a_law_article():
 def test_resolver_is_lazy(tmp_path):
     r = LawResolver(laws_dir=tmp_path / "missing")
     assert r.resolve("Ley 1/1999") == "" and r.resolve("CC") == "BOE-A-1889-4763"
+
+
+# --- review fixes (PR #31) ---
+
+def test_check_rejects_fj_zero(tmp_path, col, monkeypatch):
+    monkeypatch.setattr(cases, "parse_pdf", lambda path, resolver=None: parse_text(
+        "Roj: STS 5/2026 - ECLI:ES:TS:2026:5\nFUNDAMENTOS DE DERECHO\nTexto sin fundamentos numerados.\n", RESOLVER))
+    src = tmp_path / "x.pdf"
+    src.write_bytes(b"%PDF-")
+    cases.add(str(src), cases_dir=tmp_path / "cases", collection=col)
+    assert "1 or more" in cases.check("STS 5/2026", 0, tmp_path / "cases")
+    assert cases.check("sts 5/2026", None, tmp_path / "cases") is None  # ROJ case does not matter
+
+
+def test_index_writes_before_deleting(col):
+    j = parse_text(SUPREME, RESOLVER)
+    cases.index_case(col, j, "x.md")
+    before = set(col.get(where={"roj": j.roj}, include=[])["ids"])
+
+    def failing_upsert(**kwargs):
+        raise RuntimeError("embedding failed")
+
+    real = col.upsert
+    col.upsert = failing_upsert
+    with pytest.raises(RuntimeError):
+        cases.index_case(col, j, "x.md")
+    col.upsert = real
+    assert set(col.get(where={"roj": j.roj}, include=[])["ids"]) == before
+
+
+def test_recreated_collection_is_rebuilt(tmp_path, monkeypatch):
+    import src.store as store
+    cases_dir = tmp_path / "cases"
+    cases_dir.mkdir()
+    (cases_dir / "STS_1234_2025.parsed.json").write_text(
+        __import__("json").dumps(parse_text(SUPREME, RESOLVER).to_dict()))
+    client = chromadb.EphemeralClient()
+    fresh = client.create_collection(f"rebuilt_{id(tmp_path)}", embedding_function=WordEmbedding())
+    monkeypatch.setattr(store, "get_case_collection", lambda c: (fresh, True))
+    monkeypatch.setattr(store, "open_chroma", lambda path: client)
+    col = cases.open_collection(cases_dir / "chroma")
+    assert col.get(where={"roj": "STS 1234/2025"}, include=[])["ids"]

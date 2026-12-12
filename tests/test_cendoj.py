@@ -196,3 +196,18 @@ def test_browser_timeout_becomes_cendoj_error():
 
     with pytest.raises(CendojError, match="did not answer in time.*open it in your browser: u"):
         cendoj.BrowserTransport._guard(slow, "u")
+
+
+def test_roj_matching_ignores_case(tmp_path):
+    assert cendoj.case_slug("sts 4404/2026") == "STS_4404_2026"
+    t = FakeTransport(FIXTURE.read_text())
+    path = client(tmp_path, t).fetch_roj("sap b 8625/2026")
+    assert path.name == "SAP_B_8625_2026.pdf"
+    assert parse_qs(t.calls[0][2])["ROJ"] == ["SAP B 8625/2026"]
+
+
+def test_wait_turn_is_shared_by_page_load_and_requests(tmp_path):
+    clock = Clock()
+    cendoj.wait_turn(tmp_path, clock, clock.sleep)  # e.g. the browser's first page load
+    client(tmp_path, FakeTransport(FIXTURE.read_text()), clock).search("a")
+    assert clock.slept == [pytest.approx(cendoj.MIN_INTERVAL)]

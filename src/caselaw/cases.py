@@ -72,19 +72,27 @@ def case_records(j: Judgment, source_path: str) -> list[tuple[str, str, dict]]:
 def index_case(col, j: Judgment, source_path: str) -> int:
     """Replace the judgment's documents in the collection; return how many were written."""
     records = case_records(j, source_path)
-    old = col.get(where={"roj": j.roj}, include=[])["ids"]
-    if old:
-        col.delete(ids=old)
+    # Write first, then drop documents no longer produced: a failed write keeps the old ones searchable.
     for start in range(0, len(records), 500):
         batch = records[start:start + 500]
         col.upsert(ids=[r[0] for r in batch], documents=[r[1] for r in batch], metadatas=[r[2] for r in batch])
+    current = {r[0] for r in records}
+    stale = [i for i in col.get(where={"roj": j.roj}, include=[])["ids"] if i not in current]
+    if stale:
+        col.delete(ids=stale)
     return len(records)
 
 
 def open_collection(chroma_dir: Path = CASE_CHROMA_DIR):
+    """The case_law collection; rebuilt from the saved judgments when it had to be recreated."""
     from src.store import get_case_collection, open_chroma
     chroma_dir.mkdir(parents=True, exist_ok=True)
-    return get_case_collection(open_chroma(chroma_dir))
+    col, recreated = get_case_collection(open_chroma(chroma_dir))
+    if recreated and list_cases(chroma_dir.parent):
+        print("The case index is missing or was built with another embedding model; rebuilding it from the saved judgments...",
+              file=sys.stderr)
+        reindex(chroma_dir.parent, col)
+    return col
 
 
 def save(j: Judgment, pdf: Path, cases_dir: Path = CASES_DIR) -> Path:
@@ -163,6 +171,8 @@ def search(query: str, n: int = 5, collection=None) -> list[dict]:
 
 def check(roj: str, fj: int | None = None, cases_dir: Path = CASES_DIR) -> str | None:
     """None if the judgment (and legal ground) is in the library, else why not."""
+    if fj is not None and fj < 1:
+        return "fj must be the number of a legal ground, 1 or more (1 is PRIMERO)."
     j = load(roj, cases_dir)
     if j is None:
         return f"{roj} is not in the case library. Add it first: uv run python -m src.caselaw.cases add \"{roj}\""
