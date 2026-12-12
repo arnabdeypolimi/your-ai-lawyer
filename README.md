@@ -53,6 +53,7 @@ Spain is wired up (12,000+ laws from the BOE). 27 more countries are one `git su
 
 - **Stays on your machine:** the raw laws, the compiled notes, the embeddings (a local multilingual ONNX model, downloaded once from Hugging Face), the ChromaDB index and the keyword index. There is no server, account, telemetry or analytics; ChromaDB's own anonymous telemetry is switched off in code (`src/store.py`).
 - **Goes to Anthropic through Claude Code:** the law text `/compile` reads, your `/qa` and `/search` queries along with the passages they pull up, and the text of any contract you pass to `/review-contract` or `/contract-qa`. Whatever data terms apply to your Claude Code account apply here.
+- **Goes to CENDOJ (poderjudicial.es), only when you look up case law:** your search words and filters, and the judgment you ask for. Nothing is sent otherwise.
 
 If you want a search with no model in the loop, run it directly: `uv run python -m src.query.search "right to housing" --country es`.
 
@@ -324,6 +325,22 @@ compiled_at: 2026-04-21
 ```
 
 Then a summary, key provisions (bullets), cross-references as wikilinks, any supersedes/implements relationships, concept tags, and a path back to the raw source. `knowledge/` is a valid Obsidian vault — point Obsidian at it and the graph is there.
+
+---
+
+## Case law lookup (preview)
+
+Judgments are looked up on CENDOJ, the judiciary's public database, only when you ask: one search or one judgment at a time. There is no corpus and no bulk download (CENDOJ's legal notice forbids both). A fetched judgment is kept in `data/cases/` (git-ignored) and never downloaded again.
+
+CENDOJ refuses clients that are not browsers, so the lookup drives a headless Chromium. It is an optional install:
+
+```bash
+uv sync --extra caselaw && uv run playwright install chromium   # about 100 MB
+uv run python -m src.caselaw.cendoj search "fianza arrendamiento" --court ts-civil --from 2020-01-01 --n 5
+uv run python -m src.caselaw.cendoj fetch "STS 6063/2025"
+```
+
+Requests are at least 3 seconds apart and a search returns at most 10 results. If CENDOJ refuses a request or shows a CAPTCHA, the lookup stops and prints the link to open in your browser; it never tries to get past either.
 
 ---
 

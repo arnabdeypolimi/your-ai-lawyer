@@ -19,3 +19,4 @@ dist/
 data/chroma.old-*/
 data/.fetch-*/
 .playwright-mcp/
+data/cases/
