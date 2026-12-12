@@ -53,6 +53,7 @@ España está lista (12 000+ leyes del BOE). 27 países más están a un `git su
 
 - **Se queda en tu máquina:** las leyes originales, las notas compiladas, los embeddings (un modelo ONNX multilingüe local, descargado una vez de Hugging Face), el índice ChromaDB y el índice de palabras clave. No hay servidor, cuenta, telemetría ni analítica; la telemetría anónima de ChromaDB está desactivada en el código (`src/store.py`).
 - **Va a Anthropic a través de Claude Code:** el texto legal que lee `/compile`, tus consultas de `/qa` y `/search` junto con los pasajes que recuperan, y el texto de cualquier contrato que pases a `/review-contract` o `/contract-qa`. Se aplican las condiciones de datos de tu cuenta de Claude Code.
+- **Va al CENDOJ (poderjudicial.es), solo cuando buscas jurisprudencia:** las palabras y filtros de tu búsqueda y la resolución que pides. Si no, no se envía nada.
 
 Si quieres buscar sin ningún modelo de por medio, ejecútalo directamente: `uv run python -m src.query.search "derecho a la vivienda" --country es`.
 
@@ -185,6 +186,8 @@ Necesita el índice del paso anterior y solo funciona con PDF con texto. [Revisi
 | `/lint [--jurisdiction X] [--broken-links]` | Revisión de salud de la base de conocimiento |
 | `/review-contract <pdf> [--country X] [--force]` | Revisa un contrato en PDF contra las leyes; devuelve una copia resaltada |
 | `/contract-qa <pdf> <pregunta>` | Preguntas de seguimiento sobre un contrato ya revisado |
+| `/caselaw <pregunta>` | Jurisprudencia: busca en las resoluciones que has añadido y, si no basta, hace una búsqueda en el CENDOJ, añade hasta 3 resoluciones y responde citando cada fundamento como `[ROJ, FJ N]` (requiere el extra `caselaw`, ver abajo) |
+| `/qa <pregunta> --arguments` | Argumentos a favor y en contra, con lo que han decidido los tribunales |
 | `/calc <petición>` | Calculadoras: devolución de fianza con intereses, actualización de renta, interés legal, plazos (orientativo, a comprobar), indemnización por despido. Muestra fórmula, datos y artículos ([fuentes](docs/rules/calc.md)) |
 
 Códigos regionales de España: `es` para nacional, más `es-ct`, `es-md`, `es-an`, `es-pv`, `es-ga`, `es-vc`, `es-ib`, `es-ar`, `es-cn`, `es-cl`, `es-cm`, `es-cb`, `es-as`, `es-ri`, `es-nc`, `es-mc` para las 17 comunidades autónomas.
@@ -324,6 +327,27 @@ compiled_at: 2026-04-21
 ```
 
 Después un resumen, las disposiciones clave (en bullets), referencias cruzadas como wikilinks, las relaciones de supersedes/implements si aplica, las etiquetas de concepto, y una ruta de vuelta al archivo original. `knowledge/` es una bóveda válida de Obsidian — apunta Obsidian ahí y el grafo aparece.
+
+---
+
+## Búsqueda de jurisprudencia (versión preliminar)
+
+Las resoluciones se buscan en el CENDOJ, la base de datos pública del Poder Judicial, solo cuando lo pides: una búsqueda o una resolución cada vez. No hay corpus ni descarga masiva (el aviso legal del CENDOJ prohíbe ambas). Una resolución descargada se guarda en `data/cases/` (ignorado por git) y no se vuelve a descargar.
+
+El CENDOJ rechaza clientes que no son navegadores, así que la búsqueda usa un Chromium sin interfaz. Es una instalación opcional:
+
+```bash
+uv sync --extra caselaw && uv run playwright install chromium   # unos 100 MB
+uv run python -m src.caselaw.cendoj search "fianza arrendamiento" --court ts-civil --from 2020-01-01 --n 5
+uv run python -m src.caselaw.cendoj fetch "STS 6063/2025"
+uv run python -m src.caselaw.cases add "STS 6063/2025"          # analiza y añade a la biblioteca local
+uv run python -m src.caselaw.cases search "devolución de la fianza" --n 5
+uv run python -m src.caselaw.cases show "STS 6063/2025" --fj 3
+```
+
+`/caselaw` y `/qa --arguments` lo hacen por ti. Cada resolución añadida se divide en sus fundamentos de derecho numerados (FJ 1 = PRIMERO, FJ 2 = SEGUNDO…), las leyes que cita se enlazan con las leyes indexadas, y se puede buscar en un índice local aparte en `data/cases/chroma` que nunca se incluye en el índice precompilado. Una resolución solo se cita después de leer su fundamento en la biblioteca, y `/review-contract` acepta citas `{"judgment": "<ROJ>", "fj": N}` solo de resoluciones que estén en ella. También puedes añadir un PDF que hayas descargado tú del CENDOJ: `uv run python -m src.caselaw.cases add ~/Downloads/STS_6063_2025.pdf`.
+
+Entre dos peticiones pasan al menos 3 segundos y una búsqueda devuelve como mucho 10 resultados. Si el CENDOJ rechaza una petición o muestra un CAPTCHA, la búsqueda se detiene y muestra el enlace para abrirlo en tu navegador; nunca intenta saltarse ninguno de los dos.
 
 ---
 

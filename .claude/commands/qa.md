@@ -58,3 +58,28 @@ Short sentences. No Latin. End with one line saying this is general information,
 
 If it is `lawyer`, answer as described above.
 
+## Case law
+
+Without `--arguments`, check the local case library for judgments on the question (no network):
+
+```bash
+uv run python -m src.caselaw.cases search "$ARGUMENTS" --n 3
+```
+
+Use a result only after reading its ground (`uv run python -m src.caselaw.cases show "<ROJ>" --fj <N>`), cite it as **[ROJ, FJ N]**, and check it with `uv run python -m src.caselaw.cases check "<ROJ>" --fj <N>` (must print `ok`). If the question turns on how courts apply the law and the library has nothing, say so and offer `/caselaw <question>` to look judgments up on CENDOJ; do not look them up unasked.
+
+## `--arguments`: for and against
+
+If `$ARGUMENTS` contains `--arguments`, remove it from the question and, after the law search above, build the line of authority from case law:
+
+1. Follow `/caselaw` (`.claude/commands/caselaw.md`) for the lookup: library first, then **one** CENDOJ search if needed, adding **at most 3** judgments, with all its ground rules (stop on refusal or CAPTCHA, no bulk fetching). Running `/qa --arguments` is the user's request for that one lookup. Prefer the Tribunal Supremo; include a lower-court judgment only to show a contrary line.
+2. Read the grounds that decide the point in each judgment.
+3. Answer with these headings, in the output language:
+   - **Question**: the legal point, in one sentence.
+   - **Arguments for** (the claimant's or the position the user asked about): each argument with the law **[BOE-…, Art. N]** and the judgments that accept it **[ROJ, FJ N]**.
+   - **Arguments against**: the same, for the opposite position.
+   - **What the courts have decided**: per judgment, court, date, outcome and the deciding reason **[ROJ, FJ N]**, newest first; say which ones are Tribunal Supremo doctrine (two or more consistent TS judgments are "jurisprudencia" under CC art. 1.6) and which are lower courts.
+   - **Assessment**: which side the authority favours and how strongly; what facts would change it; the date of the newest judgment read.
+   - **Sources**: laws, then judgments (ROJ, ECLI, court, date, CENDOJ link).
+4. Every **[ROJ, FJ N]** must pass `cases check`. If only one side has support in what you read, say that you found none for the other side in the judgments read, not that none exists.
+

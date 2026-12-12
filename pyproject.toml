@@ -18,6 +18,13 @@ dependencies = [
     "tokenizers>=0.22.2",
 ]
 
+[project.optional-dependencies]
+# Case-law lookup on CENDOJ drives a headless Chromium (CENDOJ refuses non-browser clients).
+# Install with: uv sync --extra caselaw && uv run playwright install chromium
+caselaw = [
+    "playwright>=1.49",
+]
+
 [tool.uv]
 package = false
 # Security floors for transitive dependencies (Dependabot alerts).

@@ -59,6 +59,31 @@ def get_collections(client: chromadb.ClientAPI):
     return tuple(out)
 
 
+CASE_COLLECTION = "case_law"
+
+
+def get_case_collection(client: chromadb.ClientAPI):
+    """(the `case_law` collection, whether it was just created or recreated).
+
+    It holds the legal grounds of the judgments the user looked up (local only), always embedded
+    with the multilingual model. An existing collection built with another model or revision is
+    deleted and recreated empty; the caller rebuilds it from the saved judgments
+    (`src.caselaw.cases.open_collection` does).
+
+    Open it on its own store, `data/cases/chroma` (src.caselaw.cases.CASE_CHROMA_DIR), never on
+    `data/chroma`: that folder is what `pack_index` publishes, and judgments must not be redistributed.
+    """
+    from src.indexer.embedding import MODEL_NAME, E5Embedding
+
+    meta = {"hnsw:space": "cosine", EMBEDDING_MODEL_KEY: MODEL_NAME, EMBEDDING_CONFIG_KEY: _embedding_config()}
+    if CASE_COLLECTION in {c.name for c in client.list_collections()}:
+        col = client.get_collection(CASE_COLLECTION)
+        if embedding_model(col) == MODEL_NAME:
+            return client.get_collection(CASE_COLLECTION, embedding_function=E5Embedding()), False
+        client.delete_collection(CASE_COLLECTION)
+    return client.create_collection(CASE_COLLECTION, embedding_function=E5Embedding(), metadata=meta), True
+
+
 def recorded_model(collection) -> str:
     """The model name in the collection's metadata, ignoring revision; "" for ChromaDB's default."""
     return (collection.metadata or {}).get(EMBEDDING_MODEL_KEY, "")

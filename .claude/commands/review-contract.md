@@ -104,6 +104,8 @@ Write `<dir>/<stem>.review/findings.json`:
 
 All top-level keys are required; the four lists may be empty.
 
+A citation may also be a judgment from the local case library, as its own entry: `{"judgment": "STS 6063/2025", "fj": 3}` (ROJ and legal-ground number). Only judgments already added with `/caselaw` (check: `uv run python -m src.caselaw.cases check "<ROJ>" --fj <N>`) pass validation; do not look judgments up on CENDOJ during a review unless the user asks. A judgment never replaces the law citation a `high` finding needs.
+
 Confidence is how sure you are that the clause conflicts with the cited law:
 - `high` — the clause contradicts the cited article as written. Needs a citation with an `article`.
 - `medium` — it probably conflicts, but that depends on facts or interpretation the contract does not settle; or the cited law's status is not `in_force`; or you only have the law-level summary, not the article.
