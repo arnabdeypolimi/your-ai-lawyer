@@ -211,3 +211,77 @@ def test_wait_turn_is_shared_by_page_load_and_requests(tmp_path):
     cendoj.wait_turn(tmp_path, clock, clock.sleep)  # e.g. the browser's first page load
     client(tmp_path, FakeTransport(FIXTURE.read_text()), clock).search("a")
     assert clock.slept == [pytest.approx(cendoj.MIN_INTERVAL)]
+
+
+# --- review fixes (PR #31, second round) ---
+
+def test_fetch_roj_picks_exact_roj_among_all_hits(tmp_path):
+    """The ROJ search can return near matches first; the exact one must not be cut away."""
+    t = FakeTransport(FIXTURE.read_text())
+    path = client(tmp_path, t).fetch_roj("STSJ CAT 9966/2026")  # second hit in the fixture
+    assert path.name == "STSJ_CAT_9966_2026.pdf"
+
+
+def test_fetch_roj_reuses_hit_from_earlier_search(tmp_path):
+    t = FakeTransport(FIXTURE.read_text())
+    client(tmp_path, t).search("fianza", n=1)  # shows one, remembers the whole page
+    t2 = FakeTransport(FIXTURE.read_text())
+    path = client(tmp_path, t2).fetch_roj("stsj cat 9966/2026")
+    assert path.name == "STSJ_CAT_9966_2026.pdf"
+    assert [c[0] for c in t2.calls] == ["get"]  # no second search
+
+
+def test_remembered_ignores_damaged_file(tmp_path):
+    (tmp_path / cendoj.LAST_SEARCH).write_text("{not json")
+    assert client(tmp_path, FakeTransport()).remembered("STS 1/2026") is None
+    (tmp_path / cendoj.LAST_SEARCH).write_text('[{"roj": "STS 1/2026", "bogus": 1}]')
+    assert client(tmp_path, FakeTransport()).remembered("STS 1/2026") is None
+
+
+def test_wait_turn_is_locked_across_threads(tmp_path, monkeypatch):
+    import threading
+    monkeypatch.setattr(cendoj, "MIN_INTERVAL", 0.5)
+    import time as _time
+    stamps = []
+    real_write = Path.write_text
+
+    def record(self, data, *a, **k):
+        if self.name == cendoj.STAMP_FILE:
+            stamps.append(_time.monotonic())
+        return real_write(self, data, *a, **k)
+
+    Path.write_text = record
+    try:
+        threads = [threading.Thread(target=cendoj.wait_turn, args=(tmp_path,)) for _ in range(2)]
+        [th.start() for th in threads]
+        [th.join() for th in threads]
+    finally:
+        Path.write_text = real_write
+    assert len(stamps) == 2 and abs(stamps[1] - stamps[0]) >= cendoj.MIN_INTERVAL - 0.1
+
+
+def test_browser_closed_when_setup_fails(monkeypatch, tmp_path):
+    pytest.importorskip("playwright.sync_api")
+    import playwright.sync_api as sync_api
+    closed = []
+
+    class FakeBrowser:
+        def new_page(self):
+            raise PermissionError("boom")
+
+        def close(self):
+            closed.append("browser")
+
+    class FakePW:
+        chromium = type("C", (), {"launch": lambda self: FakeBrowser()})()
+
+        def start(self):
+            return self
+
+        def stop(self):
+            closed.append("pw")
+
+    monkeypatch.setattr(sync_api, "sync_playwright", lambda: FakePW())
+    with pytest.raises(PermissionError):
+        cendoj.BrowserTransport(tmp_path)
+    assert closed == ["browser", "pw"]

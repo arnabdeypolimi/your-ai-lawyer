@@ -124,6 +124,8 @@ def test_labour_judgment_with_proven_facts():
     ("artículo 1196 del Código Civil", [("BOE-A-1889-4763", "1196")]),
     ("art. 24 de la Constitución Española", [("BOE-A-1978-31229", "24")]),
     ("artículos 1195 y siguientes del Código\nCivil", [("BOE-A-1889-4763", "1195")]),
+    ("arts. 36.4 y 18 LAU", [("BOE-A-1994-26003", "36"), ("BOE-A-1994-26003", "18")]),
+    ("artículos 1.902.2 y 1903 CC", [("BOE-A-1889-4763", "1902"), ("BOE-A-1889-4763", "1903")]),
 ])
 def test_citation_patterns(text, expected):
     assert [(c.identifier, c.article) for c in extract_citations(text, RESOLVER)] == expected
@@ -182,6 +184,8 @@ def test_ground_titles_versus_wrapped_text():
     ("Se estima parcialmenteel recurso de suplicación.", "partially upheld"),
     ("LA SALA ACUERDA: 1º) Admitir el recurso de casación.", "admitted"),
     ("No ha lugar a admitir el recurso.", "not admitted"),
+    ("Declarar no haber lugar al recurso de casación y confirmar la sentencia.", "dismissed"),
+    ("NO HA LUGAR al recurso de casación.", "dismissed"),
     ("Primero.-Rechazar la causa de inadmisibilidad. Segundo.-Desestimar el recurso.", "dismissed"),
     ("Que estimando el recurso, revocamos la sentencia.", "upheld"),
     ("Se aprueba la transacción.", ""),
@@ -225,3 +229,19 @@ def test_outcome_is_the_first_decision():
     j = parse_text("Roj: STS 4/2026 - ECLI:ES:TS:2026:4\nFALLO\n1.º Estimar el recurso de casación. "
                    "2.º Casar la sentencia. 3.º Desestimar el recurso de apelación.\n", RESOLVER)
     assert j.outcome == "upheld"
+
+
+def test_mixed_case_list_inside_an_upper_case_ground_is_not_a_ground():
+    text = ("Roj: STS 5/2026 - ECLI:ES:TS:2026:5\nFUNDAMENTOS DE DERECHO\nPRIMERO.- Motivos del recurso\n"
+            "El recurrente alega:\nPrimero.- Infracción del art. 36 LAU.\nSegundo.- Infracción del art. 1258 CC.\n"
+            "SEGUNDO.- Decisión de la Sala\nSe desestiman ambos motivos.\nFALLO\nDesestimar el recurso.\n")
+    j = parse_text(text, RESOLVER)
+    assert [g.number for g in j.grounds] == [1, 2]
+    assert "Segundo.- Infracción" in j.ground(1).text
+    assert j.ground(2).title == "Decisión de la Sala" and j.ground(2).text == "Se desestiman ambos motivos."
+
+
+def test_mixed_case_grounds_still_parse():
+    text = ("Roj: STSJ X 6/2026 - ECLI:ES:TSJ:2026:6\nFUNDAMENTOS DE DERECHO\nPrimero.- Objeto\nTexto uno.\n"
+            "Segundo.- Fondo\nTexto dos.\nFALLO\nDesestimar.\n")
+    assert [g.title for g in parse_text(text, RESOLVER).grounds] == ["Objeto", "Fondo"]

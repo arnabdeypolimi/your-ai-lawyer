@@ -63,8 +63,10 @@ _GROUND = re.compile(r"^(?P<ord>[A-Za-zÁÉÍÓÚáéíóú]+(?:\s+[A-Za-zÁÉÍ
 _OUTCOMES = [  # first label whose pattern occurs in the ruling's opening; order matters
     # no \b at the end of the first: PDFs glue words ("Se estima parcialmenteel recurso")
     ("partially upheld", r"\bestim(?:a|ar|amos|ando)\s+(?:en\s+)?(?:parte|parcialmente)"),
-    ("dismissed", r"\bdesestim(?:a|ar|amos|ando)\b"),
-    ("not admitted", r"\binadmit(?:e|ir|imos)\b|\bno\s+(?:se\s+)?admit(?:e|ir)\b|\bno\s+ha\s+lugar\b"),
+    # "no ha lugar a admitir" is an inadmission; "declarar no haber lugar al recurso" dismisses it
+    ("not admitted", r"\binadmit(?:e|ir|imos)\b|\bno\s+(?:se\s+)?admit(?:e|ir)\b"
+                     r"|\bno\s+ha(?:ber)?\s+lugar\s+a\s+(?:la\s+)?admi"),
+    ("dismissed", r"\bdesestim(?:a|ar|amos|ando)\b|\bno\s+ha(?:ber)?\s+lugar\b"),
     ("admitted", r"\badmit(?:e|ir|imos)\b"),
     ("upheld", r"\bestim(?:a|ar|amos|ando)\b"),
     ("confirmed", r"\bconfirm(?:a|ar|amos)\b"),
@@ -211,13 +213,19 @@ def _split_grounds(lines: list[str]) -> tuple[str, list[Ground]]:
     intro: list[str] = []
     body: list[str] = []
     skip = 0
+    upper: bool | None = None  # whether ground headings are all upper case, set by the first one
     for i, line in enumerate(lines):
         if skip:
             skip -= 1
             continue
         m = _GROUND.match(line)
         number = _ordinal(m.group("ord")) if m else None
-        if number is not None and number == len(grounds) + 1 and m.group("ord")[0].isupper():
+        # Grounds keep the style of the first one: in a judgment headed "PRIMERO.-", a mixed-case
+        # "Segundo.-" is a list inside a ground (the appellant's grounds of appeal), not FJ 2.
+        style_ok = bool(m) and (m.group("ord").isupper() if upper else m.group("ord")[0].isupper())
+        if number is not None and number == len(grounds) + 1 and style_ok:
+            if upper is None:
+                upper = m.group("ord").isupper()
             if grounds:
                 grounds[-1].text = _join(body)
             rest = m.group("rest").strip()
@@ -382,13 +390,14 @@ def extract_citations(text: str, resolver: LawResolver) -> list[Citation]:
         ident = resolver.resolve(law)
         spans.append(m.span("law"))
         dotted = False
+        singular = not re.match(r"arts\.|art[íi]culos", m.group(0), re.I)
         for num in re.findall(_ART_NUM, m.group("nums")):
             parts = re.split(r"\s*\.\s*", num)
             if len(parts) > 1 and re.fullmatch(r"\d{1,2}", parts[0]) and re.fullmatch(r"\d{3}", parts[1]) \
                     and re.search(r"\d\.\d{3}(?!\d)", num):
                 parts = [parts[0] + parts[1], *parts[2:]]  # "1.902" (Código Civil style) is article 1902
-            if dotted and len(parts) == 1:
-                continue  # "art. 439.6 y 7": after a paragraph, a bare number is another paragraph
+            if singular and dotted and len(parts) == 1:
+                continue  # "art. 439.6 y 7": one article, so after a paragraph a bare number is another one
             dotted = len(parts) > 1
             main = parts[0]  # "36.4" -> article 36 (paragraph 4)
             article = normalize_article_ref(main) or main

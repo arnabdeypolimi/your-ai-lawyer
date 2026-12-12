@@ -25,6 +25,11 @@ from pathlib import Path
 from typing import Protocol
 from urllib.parse import urlencode
 
+try:
+    import fcntl
+except ImportError:  # Windows: no lock, the stamp alone spaces requests of one run
+    fcntl = None
+
 ROOT = Path(__file__).parents[2]
 CASES_DIR = ROOT / "data" / "cases"
 BASE = "https://www.poderjudicial.es"
@@ -34,6 +39,8 @@ MAX_RESULTS = 10
 PAGE_SIZE = 10  # the form accepts 10, 20, 30 or 50; never more than MAX_RESULTS
 MIN_INTERVAL = 3.0  # seconds between two requests to CENDOJ
 STAMP_FILE = ".last_request"
+LAST_SEARCH = ".last_search.json"  # hits of recent searches, so `fetch_roj` needs no second search
+MAX_REMEMBERED = 50
 TIMEOUT_MS = 45000  # per browser call
 INSTALL_HINT = "uv sync --extra caselaw && uv run playwright install chromium"
 
@@ -177,17 +184,23 @@ def case_slug(roj: str) -> str:
 
 
 def wait_turn(cases_dir: Path = CASES_DIR, clock=time.time, sleep=time.sleep) -> None:
-    """Wait until MIN_INTERVAL after the last request to CENDOJ (by any run), then stamp this one."""
+    """Wait until MIN_INTERVAL after the last request to CENDOJ (by any run), then stamp this one.
+
+    The read, wait and write happen under an exclusive lock, so two runs started together still
+    send their requests MIN_INTERVAL apart."""
     cases_dir.mkdir(parents=True, exist_ok=True)
     stamp = cases_dir / STAMP_FILE
-    try:
-        last = float(stamp.read_text())
-    except (FileNotFoundError, ValueError):
-        last = 0.0
-    wait = last + MIN_INTERVAL - clock()
-    if wait > 0:
-        sleep(min(wait, MIN_INTERVAL))
-    stamp.write_text(str(clock()))
+    with open(cases_dir / f"{STAMP_FILE}.lock", "a") as lock:
+        if fcntl is not None:
+            fcntl.flock(lock, fcntl.LOCK_EX)
+        try:
+            last = float(stamp.read_text())
+        except (FileNotFoundError, ValueError):
+            last = 0.0
+        wait = last + MIN_INTERVAL - clock()
+        if wait > 0:
+            sleep(min(wait, MIN_INTERVAL))
+        stamp.write_text(str(clock()))
 
 
 def _check_status(status: int, url: str) -> None:
@@ -215,7 +228,38 @@ class Client:
         status, _, page = self.transport.post(SEARCH_PATH, body)
         _check_status(status, SEARCH_PAGE)
         total, hits = parse_results(page)
+        self._remember(hits)
         return total, hits[:max(1, min(n, MAX_RESULTS))]
+
+    def _remember(self, hits: list[Hit]) -> None:
+        """Keep the hits of recent searches, so adding one of them makes no second search."""
+        if not hits:
+            return
+        known = {_roj_key(h["roj"]): h for h in self._remembered()}
+        for h in hits:
+            known.pop(_roj_key(h.roj), None)
+            known[_roj_key(h.roj)] = asdict(h)
+        self.cases_dir.mkdir(parents=True, exist_ok=True)
+        (self.cases_dir / LAST_SEARCH).write_text(
+            json.dumps(list(known.values())[-MAX_REMEMBERED:], ensure_ascii=False, indent=1))
+
+    def _remembered(self) -> list[dict]:
+        try:
+            data = json.loads((self.cases_dir / LAST_SEARCH).read_text())
+            return [h for h in data if isinstance(h, dict) and h.get("roj")]
+        except (FileNotFoundError, ValueError, TypeError):
+            return []
+
+    def remembered(self, roj: str) -> Hit | None:
+        """The hit for this ROJ from a recent search, if any."""
+        fields = set(Hit.__dataclass_fields__)
+        for h in self._remembered():
+            if _roj_key(h["roj"]) == _roj_key(roj):
+                try:
+                    return Hit(**{k: v for k, v in h.items() if k in fields})
+                except TypeError:
+                    return None
+        return None
 
     def cached(self, roj: str) -> Path | None:
         path = self.cases_dir / f"{case_slug(roj)}.pdf"
@@ -240,10 +284,15 @@ class Client:
         return stem.with_suffix(".pdf")
 
     def fetch_roj(self, roj: str) -> Path:
-        """Fetch one judgment by its ROJ (one search by ROJ, then the PDF), or return the cached copy."""
+        """Fetch one judgment by its ROJ, or return the cached copy.
+
+        A ROJ seen in a recent search is fetched from that hit; only an unknown one costs a search
+        by ROJ (one page; the exact ROJ is picked from all its hits, not just the newest)."""
         if path := self.cached(roj):
             return path
-        _, hits = self.search(roj=roj, n=1)
+        if hit := self.remembered(roj):
+            return self.fetch(hit)
+        _, hits = self.search(roj=roj, n=MAX_RESULTS)
         match = [h for h in hits if _roj_key(h.roj) == _roj_key(roj)]
         if not match:
             raise CendojError(f"No judgment with ROJ {roj} on CENDOJ.")
@@ -268,13 +317,13 @@ class BrowserTransport:
         except Exception as exc:
             self._pw.stop()
             raise CendojError(f"Could not start Chromium ({exc}). Install it: {INSTALL_HINT}") from None
-        self._page = self._browser.new_page()
-        self._page.set_default_timeout(TIMEOUT_MS)
-        try:
+        try:  # from here on, any failure must not leave Chromium running
+            self._page = self._browser.new_page()
+            self._page.set_default_timeout(TIMEOUT_MS)
             wait_turn(cases_dir)  # the page load is a request to CENDOJ too
             resp = self._guard(lambda: self._page.goto(SEARCH_PAGE, wait_until="domcontentloaded"), SEARCH_PAGE)
             _check_status(resp.status if resp else 0, SEARCH_PAGE)
-        except CendojError:
+        except BaseException:
             self.close()
             raise
 
