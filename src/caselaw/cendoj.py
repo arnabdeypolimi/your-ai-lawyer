@@ -34,6 +34,7 @@ MAX_RESULTS = 10
 PAGE_SIZE = 10  # the form accepts 10, 20, 30 or 50; never more than MAX_RESULTS
 MIN_INTERVAL = 3.0  # seconds between two requests to CENDOJ
 STAMP_FILE = ".last_request"
+TIMEOUT_MS = 45000  # per browser call
 INSTALL_HINT = "uv sync --extra caselaw && uv run playwright install chromium"
 
 # Values of the search form's TIPOORGANOPUB select (court and chamber).
@@ -259,30 +260,43 @@ class BrowserTransport:
             self._pw.stop()
             raise CendojError(f"Could not start Chromium ({exc}). Install it: {INSTALL_HINT}") from None
         self._page = self._browser.new_page()
-        resp = self._page.goto(SEARCH_PAGE, wait_until="domcontentloaded", timeout=60000)
-        if resp is None or resp.status != 200:
-            status = resp.status if resp else 0
+        self._page.set_default_timeout(TIMEOUT_MS)
+        try:
+            resp = self._guard(lambda: self._page.goto(SEARCH_PAGE, wait_until="domcontentloaded"), SEARCH_PAGE)
+            _check_status(resp.status if resp else 0, SEARCH_PAGE)
+        except CendojError:
             self.close()
-            _check_status(status, SEARCH_PAGE)
+            raise
+
+    @staticmethod
+    def _guard(call, url: str):
+        """Run one browser call; a timeout or network failure becomes a CendojError (never retried)."""
+        from playwright.sync_api import Error as PlaywrightError
+        try:
+            return call()
+        except PlaywrightError as exc:
+            reason = "did not answer in time" if "Timeout" in type(exc).__name__ or "Timeout" in str(exc) \
+                else "could not be reached"
+            raise CendojError(f"CENDOJ {reason}. Try again later, or open it in your browser: {url}") from None
 
     def post(self, path: str, body: str) -> tuple[int, str, str]:
-        return tuple(self._page.evaluate(
+        return tuple(self._guard(lambda: self._page.evaluate(
             """async ([path, body]) => {
                 const r = await fetch(path, {method: 'POST', body, headers: {
                     'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8',
                     'X-Requested-With': 'XMLHttpRequest'}});
                 return [r.status, r.headers.get('content-type') || '', await r.text()];
-            }""", [path, body]))
+            }""", [path, body]), SEARCH_PAGE))
 
     def get_bytes(self, url: str) -> tuple[int, str, bytes]:
-        status, ctype, b64 = self._page.evaluate(
+        status, ctype, b64 = self._guard(lambda: self._page.evaluate(
             """async (url) => {
                 const r = await fetch(url);
                 const bytes = new Uint8Array(await r.arrayBuffer());
                 let s = '';
                 for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
                 return [r.status, r.headers.get('content-type') || '', btoa(s)];
-            }""", url)
+            }""", url), url)
         return status, ctype, base64.b64decode(b64)
 
     def close(self) -> None:

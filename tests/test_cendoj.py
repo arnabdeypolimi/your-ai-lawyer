@@ -186,3 +186,13 @@ def test_missing_playwright_gives_install_hint(monkeypatch):
     monkeypatch.setattr(builtins, "__import__", fake_import)
     with pytest.raises(CendojError, match="uv sync --extra caselaw"):
         cendoj.BrowserTransport()
+
+
+def test_browser_timeout_becomes_cendoj_error():
+    playwright = pytest.importorskip("playwright.sync_api")
+
+    def slow():
+        raise playwright.TimeoutError("Timeout 45000ms exceeded.")
+
+    with pytest.raises(CendojError, match="did not answer in time.*open it in your browser: u"):
+        cendoj.BrowserTransport._guard(slow, "u")

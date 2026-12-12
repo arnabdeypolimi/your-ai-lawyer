@@ -21,6 +21,7 @@ class CitationIndex(Protocol):
     def has_law(self, identifier: str) -> bool: ...
     def has_article(self, identifier: str, article: str) -> bool: ...
     def has_articles(self) -> bool: ...
+    def has_judgment(self, roj: str, fj: int) -> bool: ...
 
 
 class ChromaCitationIndex:
@@ -66,6 +67,11 @@ class ChromaCitationIndex:
     def has_articles(self) -> bool:
         return self._raw.count() > 0
 
+    def has_judgment(self, roj: str, fj: int) -> bool:
+        """The judgment was added to the local case library and has this legal ground (FJ)."""
+        from src.caselaw import cases
+        return cases.check(roj, fj) is None
+
 
 def load_review(path: Path) -> dict:
     path = Path(path)
@@ -78,6 +84,8 @@ def load_review(path: Path) -> dict:
 
 
 def format_citation(citation: dict) -> str:
+    if citation.get("judgment"):
+        return f"[{citation['judgment']}, FJ {citation['fj']}]"
     if citation.get("article"):
         return f"[{citation['identifier']}, Art. {citation['article']}]"
     return f"[{citation['identifier']}]"
@@ -90,6 +98,9 @@ def _non_blank(value) -> bool:
 def _check_citation(citation, loc: str, index: CitationIndex, problems: list[str]) -> None:
     if not isinstance(citation, dict):
         problems.append(f"{loc}: must be an object")
+        return
+    if "judgment" in citation:
+        _check_judgment(citation, loc, index, problems)
         return
     ident = citation.get("identifier")
     if not _non_blank(ident):
@@ -109,6 +120,24 @@ def _check_citation(citation, loc: str, index: CitationIndex, problems: list[str
             )
         elif not index.has_article(ident, article):
             problems.append(f"{loc}: {ident} Art. {article} is not in the index")
+
+
+def _check_judgment(citation: dict, loc: str, index: CitationIndex, problems: list[str]) -> None:
+    """A judgment is cited by ROJ and legal ground: {"judgment": "STS 6063/2025", "fj": 3}.
+
+    It must be in the local case library (added with `src.caselaw.cases add`), which is where the
+    ground was read; a judgment known only from memory or a search snippet cannot be cited.
+    """
+    roj, fj = citation.get("judgment"), citation.get("fj")
+    if not _non_blank(roj):
+        problems.append(f"{loc}: judgment must be a ROJ such as \"STS 6063/2025\"")
+    elif isinstance(fj, bool) or not isinstance(fj, int) or fj < 1:
+        problems.append(f"{loc}: fj must be the number of the legal ground cited (1 for PRIMERO)")
+    elif "identifier" in citation or "article" in citation:
+        problems.append(f"{loc}: cite a judgment and a law in separate citations")
+    elif not index.has_judgment(roj, fj):
+        problems.append(f"{loc}: {roj} FJ {fj} is not in the case library (add the judgment first, "
+                        "and cite a legal ground it has)")
 
 
 def _check_plain(item: dict, loc: str, problems: list[str]) -> None:

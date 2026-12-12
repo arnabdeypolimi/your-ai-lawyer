@@ -186,6 +186,8 @@ It needs the index from the previous step and works on text PDFs only. [Contract
 | `/lint [--jurisdiction X] [--broken-links]` | Health check on knowledge base |
 | `/review-contract <pdf> [--country X] [--force]` | Check a contract PDF against the laws; returns a highlighted copy |
 | `/contract-qa <pdf> <question>` | Ask follow-up questions about a reviewed contract |
+| `/caselaw <question>` | Case law: searches the judgments you have added, else runs one CENDOJ search, adds up to 3 judgments and answers citing each legal ground as `[ROJ, FJ N]` (needs the `caselaw` extra, see below) |
+| `/qa <question> --arguments` | Arguments for and against, with what the courts have decided |
 | `/calc <request>` | Calculators: deposit return with interest, rent update, legal interest, deadlines (a helper to check), dismissal compensation. Shows formula, inputs and articles ([sources](docs/rules/calc.md)) |
 
 Spain's regional codes: `es` for national, plus `es-ct`, `es-md`, `es-an`, `es-pv`, `es-ga`, `es-vc`, `es-ib`, `es-ar`, `es-cn`, `es-cl`, `es-cm`, `es-cb`, `es-as`, `es-ri`, `es-nc`, `es-mc` for the 17 autonomous communities.
@@ -338,7 +340,12 @@ CENDOJ refuses clients that are not browsers, so the lookup drives a headless Ch
 uv sync --extra caselaw && uv run playwright install chromium   # about 100 MB
 uv run python -m src.caselaw.cendoj search "fianza arrendamiento" --court ts-civil --from 2020-01-01 --n 5
 uv run python -m src.caselaw.cendoj fetch "STS 6063/2025"
+uv run python -m src.caselaw.cases add "STS 6063/2025"          # parse + add to the local case library
+uv run python -m src.caselaw.cases search "devolución de la fianza" --n 5
+uv run python -m src.caselaw.cases show "STS 6063/2025" --fj 3
 ```
+
+`/caselaw` and `/qa --arguments` do this for you. Added judgments are split into their numbered legal grounds (FJ 1 = PRIMERO, FJ 2 = SEGUNDO…), the laws they cite are linked to the indexed laws, and they are searchable in a separate local index in `data/cases/chroma` that is never packed into the prebuilt index. A judgment is cited only after its ground has been read from the library, and `/review-contract` accepts `{"judgment": "<ROJ>", "fj": N}` citations only for judgments in it. You can also add a PDF you downloaded from CENDOJ yourself: `uv run python -m src.caselaw.cases add ~/Downloads/STS_6063_2025.pdf`.
 
 Requests are at least 3 seconds apart and a search returns at most 10 results. If CENDOJ refuses a request or shows a CAPTCHA, the lookup stops and prints the link to open in your browser; it never tries to get past either.
 
