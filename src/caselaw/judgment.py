@@ -58,13 +58,15 @@ _SECTIONS = [
     ("dissent", re.compile(r"^VOTOS?\s+PARTICULAR(ES)?\b.*$", re.I)),
 ]
 _GROUND = re.compile(r"^(?P<ord>[A-Za-zÁÉÍÓÚáéíóú]+(?:\s+[A-Za-zÁÉÍÓÚáéíóú]+)?)\s*(?:\.\s*-|\.|-|:)\s*(?P<rest>.*)$")
-_OUTCOMES = [  # first match in the ruling; order matters ("estimar parcialmente" before "estimar")
-    ("partially upheld", r"estimar\s+parcialmente|estimamos\s+parcialmente|estimando\s+parcialmente"),
-    ("dismissed", r"desestimar|desestimamos|desestimando"),
-    ("not admitted", r"inadmitir|no\s+admitir|inadmitimos"),
-    ("upheld", r"estimar|estimamos|estimando"),
-    ("confirmed", r"confirmar|confirmamos"),
-    ("reversed", r"revocar|revocamos|casar|casamos"),
+_OUTCOMES = [  # first label whose pattern occurs in the ruling's opening; order matters
+    # no \b at the end of the first: PDFs glue words ("Se estima parcialmenteel recurso")
+    ("partially upheld", r"\bestim(?:a|ar|amos|ando)\s+(?:en\s+)?(?:parte|parcialmente)"),
+    ("dismissed", r"\bdesestim(?:a|ar|amos|ando)\b"),
+    ("not admitted", r"\binadmit(?:e|ir|imos)\b|\bno\s+(?:se\s+)?admit(?:e|ir)\b|\bno\s+ha\s+lugar\b"),
+    ("admitted", r"\badmit(?:e|ir|imos)\b"),
+    ("upheld", r"\bestim(?:a|ar|amos|ando)\b"),
+    ("confirmed", r"\bconfirm(?:a|ar|amos)\b"),
+    ("reversed", r"\brevoc(?:a|ar|amos)\b|\bcas(?:ar|amos)\b"),
 ]
 _MAX_TITLE = 200
 
@@ -206,14 +208,24 @@ def _split_grounds(lines: list[str]) -> tuple[str, list[Ground]]:
     grounds: list[Ground] = []
     intro: list[str] = []
     body: list[str] = []
-    for line in lines:
+    skip = 0
+    for i, line in enumerate(lines):
+        if skip:
+            skip -= 1
+            continue
         m = _GROUND.match(line)
         number = _ordinal(m.group("ord")) if m else None
         if number is not None and number == len(grounds) + 1 and m.group("ord")[0].isupper():
             if grounds:
                 grounds[-1].text = _join(body)
             rest = m.group("rest").strip()
-            title, first = (rest, "") if len(rest) <= _MAX_TITLE else ("", rest)
+            after = lines[i + 1:i + 3] + ["", ""]
+            if _is_title(rest, after[0]):
+                title, first = rest, ""
+            elif _is_title(f"{rest} {after[0]}", after[1], wrapped=True):
+                title, first, skip = f"{rest} {after[0]}", "", 1  # a title wrapped onto a second line
+            else:
+                title, first = "", rest
             grounds.append(Ground(number=number, label=m.group("ord").strip(), title=title, text=""))
             body = [first] if first else []
         elif grounds:
@@ -222,13 +234,35 @@ def _split_grounds(lines: list[str]) -> tuple[str, list[Ground]]:
             intro.append(line)
     if grounds:
         grounds[-1].text = _join(body)
+    for g in grounds:
+        if not g.text and g.title:  # a one-sentence ground: its "title" is its text
+            g.text, g.title = g.title, ""
     return _join(intro), grounds
+
+
+# A line ending in a comma or a function word stops mid-phrase: wrapped text, never a title.
+_WRAPPED_END = re.compile(r"(?:,|\b(?:a|al|de|del|el|la|las|los|lo|y|e|o|u|en|por|para|con|sin|que|se|su|sus|un|una|como))$", re.I)
+
+
+def _is_title(rest: str, next_line: str, wrapped: bool = False) -> bool:
+    """Is the rest of a ground's heading line a title ("Costas.") or the start of its text?
+
+    Grounds without titles start their text on the heading line, and that text wraps: the next
+    line continues the sentence, usually in lower case. A title is followed by a new paragraph
+    (an upper-case start, "1.", "«"). A title wrapped onto a second line must end with a period.
+    """
+    if not rest or len(rest) > _MAX_TITLE or _WRAPPED_END.search(rest):
+        return False
+    starts_para = bool(_PARA_START.match(next_line)) or next_line[:1].isupper() or next_line[:1] in "«\"("
+    if wrapped:
+        return rest.endswith(".") and starts_para
+    return starts_para
 
 
 def _outcome(ruling: str) -> str:
     head = _fold(ruling[:600])
     for label, pattern in _OUTCOMES:
-        if re.search(rf"\b({pattern})\b", head):
+        if re.search(pattern, head):
             return label
     return ""
 
@@ -271,7 +305,15 @@ def parse_pdf(path: Path, resolver: "LawResolver | None" = None) -> Judgment:
 _NUMBERED = (r"(?<![\w-])(?:Ley\s+Org[áa]nica|L\.?\s?O\.|LO|Real\s+Decreto[\s-]+[Ll]ey|RD[\s-]?[Ll]ey|RDL|"
              r"Real\s+Decreto\s+Legislativo|RD\s?Leg(?:islativo)?\.?|RDLeg|Real\s+Decreto|RD|"
              r"Decreto[\s-]+[Ll]ey|Decreto\s+Legislativo|Ley)\s+\d{1,4}/\d{4}")
-_ALIAS_ALT = "|".join(sorted((re.escape(a) for a in ALIASES), key=len, reverse=True))
+_ACCENTS = {"a": "[aá]", "e": "[eé]", "i": "[ií]", "o": "[oó]", "u": "[uúü]", "n": "[nñ]"}
+
+
+def _accent_tolerant(alias: str) -> str:
+    """ALIASES keys are folded ("codigo civil"); match them as written ("Código Civil")."""
+    return "".join(_ACCENTS.get(c, re.escape(c)) for c in alias).replace("\\ ", r"\s+").replace(" ", r"\s+")
+
+
+_ALIAS_ALT = "|".join(_accent_tolerant(a) for a in sorted(ALIASES, key=len, reverse=True))
 _ART_NUM = r"\d+(?:\s*(?:bis|ter|qu[áa]ter|quinquies))?(?:\s*\.\s*\d+)*"
 _ART_LIST = rf"{_ART_NUM}(?:\s*(?:,|y|e|o)\s*{_ART_NUM})*"
 _ARTICLE_CITE = re.compile(

@@ -121,6 +121,9 @@ def test_labour_judgment_with_proven_facts():
     ("art. 721 y ss. LEC", [("BOE-A-2000-323", "721")]),
     ("el Real Decreto-ley 11/2020, de 31 de marzo", [("BOE-A-2020-4208", "")]),
     ("la Ley 99/2099 de algo", [("", "")]),
+    ("artículo 1196 del Código Civil", [("BOE-A-1889-4763", "1196")]),
+    ("art. 24 de la Constitución Española", [("BOE-A-1978-31229", "24")]),
+    ("artículos 1195 y siguientes del Código\nCivil", [("BOE-A-1889-4763", "1195")]),
 ])
 def test_citation_patterns(text, expected):
     assert [(c.identifier, c.article) for c in extract_citations(text, RESOLVER)] == expected
@@ -147,3 +150,42 @@ def test_markdown_note():
     assert "grounds: 3" in md and "pdf: data/cases/STS_1234_2025.pdf" in md
     assert "### FJ 2. SEGUNDO. Recurso de casación. Planteamiento" in md
     assert "## Fallo" in md and "## Voto particular" in md
+
+
+# Patterns found testing real judgments (TSJ social, TS contencioso, AP civil, TS auto).
+TITLES = """Roj: STSJ PV 1/2026 - ECLI:ES:TSJPV:2026:1
+FUNDAMENTOS DE DERECHO
+PRIMERO.-La demandante, Dª Nombre, interpuso demanda frente al Departamento de Trabajo y Justicia del
+Gobierno Vasco, en la que solicitaba el reconocimiento de la relación laboral indefinida.
+SEGUNDO.- La doctrina jurisprudencial sobre las omisiones reglamentarias y los límites del control
+jurisdiccional de la potestad normativa.
+La controversia exige recordar la doctrina consolidada.
+TERCERO.- Requisito de procedibilidad del art. 439.6 y 7 de la Ley de Enjuiciamiento Civil
+Apela el demandado la sentencia de primera instancia.
+CUARTO.- La parcial estimación del recurso impide la condena en costas.
+FALLAMOS
+Se estima parcialmenteel recurso de suplicación interpuesto.
+"""
+
+
+def test_ground_titles_versus_wrapped_text():
+    j = parse_text(TITLES, RESOLVER)
+    g1, g2, g3, g4 = j.grounds
+    assert g1.title == "" and g1.text.startswith("La demandante") and "Gobierno Vasco" in g1.text
+    assert g2.title.endswith("control jurisdiccional de la potestad normativa.")
+    assert g2.text.startswith("La controversia")
+    assert g3.title == "Requisito de procedibilidad del art. 439.6 y 7 de la Ley de Enjuiciamiento Civil"
+    assert g4.title == "" and g4.text == "La parcial estimación del recurso impide la condena en costas."
+
+
+@pytest.mark.parametrize("ruling, outcome", [
+    ("Se estima parcialmenteel recurso de suplicación.", "partially upheld"),
+    ("LA SALA ACUERDA: 1º) Admitir el recurso de casación.", "admitted"),
+    ("No ha lugar a admitir el recurso.", "not admitted"),
+    ("Primero.-Rechazar la causa de inadmisibilidad. Segundo.-Desestimar el recurso.", "dismissed"),
+    ("Que estimando el recurso, revocamos la sentencia.", "upheld"),
+    ("Se aprueba la transacción.", ""),
+])
+def test_outcomes(ruling, outcome):
+    j = parse_text(f"Roj: STS 1/2026 - ECLI:ES:TS:2026:1\nFALLO\n{ruling}\n", RESOLVER)
+    assert j.outcome == outcome
