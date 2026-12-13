@@ -46,7 +46,7 @@
 
 <main id="main">
   <div class="wrap doc">
-    <nav class="toc glass" aria-label="Documentation"><a class="body-6" href="#install">Install</a><a class="body-6" href="#index">Build or download the index</a><a class="body-6" href="#setup">Language and audience</a><a class="body-6" href="#ask">Ask a question</a><a class="body-6" href="#review">Review a contract</a><a class="body-6" href="#rules">Lease checks</a><a class="body-6" href="#calc">Calculators</a><a class="body-6" href="#commands">All commands</a><a class="body-6" href="#countries">Add a country</a><a class="body-6" href="#accuracy">How accurate it is</a><a class="body-6" href="#verify">Check an answer</a><a class="body-6" href="#troubleshooting">Troubleshooting</a></nav>
+    <nav class="toc glass" aria-label="Documentation"><a class="body-6" href="#install">Install</a><a class="body-6" href="#index">Build or download the index</a><a class="body-6" href="#setup">Language and audience</a><a class="body-6" href="#ask">Ask a question</a><a class="body-6" href="#review">Review a contract</a><a class="body-6" href="#letter">Draft a letter to the landlord</a><a class="body-6" href="#rules">Lease checks</a><a class="body-6" href="#calc">Calculators</a><a class="body-6" href="#commands">All commands</a><a class="body-6" href="#countries">Add a country</a><a class="body-6" href="#accuracy">How accurate it is</a><a class="body-6" href="#verify">Check an answer</a><a class="body-6" href="#troubleshooting">Troubleshooting</a></nav>
     <article class="doc-body">
       <h1 class="heading-2">Documentation</h1>
       <p class="body-3" style="margin-top:16px">Everything you need to install Your AI Lawyer, get answers cited to the article, review a contract and run the calculators. Commands are typed into Claude Code unless they start with <code>uv</code> or <code>git</code>, which go in a terminal.</p>
@@ -95,7 +95,18 @@ uv sync</code></pre></li>
 <tr><td><code>&lt;stem&gt;.review/findings.json</code></td><td>The findings, missing terms and topics the index does not cover</td></tr>
 <tr><td><code>&lt;stem&gt;.review/passages.txt</code></td><td>The contract split into numbered passages, which findings refer to</td></tr>
 </tbody></table>
-<p>Every citation is checked against the index before the PDF is written; an unknown law or article stops the run. Your contract is never modified. Only PDFs with a text layer work; there is no OCR. Keep contracts outside the repository folder so they are never committed.</p><h2 class="heading-5" id="rules">Lease checks</h2>
+<p>Every citation is checked against the index before the PDF is written; an unknown law or article stops the run. Your contract is never modified. Only PDFs with a text layer work; there is no OCR. Keep contracts outside the repository folder so they are never committed.</p><h2 class="heading-5" id="letter">Draft a letter to the landlord</h2>
+<pre><code>/draft-letter ~/Downloads/contrato-alquiler.pdf</code></pre>
+<p>After a review, this writes <code>&lt;stem&gt;.letter.md</code> and <code>&lt;stem&gt;.letter.pdf</code>: a letter from the tenant to the landlord or the renting company, in the contract's language (Spanish or Catalan; <code>--ca</code> forces Catalan). Use <code>--findings 1,3</code> to claim only some findings.</p>
+<p>The letter follows how a lawyer writes a pre-claim letter in Spain: sender and recipient, the contract, numbered facts, then each disputed clause quoted with the reason, the legal basis and what is asked, a concrete proposal, and an invitation to negotiate with 30 days to answer. Since April 2025 a civil claim is admitted only after an attempt to negotiate (Ley Orgánica 1/2025, arts. 5, 7 and 10), and a bare demand with a threat to sue is not one, so a letter without a proposal is refused.</p>
+<table><thead><tr><th>Rule</th><th>Why</th></tr></thead><tbody>
+<tr><td>Every claim is a finding of the review; yellow (low confidence) findings cannot be claimed</td><td>A letter asserts; a weak point is one to look at, not to send</td></tr>
+<tr><td>The clause text and the citations are copied from the review, and laws are named by their official title</td><td>Nothing is retyped, so nothing is misquoted</td></tr>
+<tr><td>An article or judgment named anywhere else in the text must be one that finding cites</td><td>No authority the review did not check</td></tr>
+<tr><td>Names, ids, addresses and dates the contract does not state are left as blanks</td><td>Never guessed</td></tr>
+</tbody></table>
+<div class="callout"><svg class="icon-svg" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" fill="currentColor"><path d="M224,128a96,96,0,1,1-96-96A96,96,0,0,1,224,128Z" opacity="0.2"/><path d="M128,24A104,104,0,1,0,232,128,104.11,104.11,0,0,0,128,24Zm0,192a88,88,0,1,1,88-88A88.1,88.1,0,0,1,128,216Zm-8-80V80a8,8,0,0,1,16,0v56a8,8,0,0,1-16,0Zm20,36a12,12,0,1,1-12-12A12,12,0,0,1,140,172Z"/></svg><p class="body-6">It is a draft for a lawyer to read, not a letter ready to send. The command also prints how to send it (burofax with certified text and acknowledgement of receipt, one per landlord who signed) and the deadlines that follow.</p></div>
+<p>To change the wording, ask Claude: it edits <code>letter.json</code> and writes both files again. Sources and rules: <a href="https://github.com/arnabdeypolimi/your-ai-lawyer/blob/main/docs/rules/letter.md">docs/rules/letter.md</a>.</p><h2 class="heading-5" id="rules">Lease checks</h2>
 <p>For a Spanish residential lease, fixed rules run before Claude's review. They read the facts below and apply the wording of the LAU (<a href="https://www.boe.es/buscar/act.php?id=BOE-A-1994-26003">Ley 29/1994</a>) in force on the signing date. A fact they cannot read is reported as “could not check”, never guessed.</p>
 <table><thead><tr><th>Check</th><th>Article</th><th>Fires when</th></tr></thead><tbody>
 <tr><td>Deposit</td><td>36.1</td><td>Cash deposit above one month's rent</td></tr>
@@ -125,6 +136,7 @@ uv sync</code></pre></li>
 <tr><td><code>/qa &lt;question&gt;</code></td><td>Answer with citations</td></tr>
 <tr><td><code>/review-contract &lt;pdf&gt; [--force]</code></td><td>Check a contract and write a highlighted copy</td></tr>
 <tr><td><code>/contract-qa &lt;pdf&gt; &lt;question&gt;</code></td><td>Follow-up questions about a reviewed contract</td></tr>
+<tr><td><code>/draft-letter &lt;pdf&gt; [--findings 1,3] [--ca]</code></td><td>Draft the tenant's letter to the landlord from a reviewed contract</td></tr>
 <tr><td><code>/calc &lt;request&gt;</code></td><td>Run a legal calculator</td></tr>
 <tr><td><code>/lint</code></td><td>Check the knowledge base for broken links and orphans</td></tr>
 </tbody></table><h2 class="heading-5" id="countries">Add a country</h2>

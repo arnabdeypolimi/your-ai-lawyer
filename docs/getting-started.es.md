@@ -116,6 +116,18 @@ Preguntas de seguimiento:
 /contract-qa ~/Downloads/contrato-alquiler.pdf ¿Me tienen que devolver la fianza con intereses?
 ```
 
+Un borrador de carta al arrendador sobre lo que encontró la revisión:
+
+```
+/draft-letter ~/Downloads/contrato-alquiler.pdf
+```
+
+Escribe `contrato-alquiler.letter.md` y `contrato-alquiler.letter.pdf` en el idioma del contrato
+(castellano o catalán): cada cláusula discutida citada, el artículo con el que choca, lo que se pide,
+una propuesta y una invitación a negociar con 30 días para responder. Solo se pueden reclamar los
+hallazgos rojos y naranjas, y los nombres o fechas que el contrato no indica se dejan en blanco. Es un
+borrador para que lo lea un abogado; el comando también indica cómo enviarla (burofax).
+
 ## 7. Calcula
 
 ```

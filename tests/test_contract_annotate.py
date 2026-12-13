@@ -193,7 +193,7 @@ def test_existing_annotations_kept_and_rerun_is_idempotent(tmp_path):
     writer.write(str(pdf))
     _, out, _ = run(pdf)
     first = len(annots(out, 0))
-    assert first == 1 + 2 + 1                                 # existing + two highlights + summary note
+    assert first == 1 + 2 * (2 + 1)                           # existing + (two highlights + note), each with a popup
     run(pdf)
     assert len(annots(out, 0)) == first
 
@@ -296,3 +296,30 @@ def test_plain_line_shown_in_comment_and_summary():
     assert "\nIn plain words: You pay two months too many.\nLaw:" in comment_text(review["findings"][0])
     assert "In plain words: Ask for the energy certificate." in summary_text(review, {"skipped_pages": []})
     assert "In plain words" not in comment_text(review["findings"][1])
+
+
+def test_every_comment_has_a_popup(contract_pdf):
+    """macOS Preview shows a highlight's comment only through its /Popup."""
+    _, out, _ = run(contract_pdf)
+    items = annots(out, 0)
+    commented = [a for a in items if a["/Subtype"] in ("/Highlight", "/Text")]
+    popups = [a for a in items if a["/Subtype"] == "/Popup"]
+    assert commented and len(popups) == len(commented)
+    for a in commented:
+        popup = a["/Popup"].get_object()
+        assert popup["/Parent"].get_object()["/NM"] == a["/NM"]
+        assert a["/M"].startswith("D:")
+    assert len({a["/NM"] for a in commented}) == len(commented)
+
+
+def test_summary_popup_opens_only_without_findings(contract_pdf):
+    def popup_open(out):
+        note = next(a for a in annots(out, 0) if a["/Subtype"] == "/Text")
+        return note["/Popup"].get_object()["/Open"].value
+
+    _, out, _ = run(contract_pdf)
+    assert popup_open(out) is False
+    review = make_review()
+    review["findings"] = []
+    _, out, _ = run(contract_pdf, review)
+    assert popup_open(out) is True

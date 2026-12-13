@@ -3,10 +3,11 @@
 import argparse
 import json
 import sys
+from datetime import datetime, timezone
 from pathlib import Path
 
 from pypdf import PdfWriter
-from pypdf.annotations import Highlight, Text
+from pypdf.annotations import Highlight, Popup, Text
 from pypdf.generic import (
     ArrayObject, DecodedStreamObject, DictionaryObject, FloatObject, NameObject,
     NumberObject, RectangleObject, TextStringObject,
@@ -137,7 +138,7 @@ def official_text_urls(review: dict) -> list[tuple[str, str]]:
     for item in [*review["findings"], *review["omissions"]]:
         for citation in item.get("citations") or []:
             ident = citation.get("identifier", "")
-            if ident not in seen:
+            if ident and ident not in seen:  # judgment citations have no identifier
                 seen[ident] = law_url(ident)
     return [(ident, url) for ident, url in seen.items() if url]
 
@@ -205,6 +206,26 @@ def _summary_note(writer: PdfWriter, text: str, open: bool):
     return ann
 
 
+def _with_popup(writer: PdfWriter, page_index: int, ann, number: int, open: bool = False) -> None:
+    """Add the annotation plus the pop-up window that shows its comment.
+
+    Without a /Popup, macOS Preview and several other viewers show no comment when a highlight
+    is clicked (Acrobat makes one on the fly, which hides the problem). Every annotation also gets
+    a unique /NM and a modification date, which some viewers need to tell annotations apart."""
+    ann[NameObject("/NM")] = TextStringObject(f"yal-{page_index + 1}-{number}")
+    ann[NameObject("/M")] = TextStringObject(datetime.now(timezone.utc).strftime("D:%Y%m%d%H%M%SZ"))
+    added = writer.add_annotation(page_number=page_index, annotation=ann)
+    box = writer.pages[page_index].cropbox
+    left, bottom, right, top = (float(v) for v in box)
+    width, height = min(240.0, right - left), min(180.0, top - bottom)
+    x0 = right - width  # the window opens at the right edge, next to the highlight
+    y1 = min(top, max(float(ann["/Rect"][3]), bottom + height))
+    writer.add_annotation(
+        page_number=page_index,
+        annotation=Popup(rect=(x0, y1 - height, x0 + width, y1), parent=added, open=open),
+    )
+
+
 def annotate(pdf: Path, passages_doc: dict, review: dict, out_path: Path) -> dict:
     writer = PdfWriter(clone_from=str(pdf))
     stats = {**{c: 0 for c in CONFIDENCE_LEVELS}, "exact": 0, "fallback": 0}
@@ -222,11 +243,9 @@ def annotate(pdf: Path, passages_doc: dict, review: dict, out_path: Path) -> dic
         ann = _highlight(
             writer, line_rects(words), comment_text(finding), COLORS[finding["confidence"]]
         )
-        writer.add_annotation(page_number=passage["page"] - 1, annotation=ann)
-    writer.add_annotation(
-        page_number=0,
-        annotation=_summary_note(writer, summary_text(review, passages_doc), not review["findings"]),
-    )
+        _with_popup(writer, passage["page"] - 1, ann, stats["exact"] + stats["fallback"])
+    show = not review["findings"]  # the note opens by itself only when there is nothing highlighted
+    _with_popup(writer, 0, _summary_note(writer, summary_text(review, passages_doc), show), 0, open=show)
     writer.write(str(out_path))
     return stats
 
