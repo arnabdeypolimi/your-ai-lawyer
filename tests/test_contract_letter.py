@@ -172,3 +172,99 @@ def test_pdf_lines_stay_inside_the_margins():
     from src.contract import letter_pdf
     for line in letter_pdf._wrap("palabra **negrita** *cursiva* " * 60, 400):
         assert sum(letter_pdf._width(w, s) for s, w in line) <= 400
+
+
+# --- review fixes (PR #32) ---
+
+@pytest.mark.parametrize("text, articles", [
+    ("El artículo 9 termina a los cinco años", {"9"}),                 # "ter" inside a word is no suffix
+    ("según el artículo 36, 2 mensualidades", {"36"}),                 # singular: one article
+    ("art. 36 y 3 meses", {"36"}),
+    ("arts. 82 y 85 del texto refundido", {"82", "85"}),
+    ("Segons l'article 211-1 del Codi civil de Catalunya", {"211-1"}),
+    ("el art. 1.902 del Código Civil", {"1902"}),
+    ("Vulnera el Art 1124 del Código Civil", {"1124"}),                # no dot
+    ("el artículo 54 bis.2", {"54bis"}),
+    ("la disposición adicional tercera y la DT 4", {"da3", "dt4"}),
+])
+def test_article_mentions(text, articles):
+    assert letter._mentions(text)[0] == articles
+
+
+def test_cited_forms_match_their_mentions():
+    cited = letter._article_numbers([{"article": "211-1"}, {"article": "Art. 36"}, {"article": 1902},
+                                     {"article": "DA 11"}, {"article": "54 bis"}])
+    assert cited == {"211-1", "36", "1902", "da11", "54bis"}
+    named, _ = letter._mentions("arts. 36.1 y 54 bis, art. 1.902, article 211-1 i disposición adicional undécima")
+    assert named <= cited | {"da11"} and {"36", "54bis", "1902", "211-1"} <= named
+
+
+@pytest.mark.parametrize("text", ["la SJPI 12/2020", "la sts 6063/2025", "el AAP B 450/2025"])
+def test_judgment_mentions_any_court_any_case(text):
+    assert letter._mentions(text)[1]
+
+
+def test_cited_judgment_matches_whatever_its_case():
+    review = make_review()
+    review["findings"][0]["citations"].append({"judgment": "sts 6063/2025", "fj": 3})
+    data = make_letter(claims=[{"finding": 1, "ground": "Lo dice la STS 6063/2025.", "request": "y"}])
+    assert letter.validate_letter(data, review, Index()) == []
+
+
+@pytest.mark.parametrize("changes, message", [
+    ({"property": "la vivienda del art. 5"}, "property: names article 5"),
+    ({"attachments": ["Copia de la STS 1/2020"]}, "attachments[1]: names judgment STS 1/2020"),
+    ({"claims": [{"finding": 1, "ground": "Según la disposición adicional tercera.", "request": "y"}]},
+     "names article da3"),
+])
+def test_every_free_text_field_is_checked(changes, message):
+    found = problems(**changes)
+    assert any(message in p for p in found), found
+
+
+def test_quote_that_is_not_in_the_passage_is_never_printed_as_the_clause():
+    review = make_review()
+    review["findings"][0]["quote"] = "fianza de cuatro meses"
+    text = letter.render(make_letter(), review, PASSAGES, Index())
+    assert "cuatro meses" not in text
+    assert "«SEGUNDA. Fianza de tres mensualidades de renta.»" in text
+
+
+def test_basis_names_dispositions_and_does_not_repeat_an_article():
+    cites = [{"identifier": "BOE-A-1994-26003", "article": "DA 11"}, {"identifier": "BOE-A-1994-26003", "article": "Art. 36"},
+             {"identifier": "BOE-A-1994-26003", "article": 36}, {"identifier": "BOE-A-1994-26003", "article": "18"}]
+    assert letter._basis(cites, Index(), "es") == (
+        "artículos 36 y 18 y disposición adicional 11 de la Ley 29/1994, de 24 de noviembre, de Arrendamientos Urbanos")
+    assert letter._basis(cites[:1], Index(), "ca").startswith("disposició addicional 11 de la Ley 29/1994")
+
+
+def test_sending_notes_keep_the_legal_thirty_days():
+    notes = letter.SENDING_NOTES.replace("{days}", "90")
+    assert "gives 90 natural days" in notes and "30 natural days from receipt" in notes
+
+
+def test_pdf_transliterates_and_reports_characters_the_font_lacks(tmp_path):
+    from pypdf import PdfReader
+
+    from src.contract.letter_pdf import unprintable, write_pdf
+    text = "Fdo.: Ștefan Kowalczyk-Łoś, Nuñez «ok» 中"
+    assert unprintable(text) == {"Ș", "Ł", "ś", "中"}
+    out = tmp_path / "x.pdf"
+    write_pdf(text, out)
+    assert "Stefan Kowalczyk-Los, Nuñez «ok» ?" in PdfReader(str(out)).pages[0].extract_text()
+
+
+def test_stale_letter_json_is_refused_and_its_letter_removed(tmp_path, monkeypatch):
+    import os
+    pdf = tmp_path / "lease.pdf"
+    pdf.write_bytes(b"%PDF-1.4")
+    rdir = review_dir(pdf)
+    rdir.mkdir()
+    (rdir / "letter.json").write_text(json.dumps(make_letter()))
+    (rdir / "findings.json").write_text("{}")
+    os.utime(rdir / "letter.json", (1, 1))
+    letter_md(pdf).write_text(LETTER_MARKER + "\nold\n")
+    monkeypatch.setattr(letter, "_load", lambda p: (make_review(), PASSAGES, Index()))
+    with pytest.raises(SystemExit):
+        letter.main([str(pdf)])
+    assert not letter_md(pdf).exists()

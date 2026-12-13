@@ -206,7 +206,7 @@ def _summary_note(writer: PdfWriter, text: str, open: bool):
     return ann
 
 
-def _with_popup(writer: PdfWriter, page_index: int, ann, number: int) -> None:
+def _with_popup(writer: PdfWriter, page_index: int, ann, number: int, open: bool = False) -> None:
     """Add the annotation plus the pop-up window that shows its comment.
 
     Without a /Popup, macOS Preview and several other viewers show no comment when a highlight
@@ -222,8 +222,7 @@ def _with_popup(writer: PdfWriter, page_index: int, ann, number: int) -> None:
     y1 = min(top, max(float(ann["/Rect"][3]), bottom + height))
     writer.add_annotation(
         page_number=page_index,
-        annotation=Popup(rect=(x0, y1 - height, x0 + width, y1), parent=added,
-                         open=bool(ann.get("/Open", False))),
+        annotation=Popup(rect=(x0, y1 - height, x0 + width, y1), parent=added, open=open),
     )
 
 
@@ -245,8 +244,8 @@ def annotate(pdf: Path, passages_doc: dict, review: dict, out_path: Path) -> dic
             writer, line_rects(words), comment_text(finding), COLORS[finding["confidence"]]
         )
         _with_popup(writer, passage["page"] - 1, ann, stats["exact"] + stats["fallback"])
-    note = _summary_note(writer, summary_text(review, passages_doc), not review["findings"])
-    _with_popup(writer, 0, note, 0)
+    show = not review["findings"]  # the note opens by itself only when there is nothing highlighted
+    _with_popup(writer, 0, _summary_note(writer, summary_text(review, passages_doc), show), 0, open=show)
     writer.write(str(out_path))
     return stats
 

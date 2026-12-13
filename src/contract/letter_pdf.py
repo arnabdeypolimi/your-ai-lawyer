@@ -6,6 +6,7 @@ three spaces (the body of a numbered claim) and blank lines between paragraphs.
 """
 
 import re
+import unicodedata
 from pathlib import Path
 
 from pypdf import PdfReader, PdfWriter
@@ -101,12 +102,39 @@ def _blocks(markdown: str) -> list[tuple[float, str, str]]:
     return out
 
 
+def _fits(ch: str) -> bool:
+    try:
+        ch.encode("cp1252")
+        return True
+    except UnicodeEncodeError:
+        return False
+
+
+def unprintable(text: str) -> set[str]:
+    """Characters the PDF's standard fonts cannot print (anything outside Windows-1252)."""
+    return {ch for ch in text if not ch.isspace() and not _fits(ch)}
+
+
+def _plain(text: str) -> str:
+    """Text the font can print: an unsupported letter becomes its base letter ("Ș" -> "S"), else "?"."""
+    out = []
+    for ch in text:
+        if _fits(ch):
+            out.append(ch)
+            continue
+        base = "".join(c for c in unicodedata.normalize("NFKD", ch) if not unicodedata.combining(c))
+        base = {"Ł": "L", "ł": "l", "Đ": "D", "đ": "d"}.get(ch, base)
+        out.append(base if base and all(_fits(c) for c in base) else "?")
+    return "".join(out)
+
+
 def _hex(text: str) -> str:
     return "<" + text.encode("cp1252", errors="replace").hex() + ">"
 
 
 def write_pdf(markdown: str, out_path: Path) -> int:
     """Write the letter as a PDF; returns the number of pages."""
+    markdown = _plain(markdown)
     pages: list[list[str]] = [[]]
     y = HEIGHT - MARGIN
     blank_run = 0

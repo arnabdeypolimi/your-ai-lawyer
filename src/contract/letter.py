@@ -23,7 +23,7 @@ from rich.console import Console
 from src.contract.findings import (
     ChromaCitationIndex, CitationIndex, FindingsError, load_review, validate,
 )
-from src.contract.letter_pdf import is_our_pdf, write_pdf
+from src.contract.letter_pdf import is_our_pdf, unprintable, write_pdf
 from src.contract.paths import (
     LETTER_MARKER, file_md5, is_our_letter, letter_md, letter_pdf, resolve_pdf, review_dir,
 )
@@ -70,6 +70,8 @@ _TEXT = {
         "closing": "Sin otro particular, les saluda atentamente,", "signed": "Fdo.:",
         "attachments": "Documentos que se acompañan",
         "article": "artículo", "articles": "artículos", "and": "y",
+        "disposition": {"da": "disposición adicional", "dt": "disposición transitoria",
+                        "df": "disposición final", "dd": "disposición derogatoria"},
         "judgment": "{roj}, fundamento jurídico {fj}",
         "of_the": {"Ley": "la ", "Real": "el ", "Decreto": "el ", "Decreto-ley": "el ", "Código": "el ",
                    "Constitución": "la ", "Orden": "la ", "Resolución": "la ", "Instrumento": "el "},
@@ -99,6 +101,8 @@ _TEXT = {
         "closing": "Atentament,", "signed": "Signat:",
         "attachments": "Documents que s'adjunten",
         "article": "article", "articles": "articles", "and": "i",
+        "disposition": {"da": "disposició addicional", "dt": "disposició transitòria",
+                        "df": "disposició final", "dd": "disposició derogatòria"},
         "judgment": "{roj}, fonament jurídic {fj}",
         # titles are indexed in Spanish, so they keep the Spanish article
         "of_the": {"Ley": "la ", "Real": "el ", "Decreto": "el ", "Decreto-ley": "el ", "Código": "el ",
@@ -106,12 +110,17 @@ _TEXT = {
     },
 }
 
-# An article or a judgment named in free text: both must be backed by the claim's citations.
-_ART_MENTION = re.compile(
-    r"\bart(?:s?\.|[íi]culos?|icles?)\s*((?:\d+(?:\s*(?:bis|ter|qu[áa]ter))?(?:\.\d+)*"
-    r"(?:\s*(?:,|y|e|i|o)\s*)?)+)", re.I)
-_ART_NUM = re.compile(r"(\d+(?:\s*(?:bis|ter|qu[áa]ter))?)(?:\.\d+)*", re.I)
-_ROJ_MENTION = re.compile(r"\b(?:STS|ATS|SAP|AAP|STSJ|SAN|STC)\s+(?:[A-Z]{1,3}\s+)?\d+/\d{4}\b")
+# An article, a disposition or a judgment named in free text must be backed by the claim's citations.
+_NUM = r"\d+(?:\.\d{3}(?!\d))?(?:[.-]\d+)*(?:\s*(?:bis|ter|qu[áa]ter|quinquies|sexies)\b)?"
+_ART_ONE = re.compile(rf"\b(?:art\.?|art[íi]culo|article)\s*({_NUM})", re.I)
+# Only the plural takes a list: "art. 36 y 3 meses" names article 36 alone.
+_ART_MANY = re.compile(rf"\b(?:arts\.?|art[íi]culos|articles)\s*({_NUM}(?:\s*(?:,|y|e|i|o)\s*{_NUM})*)", re.I)
+_DISPOSITION = re.compile(
+    r"\b(?:disposici[óo]n?\s+(ad{1,2}icional|transit[oò]ria|final|derogat[oò]ria)\s+([\wáéíóúàèòç]+)"
+    r"|(D[ATFD])\s*(\d+))", re.I)
+_DISPOSITION_CODE = {"ad": "da", "tr": "dt", "fi": "df", "de": "dd"}
+_ROJ_MENTION = re.compile(
+    r"\b((?:S|A)(?:TS|AP|TSJ|AN|TC|JPI|JPII|JM|JS|JSO|JCA|JP|JI|JVM))\s+((?:[A-Z]{1,3}\s+)?\d+/\d{4})\b", re.I)
 
 
 class LetterError(Exception):
@@ -132,23 +141,58 @@ def _passage_text(passages_doc: dict, passage_id: int) -> str:
     return ""
 
 
+def _article_key(ref) -> str:
+    """One comparable form for an article as cited and as written in prose.
+
+    "Art. 36.1" -> "36", "54 bis" -> "54bis", "1.902" -> "1902", "211-1" -> "211-1", "DA 11" -> "da11".
+    """
+    text = normalize_article_ref(str(ref)) or str(ref)
+    text = re.sub(r"\s+", "", text.lower())
+    text = re.sub(r"^(\d{1,2})\.(\d{3})(?!\d)", r"\1\2", text)  # thousands dot (Código Civil style)
+    if "-" in text or not text[:1].isdigit():
+        return text
+    main, _, rest = text.partition(".")
+    suffix = re.search(r"[a-záé]+$", rest)
+    return main + (suffix.group(0) if suffix else "")
+
+
+def _roj_key(roj) -> str:
+    return re.sub(r"\s+", "", str(roj)).upper()
+
+
 def _article_numbers(citations: list[dict]) -> set[str]:
-    out = set()
-    for c in citations:
-        if c.get("article") is not None:
-            raw = str(c["article"])
-            out.add(normalize_article_ref(raw) or raw.strip())
-    return out
+    return {_article_key(c["article"]) for c in citations if c.get("article") is not None}
 
 
 def _mentions(text: str) -> tuple[set[str], set[str]]:
-    """Article numbers and ROJs named in a piece of free text."""
-    articles = set()
-    for m in _ART_MENTION.finditer(text):
-        for num in _ART_NUM.findall(m.group(1)):
-            articles.add(normalize_article_ref(num) or " ".join(num.split()))
-    rojs = {" ".join(r.split()) for r in _ROJ_MENTION.findall(text)}
+    """Articles (and dispositions) and ROJs named in a piece of free text, as comparable keys."""
+    articles = {_article_key(m.group(1)) for m in _ART_ONE.finditer(text)}
+    for m in _ART_MANY.finditer(text):
+        articles |= {_article_key(n) for n in re.findall(_NUM, m.group(1), re.I)}
+    for m in _DISPOSITION.finditer(text):
+        if m.group(3):
+            articles.add(_article_key(m.group(3) + m.group(4)))
+        else:
+            kind = {"ad": "adicional", "tr": "transitoria", "fi": "final", "de": "derogatoria"}[m.group(1)[:2].lower()]
+            key = _article_key(f"disposición {kind} {m.group(2)}")
+            # a word the parser cannot read as a number (Catalan ordinals) stays as written, and fails
+            articles.add(key if re.fullmatch(r"d[atfd]\d+\w*", key)
+                         else f"{_DISPOSITION_CODE[m.group(1)[:2].lower()]}:{m.group(2).lower()}")
+    rojs = {" ".join(f"{m.group(1)} {m.group(2)}".upper().split()) for m in _ROJ_MENTION.finditer(text)}
     return articles, rojs
+
+
+def clause_text(finding: dict, passages_doc: dict) -> str:
+    """The words to print as the contract's clause: the finding's quote only if the passage has it."""
+    passage = _passage_text(passages_doc, finding.get("passage"))
+    quote = " ".join(str(finding.get("quote") or "").split())
+
+    def squash(text: str) -> str:
+        return "".join(ch for ch in text.casefold() if ch.isalnum())
+
+    if quote and squash(quote) and squash(quote) in squash(passage):
+        return quote
+    return passage or quote
 
 
 # --- validation ----------------------------------------------------------------------------------
@@ -177,7 +221,7 @@ def _check_free_text(text: str, loc: str, allowed_articles: set[str], allowed_ro
     for a in sorted(articles - allowed_articles):
         problems.append(f"{loc}: names article {a}, which the finding it relies on does not cite. "
                         "Cite it in the review first, or take it out.")
-    for r in sorted(rojs - allowed_rojs):
+    for r in sorted(r for r in rojs if _roj_key(r) not in allowed_rojs):
         problems.append(f"{loc}: names judgment {r}, which the finding it relies on does not cite.")
 
 
@@ -194,6 +238,8 @@ def validate_letter(letter: dict, review: dict, index: CitationIndex) -> list[st
     for key in ("place", "date", "property", "signed", "reply_to"):
         if letter.get(key) is not None and not _non_blank(letter[key]):
             problems.append(f"{key}: must be a non-empty string or left out")
+        elif _non_blank(letter.get(key)):
+            _check_free_text(letter[key], key, set(), set(), problems)
     if letter.get("date") is not None and _non_blank(letter.get("date")):
         try:
             date.fromisoformat(letter["date"])
@@ -218,6 +264,9 @@ def validate_letter(letter: dict, review: dict, index: CitationIndex) -> list[st
     attachments = letter.get("attachments", [])
     if not isinstance(attachments, list) or not all(_non_blank(a) for a in attachments):
         problems.append("attachments: must be a list of non-empty strings")
+        attachments = []
+    for i, item in enumerate(attachments, 1):
+        _check_free_text(item, f"attachments[{i}]", set(), set(), problems)
 
     findings, omissions = usable_findings(review), list(review.get("omissions", []))
     claims = letter.get("claims")
@@ -249,7 +298,7 @@ def validate_letter(letter: dict, review: dict, index: CitationIndex) -> list[st
         citations = [c for c in source.get("citations", []) if isinstance(c, dict)]
         if not any(c.get("identifier") for c in citations):
             problems.append(f"{loc}: {kind} {n} cites no law, so the letter has nothing to rest it on")
-        allowed_rojs = {" ".join(str(c["judgment"]).split()) for c in citations if c.get("judgment")}
+        allowed_rojs = {_roj_key(c["judgment"]) for c in citations if c.get("judgment")}
         for field in ("ground", "request"):
             if not _non_blank(claim.get(field)):
                 problems.append(f"{loc}.{field}: required, in the letter's language")
@@ -298,18 +347,29 @@ def _basis(citations: list[dict], index: CitationIndex, lang: str) -> str:
             judgments.append(t["judgment"].format(roj=c["judgment"], fj=c["fj"]))
         elif c.get("identifier"):
             articles = by_law.setdefault(c["identifier"], [])
-            if c.get("article") is not None and str(c["article"]) not in articles:
-                articles.append(str(c["article"]))
+            if c.get("article") is not None:
+                number = normalize_article_ref(str(c["article"])) or str(c["article"]).strip()
+                if number not in articles:
+                    articles.append(number)
     parts = []
-    for identifier, articles in by_law.items():
+    for identifier, numbers in by_law.items():
         law = _law_name(identifier, index, lang)
-        if not articles:
+        dispositions = [n for n in numbers if re.match(r"d[atfd]\d", n)]
+        articles = [n for n in numbers if n not in dispositions]
+        named = []
+        if articles:
+            named.append(f"{t['article'] if len(articles) == 1 else t['articles']} {_listed(articles, t['and'])}")
+        named += [f"{t['disposition'][n[:2]]} {n[2:]}" for n in dispositions]
+        if not named:
             parts.append(law)
             continue
-        listed = articles[0] if len(articles) == 1 else f"{', '.join(articles[:-1])} {t['and']} {articles[-1]}"
-        text = f"{t['article'] if len(articles) == 1 else t['articles']} {listed} de {law}"
+        text = f"{_listed(named, t['and'])} de {law}"
         parts.append(text.replace(" de el ", " del "))  # "de el Código Civil" -> "del Código Civil"
     return "; ".join(dict.fromkeys(parts + judgments))
+
+
+def _listed(items: list[str], conjunction: str) -> str:
+    return items[0] if len(items) == 1 else f"{', '.join(items[:-1])} {conjunction} {items[-1]}"
 
 
 def _party_block(party: dict | None, lang: str, with_id: bool) -> list[str]:
@@ -352,8 +412,7 @@ def render(letter: dict, review: dict, passages_doc: dict, index: CitationIndex)
     for i, claim in enumerate(letter["claims"], 1):
         if "finding" in claim:
             source = findings[claim["finding"] - 1]
-            quote = source.get("quote") or _passage_text(passages_doc, source.get("passage"))
-            out += [f"{i}. **{t['clause']}:** «{' '.join(str(quote).split())}»", ""]
+            out += [f"{i}. **{t['clause']}:** «{clause_text(source, passages_doc)}»", ""]
         else:
             source = omissions[claim["omission"] - 1]
             out += [f"{i}. **{t['missing']}:**", ""]
@@ -403,8 +462,9 @@ SENDING_NOTES = """Before sending (not part of the letter):
   address in the contract, one copy to each landlord who signed. Keep the receipt.
 - A burofax the recipient does not collect still counts when that is their own doing
   (Tribunal Supremo, STS 2462/2022 of 22 June 2022, FJ 3).
-- {days} natural days without a written reply end the negotiation (art. 10.4.a). A court claim on
-  the same points must then be filed within one year of receipt (art. 7.3).
+- The letter gives {days} natural days to answer. By law, 30 natural days from receipt without a
+  written reply end the negotiation (art. 10.4.a). A court claim on the same points must then be
+  filed within one year of receipt (art. 7.3).
 - A bare demand with a threat to sue is not enough to open the way to court: keep the proposal
   and the invitation to negotiate in the letter.""".replace("{blank}", BLANK)
 
@@ -437,6 +497,14 @@ def _load(pdf: Path) -> tuple[dict, dict, CitationIndex]:
     if problems:
         _fail(f"findings.json has {len(problems)} problem(s); fix the review first: {problems[0]}")
     return add_rule_findings(review, doc, index), doc, index
+
+
+def _remove_ours(pdf: Path) -> None:
+    """Delete the letter files this tool wrote for the contract (never a user's own file)."""
+    if letter_md(pdf).exists() and is_our_letter(letter_md(pdf)):
+        letter_md(pdf).unlink()
+    if letter_pdf(pdf).exists() and is_our_pdf(letter_pdf(pdf)):
+        letter_pdf(pdf).unlink()
 
 
 def _print_list(review: dict) -> None:
@@ -472,6 +540,7 @@ def main(argv: list[str] | None = None) -> int:
     if not path.exists():
         _fail(f"No letter.json at {path}. Run /draft-letter first.")
     if path.stat().st_mtime < (review_dir(pdf) / "findings.json").stat().st_mtime:
+        _remove_ours(pdf)  # the letter on disk was drafted from the old findings
         _fail("findings.json changed after letter.json was written, so its finding numbers may point "
               "at other findings. Run /draft-letter again.")
     try:
@@ -499,6 +568,12 @@ def main(argv: list[str] | None = None) -> int:
     pages = write_pdf(text, pdf_path)
     plain.print(f"Wrote {out_path}")
     plain.print(f"Wrote {pdf_path} ({pages} page{'s' if pages != 1 else ''})")
+    odd = unprintable(text)
+    if odd:
+        console.print(
+            f"The PDF's font cannot print {' '.join(sorted(odd))}: the nearest plain letter (or ?) was "
+            "used there. Check names in the PDF, or send the Markdown text instead.",
+            style="yellow", markup=False, highlight=False, soft_wrap=True)
     plain.print(f"Claims: {len(letter['claims'])} | blanks to fill: {blanks(text)}")
     plain.print(SENDING_NOTES.replace("{days}", str(letter.get("days", DEFAULT_DAYS))))
     return 0

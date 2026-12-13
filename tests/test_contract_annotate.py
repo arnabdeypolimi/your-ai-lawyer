@@ -310,3 +310,16 @@ def test_every_comment_has_a_popup(contract_pdf):
         assert popup["/Parent"].get_object()["/NM"] == a["/NM"]
         assert a["/M"].startswith("D:")
     assert len({a["/NM"] for a in commented}) == len(commented)
+
+
+def test_summary_popup_opens_only_without_findings(contract_pdf):
+    def popup_open(out):
+        note = next(a for a in annots(out, 0) if a["/Subtype"] == "/Text")
+        return note["/Popup"].get_object()["/Open"].value
+
+    _, out, _ = run(contract_pdf)
+    assert popup_open(out) is False
+    review = make_review()
+    review["findings"] = []
+    _, out, _ = run(contract_pdf, review)
+    assert popup_open(out) is True
