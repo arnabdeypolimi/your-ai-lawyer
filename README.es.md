@@ -46,6 +46,7 @@ España está lista (12 000+ leyes del BOE). 27 países más están a un `git su
 - Dos colecciones ChromaDB: una para los resúmenes compilados, otra para fragmentos de artículos originales. Las consultas buscan en ambas.
 - `/qa` responde en prosa con citas del tipo `[BOE-A-XXXX-XXXXX, Art. N]`. Puedes saltar al texto original.
 - `/review-contract lease.pdf` revisa un contrato contra las leyes indexadas y te devuelve una copia con las cláusulas conflictivas resaltadas y citadas. `/contract-qa` responde después a tus preguntas sobre él.
+- `/draft-letter lease.pdf` convierte esa revisión en un borrador de carta del inquilino al arrendador: cada cláusula citada, la norma con la que choca, lo que se pide y una propuesta para negociar.
 - Al recompilar se omiten los archivos que no han cambiado (comprobación por hash md5). Cada ejecución queda registrada.
 - `/lint` detecta huérfanos, wikilinks rotos y notas sin rastrear.
 
@@ -186,6 +187,7 @@ Necesita el índice del paso anterior y solo funciona con PDF con texto. [Revisi
 | `/lint [--jurisdiction X] [--broken-links]` | Revisión de salud de la base de conocimiento |
 | `/review-contract <pdf> [--country X] [--force]` | Revisa un contrato en PDF contra las leyes; devuelve una copia resaltada |
 | `/contract-qa <pdf> <pregunta>` | Preguntas de seguimiento sobre un contrato ya revisado |
+| `/draft-letter <pdf> [--findings 1,3] [--ca]` | Redacta el borrador de carta del inquilino al arrendador a partir de un contrato revisado (castellano o catalán) |
 | `/caselaw <pregunta>` | Jurisprudencia: busca en las resoluciones que has añadido y, si no basta, hace una búsqueda en el CENDOJ, añade hasta 3 resoluciones y responde citando cada fundamento como `[ROJ, FJ N]` (requiere el extra `caselaw`, ver abajo) |
 | `/qa <pregunta> --arguments` | Argumentos a favor y en contra, con lo que han decidido los tribunales |
 | `/calc <petición>` | Calculadoras: devolución de fianza con intereses, actualización de renta, interés legal, plazos (orientativo, a comprobar), indemnización por despido. Muestra fórmula, datos y artículos ([fuentes](docs/rules/calc.md)) |
@@ -216,6 +218,7 @@ En un arrendamiento de vivienda español se aplican además **reglas fijas**: fi
 | `lease.review/passages.txt` | El contrato dividido en pasajes numerados, a los que se refieren los hallazgos y `/contract-qa` (`[¶14, p.2]`) |
 | `lease.summary.md` | Solo en modo `client`: resumen en lenguaje llano (qué se encontró, qué hacer, cuándo acudir a un abogado). Ignorado por git |
 | `lease.review/rules.json` | Los datos que leyeron las reglas fijas y sus hallazgos (como referencia; el PDF los recalcula) |
+| `lease.letter.md`, `lease.letter.pdf` | Tras `/draft-letter`: el borrador de carta al arrendador, como texto editable y como PDF. Ignorados por git |
 
 ### Qué significan los colores
 
@@ -233,6 +236,22 @@ Cada comentario empieza además por `[HIGH]`, `[MEDIUM]` o `[LOW]`, así que el 
 - **Sin conjeturas.** Un tema para el que la base de conocimiento no tiene ley aparece como «no cubierto» en la nota de resumen. Una revisión sin hallazgos lo dice, y advierte de que la ausencia de resaltados no significa que el contrato sea correcto.
 - **Nada se omite en silencio.** Las páginas que no se pudieron leer y los pasajes que no se revisaron aparecen en la nota de resumen.
 - **Tu contrato nunca se modifica.** Si el archivo cambia después de una revisión, los hallazgos antiguos se descartan y la siguiente ejecución empieza de nuevo.
+
+### Redactar una carta al arrendador
+
+```
+/draft-letter ~/Downloads/lease.pdf
+```
+
+Después de una revisión, escribe `lease.letter.md` y `lease.letter.pdf`: una carta del inquilino al arrendador o a la empresa que alquila, en el idioma del contrato (castellano o catalán). Sigue la forma en que los abogados redactan un requerimiento previo en España: remitente y destinatario, el contrato, hechos numerados, y después cada cláusula discutida citada con el motivo, el fundamento legal y lo que se pide, una propuesta concreta y una invitación a negociar con 30 días para responder. Desde abril de 2025 una demanda civil solo se admite tras un intento de negociación (Ley Orgánica 1/2025), y un simple requerimiento con amenaza de demanda no lo es, así que la herramienta rechaza una carta sin propuesta.
+
+Qué la mantiene honesta:
+
+- Cada reclamación es un hallazgo de la revisión. Los hallazgos en amarillo (`low`) no se pueden reclamar.
+- El texto de la cláusula y las citas se copian de la revisión, y las leyes se nombran por su título oficial. Un artículo o una sentencia que aparezca en cualquier otra parte del texto tiene que estar citado en ese hallazgo.
+- Los nombres, documentos, direcciones y fechas que el contrato no indica se dejan en blanco para rellenar; nunca se inventan.
+
+Es un borrador para que lo lea un abogado, no una carta lista para enviar. El comando también indica cómo enviarla (burofax con certificación de texto y acuse de recibo) y los plazos que siguen. Fuentes y reglas: [`docs/rules/letter.md`](docs/rules/letter.md).
 
 ### Límites
 

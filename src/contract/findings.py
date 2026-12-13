@@ -67,6 +67,14 @@ class ChromaCitationIndex:
     def has_articles(self) -> bool:
         return self._raw.count() > 0
 
+    def law_title(self, identifier: str) -> str:
+        """The law's official title as indexed, or "" (used to name a law in words in a letter)."""
+        for col in (self._raw, self._compiled):
+            hit = col.get(where={"identifier": identifier}, limit=1, include=["metadatas"])
+            if hit["ids"] and (hit["metadatas"][0] or {}).get("title"):
+                return str(hit["metadatas"][0]["title"])
+        return ""
+
     def has_judgment(self, roj: str, fj: int) -> bool:
         """The judgment was added to the local case library and has this legal ground (FJ)."""
         from src.caselaw import cases

@@ -1,0 +1,174 @@
+import json
+
+import pytest
+
+from src.contract import extract, letter
+from src.contract.paths import LETTER_MARKER, letter_md, review_dir
+from tests.conftest import StubIndex, make_review
+
+TITLES = {"BOE-A-1994-26003": "Ley 29/1994, de 24 de noviembre, de Arrendamientos Urbanos.",
+          "BOE-A-2025-76": "Ley Orgánica 1/2025, de 2 de enero, de medidas de eficiencia",
+          "BOE-A-1889-4763": "Real Decreto de 24 de julio de 1889 por el que se publica el Código Civil"}
+PASSAGES = {"passages": [{"id": 2, "text": "PRIMERA. Objeto.  El arrendador cede la vivienda."},
+                         {"id": 3, "text": "SEGUNDA. Fianza de tres mensualidades de renta."}]}
+
+
+class Index(StubIndex):
+    def __init__(self, masc=True):
+        articles = {("BOE-A-1994-26003", "36")}
+        if masc:
+            articles |= {("BOE-A-2025-76", a) for a in ("5", "7", "10")}
+            articles |= {("BOE-A-1889-4763", a) for a in ("1100", "1973")}
+        super().__init__(laws=TITLES, articles=articles)
+
+    def law_title(self, identifier):
+        return TITLES.get(identifier, "")
+
+
+def make_letter(**changes):
+    base = {
+        "language": "es", "place": "Barcelona", "date": "2026-04-01",
+        "sender": {"name": "Ana Pérez", "id": "X1234567A", "address": "C/ Mayor 1, Barcelona"},
+        "recipient": {"name": "Fincas SL", "address": "C/ Menor 2, Barcelona", "kind": "company"},
+        "property": "la vivienda de C/ Mayor 1", "signed": "2025-10-01",
+        "facts": ["Firmé el contrato el 1 de octubre de 2025."],
+        "claims": [{"finding": 1, "ground": "La fianza supera una mensualidad (art. 36).",
+                    "request": "Que devuelvan las dos mensualidades de exceso."}],
+        "proposal": "Propongo la devolución del exceso en quince días.",
+        "attachments": ["Copia del contrato"],
+    }
+    base.update(changes)
+    return base
+
+
+def problems(**changes):
+    return letter.validate_letter(make_letter(**changes), make_review(), Index())
+
+
+def test_valid_letter_renders_every_part():
+    review = make_review()
+    assert letter.validate_letter(make_letter(), review, Index()) == []
+    text = letter.render(make_letter(), review, PASSAGES, Index())
+    assert text.splitlines()[0] == LETTER_MARKER
+    assert "En Barcelona, a 1 de abril de 2026" in text
+    assert "firmado el 1 de octubre de 2025" in text
+    assert "«fianza de tres mensualidades»" in text                      # the quote comes from the finding
+    assert "artículo 36 de la Ley 29/1994, de 24 de noviembre, de Arrendamientos Urbanos." in text
+    assert "PROPUESTA DE ACUERDO" in text and "INVITACIÓN A NEGOCIAR" in text
+    assert "30 días naturales" in text and "artículos 5, 7 y 10 de la Ley Orgánica 1/2025" in text
+    assert "artículos 1100 y 1973 del Código Civil" in text
+    assert "Fdo.: Ana Pérez" in text and "- Copia del contrato" in text
+    assert letter.blanks(text) == 0 and "BOE-A-" not in text
+
+
+def test_missing_party_data_becomes_blanks_not_guesses():
+    data = make_letter(sender=None, recipient={"kind": "person"}, property=None, signed=None, place=None, date=None)
+    assert letter.validate_letter(data, make_review(), Index()) == []
+    text = letter.render(data, make_review(), PASSAGES, Index())
+    assert letter.blanks(text) == 11 and "Estimado/a Sr./Sra.:" in text
+
+
+def test_whole_passage_is_quoted_when_the_finding_has_no_quote():
+    review = make_review()
+    review["findings"][1]["citations"] = [{"identifier": "BOE-A-1994-26003", "article": "36"}]
+    data = make_letter(claims=[{"finding": 2, "ground": "No identifica la vivienda.", "request": "Que la identifiquen."}])
+    assert letter.validate_letter(data, review, Index()) == []
+    assert "«PRIMERA. Objeto. El arrendador cede la vivienda.»" in letter.render(data, review, PASSAGES, Index())
+
+
+def test_omission_claim_and_catalan():
+    review = make_review()
+    review["omissions"][0]["citations"] = [{"identifier": "BOE-A-1994-26003", "article": "36"}]
+    data = make_letter(language="ca", date="2026-04-01", claims=[
+        {"omission": 1, "ground": "No s'adjunta el certificat.", "request": "Que el lliurin."}])
+    assert letter.validate_letter(data, review, Index()) == []
+    text = letter.render(data, review, PASSAGES, Index())
+    assert "Barcelona, 1 d’abril de 2026" in text and "El contracte no recull" in text
+    assert "INVITACIÓ A NEGOCIAR" in text and "30 dies naturals" in text and "Atentament," in text
+
+
+def test_static_law_references_left_out_when_not_indexed():
+    text = letter.render(make_letter(), make_review(), PASSAGES, Index(masc=False))
+    assert "Ley Orgánica 1/2025" not in text and "1973" not in text
+    assert "entenderé que no hay voluntad de acuerdo" in text
+
+
+@pytest.mark.parametrize("changes, message", [
+    ({"language": "en"}, "language"),
+    ({"proposal": " "}, "bare demand"),
+    ({"days": 10}, "natural days"),
+    ({"days": True}, "natural days"),
+    ({"date": "1 de abril"}, "YYYY-MM-DD"),
+    ({"claims": []}, "at least one claim"),
+    ({"claims": [{"finding": 9, "ground": "x", "request": "y"}]}, "not a number from --list"),
+    ({"claims": [{"finding": 1, "omission": 1, "ground": "x", "request": "y"}]}, "exactly one"),
+    ({"claims": [{"finding": 3, "ground": "x", "request": "y"}]}, "low confidence"),
+    ({"claims": [{"finding": 1, "ground": "x", "request": ""}]}, "request: required"),
+    ({"claims": [{"finding": 1, "ground": "x", "request": "y"}, {"finding": 1, "ground": "x", "request": "y"}]},
+     "already claimed"),
+    ({"claims": [{"finding": 1, "ground": "Vulnera el artículo 1124 del Código Civil.", "request": "y"}]},
+     "names article 1124"),
+    ({"claims": [{"finding": 1, "ground": "Según los arts. 36 y 37 LAU.", "request": "y"}]}, "names article 37"),
+    ({"claims": [{"finding": 1, "ground": "Así lo dice la STS 123/2020.", "request": "y"}]}, "names judgment STS 123/2020"),
+    ({"facts": ["Infringe el art. 6."]}, "facts[1]: names article 6"),
+    ({"proposal": "Conforme al artículo 36, propongo un acuerdo."}, "proposal: names article 36"),
+    ({"sender": {"name": ""}}, "sender.name"),
+    ({"recipient": {"kind": "bank"}}, "recipient.kind"),
+])
+def test_rejected(changes, message):
+    found = problems(**changes)
+    assert any(message in p for p in found), found
+
+
+def test_cited_article_and_judgment_may_be_named():
+    review = make_review()
+    review["findings"][0]["citations"].append({"judgment": "STS 6063/2025", "fj": 3})
+    data = make_letter(claims=[{"finding": 1, "ground": "Art. 36.1 y STS 6063/2025.", "request": "y"}])
+    assert letter.validate_letter(data, review, Index()) == []
+    assert "STS 6063/2025, fundamento jurídico 3" in letter.render(data, review, PASSAGES, Index())
+
+
+def test_finding_without_a_law_cannot_be_claimed():
+    review = make_review()
+    review["findings"][1]["citations"] = []
+    found = letter.validate_letter(make_letter(claims=[{"finding": 2, "ground": "x", "request": "y"}]), review, Index())
+    assert any("cites no law" in p for p in found)
+
+
+def test_extract_removes_a_stale_letter_but_not_a_users_file(contract_pdf):
+    doc = extract.extract(contract_pdf)
+    extract.write_outputs(contract_pdf, doc)
+    rdir = review_dir(contract_pdf)
+    (rdir / "letter.json").write_text(json.dumps(make_letter()))
+    out = letter_md(contract_pdf)
+    out.write_text(LETTER_MARKER + "\ncarta\n")
+    doc["passages"][0]["text"] += " cambiado"
+    extract.write_outputs(contract_pdf, doc)
+    assert not (rdir / "letter.json").exists() and not out.exists()
+    out.write_text("my own notes\n")
+    doc["passages"][0]["text"] += " otra vez"
+    extract.write_outputs(contract_pdf, doc)
+    assert out.read_text() == "my own notes\n"
+
+
+def test_letter_pdf_has_the_text_and_is_recognised_as_ours(tmp_path, contract_pdf):
+    from pypdf import PdfReader
+
+    from src.contract.letter_pdf import is_our_pdf, write_pdf
+    data = make_letter(facts=["Hecho largo. " * 400])        # long enough to need a second page
+    text = letter.render(data, make_review(), PASSAGES, Index())
+    out = tmp_path / "lease.letter.pdf"
+    pages = write_pdf(text, out)
+    reader = PdfReader(str(out))
+    assert pages == len(reader.pages) >= 2
+    body = " ".join(" ".join((p.extract_text() or "").split()) for p in reader.pages)
+    assert "Asunto: Requerimiento" in body and "«fianza de tres mensualidades»" in body
+    assert "INVITACIÓN A NEGOCIAR" in body and "Fdo.: Ana Pérez" in body
+    assert "**" not in body and "your-ai-lawyer" not in body   # no Markdown marks, no marker comment
+    assert is_our_pdf(out) and not is_our_pdf(contract_pdf)
+
+
+def test_pdf_lines_stay_inside_the_margins():
+    from src.contract import letter_pdf
+    for line in letter_pdf._wrap("palabra **negrita** *cursiva* " * 60, 400):
+        assert sum(letter_pdf._width(w, s) for s, w in line) <= 400
