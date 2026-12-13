@@ -137,7 +137,7 @@ def official_text_urls(review: dict) -> list[tuple[str, str]]:
     for item in [*review["findings"], *review["omissions"]]:
         for citation in item.get("citations") or []:
             ident = citation.get("identifier", "")
-            if ident not in seen:
+            if ident and ident not in seen:  # judgment citations have no identifier
                 seen[ident] = law_url(ident)
     return [(ident, url) for ident, url in seen.items() if url]
 

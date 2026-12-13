@@ -73,8 +73,12 @@ def contract_pdf(tmp_path):
 
 
 class StubIndex:
-    def __init__(self, laws=("BOE-A-1994-26003", "BOE-A-2013-3904"), articles=(("BOE-A-1994-26003", "36"),)):
-        self.laws, self.articles = set(laws), set(articles)
+    def __init__(self, laws=("BOE-A-1994-26003", "BOE-A-2013-3904"), articles=(("BOE-A-1994-26003", "36"),),
+                 judgments=(("STS 6063/2025", 3),)):
+        self.laws, self.articles, self.judgments = set(laws), set(articles), set(judgments)
+
+    def has_judgment(self, roj, fj):
+        return (roj, fj) in self.judgments
 
     def has_law(self, identifier):
         return identifier in self.laws
