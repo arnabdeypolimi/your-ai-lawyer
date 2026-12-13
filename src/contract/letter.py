@@ -20,7 +20,7 @@ from pathlib import Path
 
 from rich.console import Console
 
-from src.caselaw.judgment import LawResolver, extract_citations
+from src.caselaw.judgment import _LAW_ONLY, LawResolver, extract_citations
 from src.contract.findings import (
     ChromaCitationIndex, CitationIndex, FindingsError, load_review, validate,
 )
@@ -119,15 +119,23 @@ _ART_ONE = re.compile(rf"\b(?:art\.?|art[íi]culo|article)\s*({_NUM})", re.I)
 _ART_ONE_STRICT = re.compile(rf"\b(?:art\.|art[íi]culo|article)\s*({_NUM})", re.I)
 # Only the plural takes a list: "art. 36 y 3 meses" names article 36 alone.
 _ART_MANY = re.compile(rf"\b(?:arts\.?|art[íi]culos|articles)\s*({_NUM}(?:\s*(?:,|y|e|i|o)\s*{_NUM})*)", re.I)
+_MONTH_WORDS = ("enero|febrero|marzo|abril|mayo|junio|julio|agosto|sept?iembre|octubre|noviembre|diciembre"
+           "|gener|febrer|març|maig|juny|juliol|agost|setembre|novembre|desembre")
 # "... y el 36": a further article after one was named, unless a unit or a date follows the number.
 _ART_MORE = re.compile(
     rf"(?:,|\b(?:y|e|i|o))\s+(?:el|els|los|l['’])\s*({_NUM})(?!\d|\.\d)"
     r"(?!\s*(?:%|€|euros?|d[ií]as?|dies|mes(?:es|os)?|años?|anys?|semanas?|setmanes|horas?|hores"
-    r"|de\s+[a-zç]+\s+de\s+\d{4}|d['’][a-z]+\s+de\s+\d{4}))", re.I)
+    r"|por\s+(?:ciento|cien)|per\s+cent|de\s+[a-zç]+\s+de\s+\d{4}|d['’][a-z]+\s+de\s+\d{4}"
+    rf"|(?:de\s+|d['’])(?:{_MONTH_WORDS})\b))", re.I)
 _ART_WORDS = re.compile(r"\bart[íi]culo\s+((?:[a-záéíóú]+)(?:\s+y\s+[a-záéíóú]+)?)", re.I)
 _DISPOSITION_LONG = re.compile(
     r"\bdisposici[óo]n?\s+(ad{1,2}icional|transit[oò]ria|final|derogat[oò]ria)\s+([\wáéíóúàèòç]+)", re.I)
-_DISPOSITION_SHORT = re.compile(r"\b(D[ATFD])\s*(\d+)\b")  # upper case only: "da 30 días" is the verb
+# upper case only: "da 30 días" is the verb; "DT 11ª" ends in a word character, so no \b after the number
+_DISPOSITION_SHORT = re.compile(r"\b(D[ATFD])\s*(\d+)(?!\d)")
+_DISPOSITION_WORD = r"[\wáéíóúàèòç]+"
+_DISPOSITION_MANY = re.compile(
+    r"\bdisposici(?:ones|ons)\s+(ad{1,2}icionals?|ad{1,2}icionales|transit[oò]ri(?:as|es)|finale?s"
+    rf"|derogat[oò]ri(?:as|es))\s+({_DISPOSITION_WORD}(?:\s*(?:,|y|i|e)\s*{_DISPOSITION_WORD})*)", re.I)
 _DISPOSITION_CODE = {"ad": "da", "tr": "dt", "fi": "df", "de": "dd"}
 _NOT_A_NUMBER = {"de", "del", "la", "el", "que", "y", "e", "i", "o", "a", "en", "es", "se", "no", "sobre"}
 _ROJ_MENTION = re.compile(
@@ -199,8 +207,11 @@ def _mentions(text: str, address: bool = False) -> tuple[set[str], set[str]]:
                 break
     for m in _DISPOSITION_SHORT.finditer(text):
         articles.add(_article_key(m.group(1) + m.group(2)))
-    for m in _DISPOSITION_LONG.finditer(text):
-        code, word = _DISPOSITION_CODE[m.group(1)[:2].lower()], m.group(2).lower()
+    named = [(m.group(1), m.group(2)) for m in _DISPOSITION_LONG.finditer(text)]
+    for m in _DISPOSITION_MANY.finditer(text):  # "disposiciones adicionales primera y segunda"
+        named += [(m.group(1), w) for w in re.findall(_DISPOSITION_WORD, m.group(2)) if w.lower() not in "yie"]
+    for kind_word, word in named:
+        code, word = _DISPOSITION_CODE[kind_word[:2].lower()], word.lower()
         if word in _NOT_A_NUMBER:
             continue  # "la disposición final de la ley": no particular one is named
         kind = {"da": "adicional", "dt": "transitoria", "df": "final", "dd": "derogatoria"}[code]
@@ -214,10 +225,13 @@ def _mentions(text: str, address: bool = False) -> tuple[set[str], set[str]]:
 def _worded_judgments(text: str) -> set[str]:
     """Numbers like 493/2022 that a court word introduces: a judgment cited by something other than its ROJ."""
     taken = [m.span() for m in _ROJ_MENTION.finditer(text)]
+    taken += [m.span() for m in _LAW_ONLY.finditer(text)]  # "Ley 29/1994", "LO 1/2025": a law
     out = set()
     for m in _SLASH_NUMBER.finditer(text):
         if any(a <= m.start() < b for a, b in taken):
             continue
+        if re.search(r"\d/$", text[:m.start()]) or m.group(0).startswith("0"):
+            continue  # a date: "15/03/2024", "03/2024" (judgment numbers have no leading zero)
         before = text[max(0, m.start() - 60):m.start()]
         before = re.sub(r"\b(n[úu]m|n|rec|res)\.", r"\1", before, flags=re.I)  # "núm." ends no sentence
         before = re.split(r"[.;:]\s", before)[-1]  # the court word must be in the same sentence
@@ -438,14 +452,19 @@ def _listed(items: list[str], conjunction: str) -> str:
     return items[0] if len(items) == 1 else f"{', '.join(items[:-1])} {conjunction} {items[-1]}"
 
 
+def _md(text) -> str:
+    """User text for the Markdown: a literal asterisk is escaped, so it is not read as emphasis."""
+    return str(text).replace("*", "\\*")
+
+
 def _party_block(party: dict | None, lang: str, with_id: bool) -> list[str]:
     party = party or {}
-    lines = [party.get("name") or BLANK]
+    lines = [_md(party.get("name") or BLANK)]
     if with_id:
-        lines.append(f"{_TEXT[lang]['id']}: {party.get('id') or BLANK}")
-    lines.append(party.get("address") or BLANK)
+        lines.append(f"{_TEXT[lang]['id']}: {_md(party.get('id') or BLANK)}")
+    lines.append(_md(party.get("address") or BLANK))
     if party.get("email"):
-        lines.append(party["email"])
+        lines.append(_md(party["email"]))
     return lines
 
 
@@ -454,42 +473,42 @@ def render(letter: dict, review: dict, passages_doc: dict, index: CitationIndex)
     lang = letter["language"]
     t = _TEXT[lang]
     findings, omissions = usable_findings(review), list(review.get("omissions", []))
-    prop = letter.get("property") or BLANK
+    prop = _md(letter.get("property") or BLANK)
     recipient = letter.get("recipient") or {}
     out = [LETTER_MARKER, ""]
     out += [line + "  " for line in _party_block(letter.get("sender"), lang, with_id=True)]
     out += [""]
     out += [line + "  " for line in _party_block(recipient, lang, with_id=False)]
-    out += ["", t["place_date"].format(place=letter.get("place") or BLANK,
+    out += ["", t["place_date"].format(place=_md(letter.get("place") or BLANK),
                                         date=_long_date(letter.get("date"), lang)), ""]
     out += [f"**{t['subject_label']}:** {t['subject'].format(property=prop)}", ""]
     out += [t["greeting"][recipient.get("kind", "company")], ""]
     signed = letter.get("signed")
     out += [t["intro"].format(property=prop, signed=_long_date(signed, lang) if _is_iso(signed)
-                              else (signed or BLANK)), ""]
+                              else _md(signed or BLANK)), ""]
 
     facts = letter.get("facts", [])
     if facts:
         out += [f"**{t['facts']}**", ""]
-        out += [f"{i}. {' '.join(f.split())}" for i, f in enumerate(facts, 1)]
+        out += [f"{i}. {_md(' '.join(f.split()))}" for i, f in enumerate(facts, 1)]
         out += [""]
 
     out += [f"**{t['claims']}**", ""]
     for i, claim in enumerate(letter["claims"], 1):
         if "finding" in claim:
             source = findings[claim["finding"] - 1]
-            out += [f"{i}. **{t['clause']}:** «{clause_text(source, passages_doc)}»", ""]
+            out += [f"{i}. **{t['clause']}:** «{_md(clause_text(source, passages_doc))}»", ""]
         else:
             source = omissions[claim["omission"] - 1]
             out += [f"{i}. **{t['missing']}:**", ""]
-        out += [f"   {' '.join(claim['ground'].split())}", ""]
+        out += [f"   {_md(' '.join(claim['ground'].split()))}", ""]
         cites = [c for c in source.get("citations", []) if isinstance(c, dict)]
         out += [f"   *{t['basis']}:* {_basis(cites, index, lang)}.", ""]
-        out += [f"   *{t['request']}:* {' '.join(claim['request'].split())}", ""]
+        out += [f"   *{t['request']}:* {_md(' '.join(claim['request'].split()))}", ""]
 
-    out += [f"**{t['proposal']}**", "", " ".join(letter["proposal"].split()), ""]
+    out += [f"**{t['proposal']}**", "", _md(" ".join(letter["proposal"].split())), ""]
     out += [f"**{t['invitation']}**", ""]
-    channel = t["channel"].format(channel=letter["reply_to"]) if letter.get("reply_to") else ""
+    channel = t["channel"].format(channel=_md(letter["reply_to"])) if letter.get("reply_to") else ""
     out += [t["invite"].format(days=letter.get("days", DEFAULT_DAYS), channel=channel), ""]
     if all(index.has_article(MASC_LAW, a) for a in ("5", "7", "10")):
         out += [t["masc"].format(law=_law_title(MASC_LAW, index)), ""]
@@ -499,11 +518,11 @@ def render(letter: dict, review: dict, passages_doc: dict, index: CitationIndex)
         out += [t["civil"], ""]
     if letter.get("lawyer"):
         out += [t["lawyer"], ""]
-    out += [t["closing"], "", "", f"{t['signed']} {(letter.get('sender') or {}).get('name') or BLANK}", ""]
+    out += [t["closing"], "", "", f"{t['signed']} {_md((letter.get('sender') or {}).get('name') or BLANK)}", ""]
     attachments = letter.get("attachments", [])
     if attachments:
         out += [f"**{t['attachments']}:**", ""]
-        out += [f"- {a.strip()}" for a in attachments]
+        out += [f"- {_md(a.strip())}" for a in attachments]
         out += [""]
     return "\n".join(out)
 

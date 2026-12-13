@@ -43,6 +43,9 @@ ALIASES = {
     "lpac": "BOE-A-2015-10565", "lrjsp": "BOE-A-2015-10566",
     "lrjs": "BOE-A-2011-15936", "ley reguladora de la jurisdiccion social": "BOE-A-2011-15936",
     "trlc": "BOE-A-2020-4859",
+    # Catalan names of national laws (a Catalan letter cites them so)
+    "constitucio": "BOE-A-1978-31229", "constitucio espanyola": "BOE-A-1978-31229",
+    "llei d'arrendaments urbans": "BOE-A-1994-26003",
 }
 
 _HEADER_KEYS = {
@@ -62,17 +65,20 @@ _SECTIONS = [
 _GROUND = re.compile(r"^(?P<ord>[A-Za-zÁÉÍÓÚáéíóú]+(?:\s+[A-Za-zÁÉÍÓÚáéíóú]+)?)\s*(?:\.\s*-|\.|-|:)\s*(?P<rest>.*)$")
 _OUTCOMES = [  # first label whose pattern occurs in the ruling's opening; order matters
     # no \b at the end of the first: PDFs glue words ("Se estima parcialmenteel recurso")
-    ("partially upheld", r"\bestim(?:a|ar|amos|ando)\s+(?:en\s+)?(?:parte|parcialmente)"),
+    # single judges write in the first person ("Estimo", "Desestimo")
+    ("partially upheld", r"\bestim(?:a|ar|amos|ando|o)\s+(?:en\s+)?(?:parte|parcialmente)"),
     # "no ha lugar a admitir" is an inadmission; "declarar no haber lugar al recurso" dismisses it
-    ("not admitted", r"\binadmit(?:e|ir|imos)\b|\bno\s+(?:se\s+)?admit(?:e|ir)\b"
+    ("not admitted", r"\binadmit(?:e|ir|imos|o)\b|\bno\s+(?:se\s+)?admit(?:e|ir|o)\b"
                      r"|\bno\s+ha(?:ber)?\s+lugar\s+a\s+(?:la\s+)?admi"),
-    ("dismissed", r"\bdesestim(?:a|ar|amos|ando)\b|\bno\s+ha(?:ber)?\s+lugar\b"),
-    ("admitted", r"\badmit(?:e|ir|imos)\b"),
-    ("upheld", r"\bestim(?:a|ar|amos|ando)\b"),
-    ("confirmed", r"\bconfirm(?:a|ar|amos)\b"),
-    ("reversed", r"\brevoc(?:a|ar|amos)\b|\bcas(?:ar|amos)\b"),
+    ("dismissed", r"\bdesestim(?:a|ar|amos|ando|o)\b|\bno\s+ha(?:ber)?\s+lugar\b"),
+    ("admitted", r"\badmit(?:e|ir|imos|o)\b"),
+    # "Ha lugar al recurso", "declarar haber lugar": upheld, unless "no" comes first
+    ("upheld", r"\bestim(?:a|ar|amos|ando|o)\b|(?<!\bno\s)\bha(?:ber)?\s+lugar\b"),
+    ("confirmed", r"\bconfirm(?:a|ar|amos|o)\b"),
+    ("reversed", r"\brevoc(?:a|ar|amos|o)\b|\bcas(?:ar|amos)\b"),
 ]
 _MAX_TITLE = 200
+_NAME_GOES_ON = re.compile(r"[A-ZÁÉÍÓÚ]\w+\s+(?:de|del|de\s+la|de\s+los)\s+[A-ZÁÉÍÓÚ]")
 
 
 @dataclass
@@ -163,6 +169,12 @@ def _iso(date: str) -> str:
 def _parse_header(lines: list[str], j: Judgment) -> int:
     """Fill the header fields; return the index of the first line after the header."""
     i = 0
+    last = None  # the field the previous line filled
+
+    def known(line: str) -> bool:
+        key, sep, _ = line.partition(":")
+        return bool(sep) and key.strip().lower() in _HEADER_KEYS
+
     while i < len(lines):
         line = lines[i]
         if m := re.match(r"Roj:\s*(.+?)\s*-\s*(ECLI:\S+)", line):
@@ -170,9 +182,16 @@ def _parse_header(lines: list[str], j: Judgment) -> int:
             i += 1
             continue
         key, sep, value = line.partition(":")
-        name = _HEADER_KEYS.get(key.strip().lower())
-        if not sep or not name:
+        name = _HEADER_KEYS.get(key.strip().lower()) if sep else None
+        if not name:
+            # a value wrapped onto the next line ("Recurso de casación para la unificación de" /
+            # "doctrina"), recognised because header fields still follow it
+            if last and last not in ("related", "date") and any(known(l) for l in lines[i + 1:i + 3]):
+                setattr(j, last, f"{getattr(j, last)} {line.strip()}".strip())
+                i += 1
+                continue
             break
+        last = name
         if name == "related":
             items = [value]
             while i + 1 < len(lines) and value.rstrip().endswith(","):
@@ -266,6 +285,11 @@ def _is_title(rest: str, next_line: str, wrapped: bool = False) -> bool:
     starts_para = bool(_PARA_START.match(next_line)) or next_line[:1].isupper() or next_line[:1] in "«\"("
     if wrapped:
         return rest.endswith(".") and starts_para
+    # A sentence can wrap inside a name ("…dictada por la Audiencia" / "Provincial de Madrid"):
+    # a line ending in a capitalised word, followed by "Word de Word", continues that name.
+    if (not rest.endswith((".", ":")) and re.search(r"\b[A-ZÁÉÍÓÚ]\w*$", rest)
+            and _NAME_GOES_ON.match(next_line)):
+        return False
     return starts_para
 
 
@@ -308,7 +332,7 @@ def parse_text(text: str, resolver: "LawResolver | None" = None) -> Judgment:
     j.ruling = _join(parts.get("ruling", []))
     j.dissent = _join(parts.get("dissent", []))
     j.outcome = _outcome(j.ruling)
-    body = "\n".join([j.facts, *(g.text for g in j.grounds), j.ruling])
+    body = "\n".join([j.facts, *(f"{g.title}\n{g.text}" for g in j.grounds), j.ruling])
     j.citations = extract_citations(body, resolver or LawResolver())
     return j
 
@@ -321,9 +345,11 @@ def parse_pdf(path: Path, resolver: "LawResolver | None" = None) -> Judgment:
 
 # --- Cited laws -----------------------------------------------------------------------------------
 
-_NUMBERED = (r"(?<![\w-])(?:Ley\s+Org[áa]nica|L\.?\s?O\.|LO|Real\s+Decreto[\s-]+[Ll]ey|RD[\s-]?[Ll]ey|RDL|"
-             r"Real\s+Decreto\s+Legislativo|RD\s?Leg(?:islativo)?\.?|RDLeg|Real\s+Decreto|RD|"
-             r"Decreto[\s-]+[Ll]ey|Decreto\s+Legislativo|Ley)\s+\d{1,4}/\d{4}")
+_NUMBERED = (r"(?<![\w-])(?:Ley\s+Org[áa]nica|Llei\s+Org[àa]nica|L\.?\s?O\.|LO|"
+             r"Real\s+Decreto[\s-]+[Ll]ey|Reial\s+Decret[\s-]+[Ll]lei|RD[\s-]?[Ll]ey|RDL|"
+             r"Real\s+Decreto\s+Legislativo|Reial\s+Decret\s+Legislatiu|RD\s?Leg(?:islativo)?\.?|RDLeg|"
+             r"Real\s+Decreto|Reial\s+Decret|RD|"
+             r"Decreto[\s-]+[Ll]ey|Decreto\s+Legislativo|Ley|Llei)\s+\d{1,4}/\d{4}")
 _ACCENTS = {"a": "[aá]", "e": "[eé]", "i": "[ií]", "o": "[oó]", "u": "[uúü]", "n": "[nñ]"}
 
 
@@ -334,17 +360,25 @@ def _accent_tolerant(alias: str) -> str:
 
 _ALIAS_ALT = "|".join(_accent_tolerant(a) for a in sorted(ALIASES, key=len, reverse=True))
 _ART_NUM = r"\d+(?:\s*(?:bis|ter|qu[áa]ter|quinquies))?(?:\s*\.\s*\d+)*"
-_ART_LIST = rf"{_ART_NUM}(?:\s*(?:,|y|e|o)\s*{_ART_NUM})*"
+_ART_LIST = rf"{_ART_NUM}(?:\s*(?:,|y|e|i|o)\s*{_ART_NUM})*"
+# Spanish and Catalan ("l'article 36 de la Constitució", "articles 36 i 37 de la Llei 29/1994")
 _ARTICLE_CITE = re.compile(
-    rf"\b(?:arts?\.|art[íi]culos?)\s*(?P<nums>{_ART_LIST})(?:\s*y\s+(?:ss|siguientes)\.?)?"
+    rf"\b(?:arts?\.|art[íi]culos?|articles?)\s*(?P<nums>{_ART_LIST})(?:\s*y\s+(?:ss|siguientes)\.?)?"
     rf"(?:\s*,?\s*(?:apartado|p[áa]rrafo|n[úu]mero)\s+[\wº]+)?"
     rf"\s*,?\s*(?:(?:de|del)\s+(?:la\s+|el\s+)?)?(?P<law>{_NUMBERED}|{_ALIAS_ALT})\b", re.I)
 _LAW_ONLY = re.compile(rf"\b(?P<law>{_NUMBERED})\b", re.I)
 
 
+_CATALAN_LAW_KINDS = [(r"^reial decret[\s-]+llei", "real decreto-ley"),
+                      (r"^reial decret legislatiu", "real decreto legislativo"),
+                      (r"^reial decret", "real decreto"), (r"^llei", "ley")]
+
+
 def _law_key(name: str) -> str:
     """'Real Decreto-ley 11/2020' -> 'real decreto-ley 11/2020'; 'Código Civil' -> 'codigo civil'."""
     key = _fold(" ".join(name.split()))
+    for catalan, spanish in _CATALAN_LAW_KINDS:  # "Reial Decret-llei 7/2019", "Llei Orgànica 1/2025"
+        key = re.sub(catalan, spanish, key)
     key = re.sub(r"decreto[\s-]+ley", "decreto-ley", key)
     for short, full in ((r"rd[\s-]?ley|rdl", "real decreto-ley"), (r"rd\s?leg(?:islativo)?\.?|rdleg", "real decreto legislativo"),
                         (r"rd", "real decreto"), (r"l\.?\s?o\.|lo", "ley organica")):
@@ -377,6 +411,12 @@ class LawResolver:
             return ALIASES[key]
         if self._numbered is None:
             self._numbered = self._load()
+        if m := re.match(r"rdl\s+(\d+/\d{4})$", _fold(" ".join(name.split()))):
+            # "RDL" is written for both Real Decreto-ley and Real Decreto Legislativo (RDL 1/2020,
+            # the TRLC): map it only when one of the two exists with that number.
+            found = {self._numbered.get(f"{kind} {m.group(1)}", "")
+                     for kind in ("real decreto-ley", "real decreto legislativo")} - {""}
+            return found.pop() if len(found) == 1 else ""
         return self._numbered.get(key, "")
 
 
@@ -390,7 +430,7 @@ def extract_citations(text: str, resolver: LawResolver) -> list[Citation]:
         ident = resolver.resolve(law)
         spans.append(m.span("law"))
         dotted = False
-        singular = not re.match(r"arts\.|art[íi]culos", m.group(0), re.I)
+        singular = not re.match(r"arts\.|art[íi]culos|articles", m.group(0), re.I)
         for num in re.findall(_ART_NUM, m.group("nums")):
             parts = re.split(r"\s*\.\s*", num)
             if len(parts) > 1 and re.fullmatch(r"\d{1,2}", parts[0]) and re.fullmatch(r"\d{3}", parts[1]) \

@@ -211,3 +211,20 @@ def test_recreated_collection_is_rebuilt(tmp_path, monkeypatch):
     monkeypatch.setattr(store, "open_chroma", lambda path: client)
     col = cases.open_collection(cases_dir / "chroma")
     assert col.get(where={"roj": "STS 1234/2025"}, include=[])["ids"]
+
+
+def test_first_add_reports_no_rebuild_and_indexes_once(tmp_path, monkeypatch, capsys):
+    import src.store as store
+    monkeypatch.setattr(cases, "parse_pdf", lambda path, resolver=None: parse_text(SUPREME, RESOLVER))
+    client = chromadb.EphemeralClient()
+    fresh = client.create_collection(f"first_{id(tmp_path)}", embedding_function=WordEmbedding())
+    monkeypatch.setattr(store, "get_case_collection", lambda c: (fresh, True))
+    monkeypatch.setattr(store, "open_chroma", lambda path: client)
+    calls = []
+    real = cases.reindex
+    monkeypatch.setattr(cases, "reindex", lambda *a, **k: calls.append(1) or real(*a, **k))
+    src = tmp_path / "download.pdf"
+    src.write_bytes(b"%PDF-1.4 fake")
+    cases.add(str(src), cases_dir=tmp_path / "cases")
+    assert calls == [] and "rebuilding" not in capsys.readouterr().err
+    assert fresh.get(where={"roj": "STS 1234/2025"}, include=[])["ids"]

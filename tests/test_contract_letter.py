@@ -344,3 +344,51 @@ def test_pdf_keeps_the_space_before_bold_and_splits_a_long_token():
     lines = letter_pdf._wrap("ver https://example.org/" + "a" * 200 + " fin", 300)
     assert len(lines) > 2 and all(sum(letter_pdf._width(w, s) for s, w in ln) <= 300 for ln in lines)
     assert "".join(w for ln in lines for _, w in ln).replace(" ", "") == "verhttps://example.org/" + "a" * 200 + "fin"
+
+
+# --- PR #33 review --------------------------------------------------------------------------------
+
+@pytest.mark.parametrize("text, articles", [
+    ("Según la DT 11ª de la LAU", {"dt11"}),
+    ("la DA 3º y la DF 2.ª", {"da3", "df2"}),
+    ("las disposiciones adicionales primera y segunda", {"da1", "da2"}),
+    ("disposiciones transitorias 3, 4 y 5", {"dt3", "dt4", "dt5"}),
+])
+def test_dispositions_with_ordinal_marks_and_plurals(text, articles):
+    assert letter._mentions(text)[0] == articles
+
+
+def test_ordinal_disposition_not_cited_is_rejected():
+    found = problems(claims=[{"finding": 1, "ground": "Según la DT 11ª de la LAU.", "request": "y"}])
+    assert any("names article dt11" in p for p in found), found
+
+
+@pytest.mark.parametrize("text", [
+    "El Tribunal Supremo ha interpretado el artículo 36 de la Ley 29/1994 en ese sentido",
+    "La Sala aplicó la LO 1/2025 a la negociación",
+    "La sentencia se dictó el 15/03/2024",
+])
+def test_law_numbers_after_a_court_word_are_not_judgments(text):
+    assert letter._worded_judgments(text) == set()
+
+
+@pytest.mark.parametrize("text, articles", [
+    ("Conforme al artículo 18 de la LAU la renta se actualiza, y el 1 de enero siguiente subió", {"18"}),
+    ("el artículo 18 permite, y el 2 por ciento pactado", {"18"}),
+    ("l'article 18 de la LAU, i l'1 d'abril", {"18"}),
+])
+def test_dates_and_percentages_after_an_article_are_not_articles(text, articles):
+    assert letter._mentions(text)[0] == articles
+
+
+def test_catalan_article_given_to_another_law_is_rejected():
+    found = problems(language="ca", claims=[{"finding": 1, "ground": "Segons l'article 36 de la Constitució.",
+                                             "request": "y"}])
+    assert any("gives article 36 as of" in p for p in found), found
+
+
+def test_literal_asterisks_survive_markdown_and_pdf():
+    from src.contract.letter_pdf import _runs
+    assert letter._md("La cláusula 5* dice 3*2") == "La cláusula 5\\* dice 3\\*2"
+    runs = _runs(letter._md("La cláusula 5* dice 3*2") + " y **negrita**")
+    assert runs == [("regular", "La cláusula 5* dice 3*2 y "), ("bold", "negrita")]

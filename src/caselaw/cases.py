@@ -141,8 +141,10 @@ def add(target: str, cases_dir: Path = CASES_DIR, collection=None, client: "cend
             raise CaseError("Fetching from CENDOJ needs a client")
         pdf = client.fetch_roj(target)
         j = parse_pdf(pdf, resolver)
-    note = save(j, pdf, cases_dir)
+    # Open (and if needed rebuild) the index before saving: a rebuild then covers only the
+    # judgments already in the library, and a first add does not report a "rebuild".
     col = collection if collection is not None else open_collection(cases_dir / "chroma")
+    note = save(j, pdf, cases_dir)
     index_case(col, j, str(note.relative_to(ROOT)) if note.is_relative_to(ROOT) else str(note))
     return j, note
 

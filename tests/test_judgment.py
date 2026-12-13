@@ -245,3 +245,79 @@ def test_mixed_case_grounds_still_parse():
     text = ("Roj: STSJ X 6/2026 - ECLI:ES:TSJ:2026:6\nFUNDAMENTOS DE DERECHO\nPrimero.- Objeto\nTexto uno.\n"
             "Segundo.- Fondo\nTexto dos.\nFALLO\nDesestimar.\n")
     assert [g.title for g in parse_text(text, RESOLVER).grounds] == ["Objeto", "Fondo"]
+
+
+# --- PR #33 review --------------------------------------------------------------------------------
+
+@pytest.mark.parametrize("ruling, outcome", [
+    ("Ha lugar al recurso de casación interpuesto contra la sentencia que desestima la apelación.", "upheld"),
+    ("Declarar haber lugar al recurso.", "upheld"),
+    ("Que desestimo la demanda y no procede estimar la petición de costas.", "dismissed"),
+    ("Que estimo la demanda.", "upheld"),
+    ("Estimo en parte la demanda.", "partially upheld"),
+])
+def test_first_person_and_ha_lugar_outcomes(ruling, outcome):
+    j = parse_text(f"Roj: SJPI 1/2026 - ECLI:ES:JPI:2026:1\nFALLO\n{ruling}\n", RESOLVER)
+    assert j.outcome == outcome
+
+
+def test_rdl_maps_only_when_unambiguous():
+    both = LawResolver(numbered={"real decreto-ley 1/2020": "BOE-A-2020-501",
+                                 "real decreto legislativo 1/2020": "BOE-A-2020-4859"})
+    assert both.resolve("RDL 1/2020") == ""
+    assert both.resolve("Real Decreto Legislativo 1/2020") == "BOE-A-2020-4859"
+    one = LawResolver(numbered={"real decreto legislativo 5/2015": "BOE-A-2015-11719"})
+    assert one.resolve("RDL 5/2015") == "BOE-A-2015-11719"
+
+
+def test_sentence_wrapped_inside_a_name_is_not_a_title():
+    text = """Roj: STS 2/2026 - ECLI:ES:TS:2026:2
+FUNDAMENTOS DE DERECHO
+PRIMERO.- La demandante interpuso recurso contra la sentencia dictada por la Audiencia
+Provincial de Madrid, que aplicó el art. 36.4 LAU.
+FALLO
+Desestimar.
+"""
+    j = parse_text(text, RESOLVER)
+    assert j.grounds[0].title == ""
+    assert j.grounds[0].text.startswith("La demandante") and "Provincial de Madrid" in j.grounds[0].text
+
+
+def test_citations_in_a_ground_title_are_kept():
+    j = parse_text("""Roj: STS 3/2026 - ECLI:ES:TS:2026:3
+FUNDAMENTOS DE DERECHO
+PRIMERO.- Aplicación del art. 36 LAU.
+La fianza debe devolverse.
+FALLO
+Estimar.
+""", RESOLVER)
+    assert j.grounds[0].title == "Aplicación del art. 36 LAU."
+    assert any(c.identifier == "BOE-A-1994-26003" and c.article == "36" for c in j.citations)
+
+
+def test_catalan_citations():
+    found = extract_citations("l'article 36 de la Constitució i els articles 18 i 19 de la Llei 29/1994", RESOLVER)
+    assert {(c.identifier, c.article) for c in found} == {
+        ("BOE-A-1978-31229", "36"), ("BOE-A-1994-26003", "18"), ("BOE-A-1994-26003", "19")}
+
+
+def test_wrapped_header_value():
+    j = parse_text("""Roj: STS 4/2026 - ECLI:ES:TS:2026:4
+Procedimiento: Recurso de casación para la unificación de
+doctrina
+Ponente: NOMBRE APELLIDO
+Tipo de Resolución: Sentencia
+FUNDAMENTOS DE DERECHO
+""", RESOLVER)
+    assert j.procedure == "Recurso de casación para la unificación de doctrina"
+    assert j.ponente == "NOMBRE APELLIDO" and j.kind == "Sentencia"
+
+
+@pytest.mark.parametrize("catalan, spanish", [
+    ("Reial Decret-llei 7/2019", "real decreto-ley 7/2019"),
+    ("Reial Decret Legislatiu 1/2020", "real decreto legislativo 1/2020"),
+    ("Llei Orgànica 1/2025", "ley organica 1/2025"),
+])
+def test_catalan_law_names_map_to_spanish_keys(catalan, spanish):
+    from src.caselaw.judgment import _law_key
+    assert _law_key(catalan) == spanish

@@ -1,6 +1,7 @@
 """Render the draft letter's Markdown as an A4 PDF (Times, no extra dependency).
 
-Only the Markdown that `letter.render` produces is understood: `**bold**`, `*italic*`, a line
+Only the Markdown that `letter.render` produces is understood: `**bold**`, `*italic*`, `\\*` for a
+literal asterisk (user text is escaped that way), a line
 break for a line ending in two spaces, numbered items (`1. `), bullets (`- `), lines indented by
 three spaces (the body of a numbered claim) and blank lines between paragraphs.
 """
@@ -31,18 +32,22 @@ def _width(text: str, style: str) -> float:
     return sum(widths.get(ch, 500) for ch in text) * SIZE / 1000
 
 
+_STAR = "\ue000"  # stands for an escaped asterisk while emphasis is parsed
+
+
 def _runs(text: str) -> list[tuple[str, str]]:
-    """Split `a **b** *c*` into (style, text) runs."""
+    """Split `a **b** *c*` into (style, text) runs; `\\*` is a literal asterisk."""
     out = []
-    for part in _INLINE.split(text):
+    for part in _INLINE.split(text.replace("\\*", _STAR)):
         if not part:
             continue
         if part.startswith("**") and part.endswith("**") and len(part) > 4:
-            out.append(("bold", part[2:-2]))
+            style, part = "bold", part[2:-2]
         elif part.startswith("*") and part.endswith("*") and len(part) > 2:
-            out.append(("italic", part[1:-1]))
+            style, part = "italic", part[1:-1]
         else:
-            out.append(("regular", part))
+            style = "regular"
+        out.append((style, part.replace(_STAR, "*")))
     return out
 
 
