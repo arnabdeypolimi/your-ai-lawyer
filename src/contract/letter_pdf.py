@@ -46,23 +46,39 @@ def _runs(text: str) -> list[tuple[str, str]]:
     return out
 
 
+def _split_wide(word: str, style: str, max_width: float) -> list[str]:
+    """A token wider than the column (a long URL) in pieces that fit."""
+    pieces, piece = [], ""
+    for ch in word:
+        if piece and _width(piece + ch, style) > max_width:
+            pieces.append(piece)
+            piece = ""
+        piece += ch
+    return pieces + [piece] if piece else pieces
+
+
 def _wrap(text: str, max_width: float) -> list[list[tuple[str, str]]]:
-    """Lines of (style, word) fitting max_width; a word keeps the space before it."""
-    words: list[tuple[str, str]] = []
+    """Lines of (style, text) fitting max_width. A space between words is kept across a change of
+    style ("devolver **dos**"), and a token wider than the line is split."""
+    tokens: list[tuple[str, str, str]] = []  # style, word, what precedes it: "", "space" or "break"
+    space = False
     for style, chunk in _runs(text):
-        for piece in re.findall(r"\s*\S+", chunk):
-            words.append((style, piece))
+        for piece in re.findall(r"\s+|\S+", chunk):
+            if piece.isspace():
+                space = True
+                continue
+            for i, part in enumerate(_split_wide(piece, style, max_width)):
+                tokens.append((style, part, "break" if i else ("space" if space else "")))
+                space = False
     lines, line, used = [], [], 0.0
-    for style, word in words:
-        if not line:
-            word = word.lstrip()
-        w = _width(word, style)
-        if line and used + w > max_width:
+    for style, word, before in tokens:
+        glued = (" " if before == "space" else "") + word
+        if line and (before == "break" or (before == "space" and used + _width(glued, style) > max_width)):
             lines.append(line)
-            word = word.lstrip()
-            line, used, w = [], 0.0, _width(word, style)
-        line.append((style, word))
-        used += w
+            line, used = [], 0.0
+        piece = glued if line else word
+        line.append((style, piece))
+        used += _width(piece, style)
     if line:
         lines.append(line)
     return lines

@@ -268,3 +268,79 @@ def test_stale_letter_json_is_refused_and_its_letter_removed(tmp_path, monkeypat
     with pytest.raises(SystemExit):
         letter.main([str(pdf)])
     assert not letter_md(pdf).exists()
+
+
+# --- second review (PR #32) ---
+
+@pytest.mark.parametrize("text", [
+    "El contrato da 30 días al arrendatario para pagar",       # the verb, not a disposition
+    "conforme a la disposición final de la ley",
+    "el 15 de marzo de 2026 y el 20 de abril de 2026",
+])
+def test_prose_that_names_no_article(text):
+    assert letter._mentions(text)[0] == set()
+
+
+@pytest.mark.parametrize("text, articles", [
+    ("el art. 20.1 LAU y el 36", {"20", "36"}),
+    ("el art. 36 y el 15 de marzo de 2026", {"36"}),
+    ("el art. 36 y los 3 meses de fianza", {"36"}),
+    ("vulnera el artículo treinta y seis", {"36"}),
+    ("la DA 3 y la disposición transitoria cuarta", {"da3", "dt4"}),
+])
+def test_more_article_mentions(text, articles):
+    assert letter._mentions(text)[0] == articles
+
+
+@pytest.mark.parametrize("text", [
+    "la sentencia del Tribunal Supremo 493/2022", "la SAP de Barcelona 450/2025", "STS núm. 493/2022",
+])
+def test_judgment_told_in_words_is_rejected(text):
+    found = problems(claims=[{"finding": 1, "ground": f"Así lo dice {text}.", "request": "y"}])
+    assert any("names a court decision" in p for p in found), found
+
+
+def test_law_numbers_and_dates_are_not_judgments():
+    assert letter._worded_judgments("La Ley 29/1994 y el Real Decreto-ley 7/2019. Renta de 03/2025.") == set()
+
+
+def test_article_given_to_another_law_is_rejected():
+    for law in ("de la Constitución", "del Código Civil", "CC"):
+        found = problems(claims=[{"finding": 1, "ground": f"Vulnera el artículo 36 {law}.", "request": "y"}])
+        assert any("gives article 36 as of" in p for p in found), (law, found)
+    ok = problems(claims=[{"finding": 1, "ground": "Vulnera el artículo 36 de la Ley de Arrendamientos Urbanos "
+                                                   "(art. 36.1 LAU).", "request": "y"}])
+    assert ok == []
+
+
+def test_addresses_may_hold_the_word_art_but_not_a_citation():
+    assert problems(property="la vivienda situada en Carrer de l'Art 5, Barcelona",
+                    sender={"name": "Ana", "address": "Plaça de l'Art 12"}) == []
+    found = problems(recipient={"name": "Fincas SL (obligada por el art. 1124 CC y la STS 1/2020)"})
+    assert any("recipient.name: names article 1124" in p for p in found)
+    assert any("recipient.name: names judgment STS 1/2020" in p for p in found)
+
+
+@pytest.mark.parametrize("value", ["false", "no", 1, None])
+def test_lawyer_must_be_a_boolean(value):
+    assert any(p.startswith("lawyer:") for p in problems(lawyer=value))
+    assert "asistencia letrada" in letter.render(make_letter(lawyer=True), make_review(), PASSAGES, Index())
+
+
+@pytest.mark.parametrize("content", ["[]", '{"source_md5": "x"}', '{"source_md5": "x", "passages": [1]}'])
+def test_damaged_passages_file_is_one_line_not_a_traceback(tmp_path, content):
+    pdf = tmp_path / "lease.pdf"
+    pdf.write_bytes(b"%PDF-1.4")
+    review_dir(pdf).mkdir()
+    (review_dir(pdf) / "passages.json").write_text(content)
+    with pytest.raises(SystemExit):
+        letter._load(pdf)
+
+
+def test_pdf_keeps_the_space_before_bold_and_splits_a_long_token():
+    from src.contract import letter_pdf
+    line = letter_pdf._wrap("devolver **dos mensualidades** antes, *ya*.", 400)[0]
+    assert "".join(w for _, w in line) == "devolver dos mensualidades antes, ya."
+    lines = letter_pdf._wrap("ver https://example.org/" + "a" * 200 + " fin", 300)
+    assert len(lines) > 2 and all(sum(letter_pdf._width(w, s) for s, w in ln) <= 300 for ln in lines)
+    assert "".join(w for ln in lines for _, w in ln).replace(" ", "") == "verhttps://example.org/" + "a" * 200 + "fin"

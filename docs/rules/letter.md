@@ -61,10 +61,21 @@ Sources: [Abogados Para Todos](https://www.abogadosparatodos.net/burofax-para-re
 2. A `low` finding cannot be claimed.
 3. The claimed finding or omission must cite a law.
 4. The clause text is the finding's `quote` (or the whole passage); the legal basis is the finding's citations, named in words with the law's title from the index.
-5. An article or a judgment (ROJ) named in `ground` or `request` must be among that finding's citations; `facts` and `proposal` may name none.
+5. An article, a disposition or a judgment (ROJ) named in `ground` or `request` must be among that finding's citations, and an article must not be given to a law the finding does not cite it for; every other text field may name none.
+6a. `lawyer` must be `true` or `false`.
 6. `proposal` is required; `days` is 30 to 90; the language is `es` or `ca`.
 7. Missing names, ids, addresses and dates are printed as `[__________]` and counted.
 8. `letter.json` older than `findings.json` is refused; `extract` deletes it, and a letter this tool wrote, when the contract changes.
+
+## What the text check catches, and what it cannot
+
+The check on free text (rule 5) reads patterns, so it has an edge:
+
+- Caught: `art. 36`, `Art 36`, `artículo treinta y seis`, `arts. 82 y 85`, `el art. 20.1 LAU y el 36`, `211-1`, `1.902`, `DA 3`, `disposición transitoria cuarta`; a ROJ from any court in any letter case; a decision told in words after a court word (`la sentencia del Tribunal Supremo 493/2022`, `STS núm. 493/2022`); an article given to a law the finding does not cite it for, when that law is named by a known abbreviation or long name or by its number (`artículo 36 de la Constitución`).
+- Not caught: an authority described without a number ("la doctrina del Tribunal Supremo sobre las cláusulas penales"), an article attributed to a law named in a way the alias table does not know, and Catalan ordinals for dispositions (these are rejected, not accepted: write `DA 3`).
+- Names and addresses are checked more loosely, so that "Carrer de l'Art 5" is an address: there only `art.` with its dot or the full word counts.
+
+This is why the letter stays a draft for a lawyer to read.
 
 ## Limits
 

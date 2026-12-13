@@ -20,6 +20,7 @@ from pathlib import Path
 
 from rich.console import Console
 
+from src.caselaw.judgment import LawResolver, extract_citations
 from src.contract.findings import (
     ChromaCitationIndex, CitationIndex, FindingsError, load_review, validate,
 )
@@ -36,6 +37,7 @@ CIVIL_CODE = "BOE-A-1889-4763"
 BLANK = "[__________]"
 
 console = Console()
+_ALIAS_ONLY = LawResolver(numbered={})  # abbreviations and long names only; reads no law files
 
 _MONTHS = {
     "es": ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre",
@@ -113,14 +115,28 @@ _TEXT = {
 # An article, a disposition or a judgment named in free text must be backed by the claim's citations.
 _NUM = r"\d+(?:\.\d{3}(?!\d))?(?:[.-]\d+)*(?:\s*(?:bis|ter|qu[áa]ter|quinquies|sexies)\b)?"
 _ART_ONE = re.compile(rf"\b(?:art\.?|art[íi]culo|article)\s*({_NUM})", re.I)
+# In an address ("Carrer de l'Art 5") the bare word is a name: there only "art." or the full word counts.
+_ART_ONE_STRICT = re.compile(rf"\b(?:art\.|art[íi]culo|article)\s*({_NUM})", re.I)
 # Only the plural takes a list: "art. 36 y 3 meses" names article 36 alone.
 _ART_MANY = re.compile(rf"\b(?:arts\.?|art[íi]culos|articles)\s*({_NUM}(?:\s*(?:,|y|e|i|o)\s*{_NUM})*)", re.I)
-_DISPOSITION = re.compile(
-    r"\b(?:disposici[óo]n?\s+(ad{1,2}icional|transit[oò]ria|final|derogat[oò]ria)\s+([\wáéíóúàèòç]+)"
-    r"|(D[ATFD])\s*(\d+))", re.I)
+# "... y el 36": a further article after one was named, unless a unit or a date follows the number.
+_ART_MORE = re.compile(
+    rf"(?:,|\b(?:y|e|i|o))\s+(?:el|els|los|l['’])\s*({_NUM})(?!\d|\.\d)"
+    r"(?!\s*(?:%|€|euros?|d[ií]as?|dies|mes(?:es|os)?|años?|anys?|semanas?|setmanes|horas?|hores"
+    r"|de\s+[a-zç]+\s+de\s+\d{4}|d['’][a-z]+\s+de\s+\d{4}))", re.I)
+_ART_WORDS = re.compile(r"\bart[íi]culo\s+((?:[a-záéíóú]+)(?:\s+y\s+[a-záéíóú]+)?)", re.I)
+_DISPOSITION_LONG = re.compile(
+    r"\bdisposici[óo]n?\s+(ad{1,2}icional|transit[oò]ria|final|derogat[oò]ria)\s+([\wáéíóúàèòç]+)", re.I)
+_DISPOSITION_SHORT = re.compile(r"\b(D[ATFD])\s*(\d+)\b")  # upper case only: "da 30 días" is the verb
 _DISPOSITION_CODE = {"ad": "da", "tr": "dt", "fi": "df", "de": "dd"}
+_NOT_A_NUMBER = {"de", "del", "la", "el", "que", "y", "e", "i", "o", "a", "en", "es", "se", "no", "sobre"}
 _ROJ_MENTION = re.compile(
     r"\b((?:S|A)(?:TS|AP|TSJ|AN|TC|JPI|JPII|JM|JS|JSO|JCA|JP|JI|JVM))\s+((?:[A-Z]{1,3}\s+)?\d+/\d{4})\b", re.I)
+# A judgment told in words: "la sentencia del Tribunal Supremo 493/2022", "STS núm. 493/2022".
+_COURT_WORD = re.compile(
+    r"\b(?:sentencias?|sent[èe]nci(?:a|es)|autos?|interlocut[òo]ri(?:a|es)|tribunal|audi[eè]ncia|juzgado|jutjat"
+    r"|sala|S(?:TS|AP|TSJ|AN|TC)|A(?:TS|AP|TSJ|AN|TC))\b", re.I)
+_SLASH_NUMBER = re.compile(r"\b\d+/\d{4}\b")
 
 
 class LetterError(Exception):
@@ -164,22 +180,50 @@ def _article_numbers(citations: list[dict]) -> set[str]:
     return {_article_key(c["article"]) for c in citations if c.get("article") is not None}
 
 
-def _mentions(text: str) -> tuple[set[str], set[str]]:
-    """Articles (and dispositions) and ROJs named in a piece of free text, as comparable keys."""
-    articles = {_article_key(m.group(1)) for m in _ART_ONE.finditer(text)}
+def _mentions(text: str, address: bool = False) -> tuple[set[str], set[str]]:
+    """Articles (and dispositions) and judgments named in a piece of free text, as comparable keys.
+
+    `address` is for names and addresses, where "Art 5" is part of a street name."""
+    one = _ART_ONE_STRICT if address else _ART_ONE
+    articles = {_article_key(m.group(1)) for m in one.finditer(text)}
     for m in _ART_MANY.finditer(text):
         articles |= {_article_key(n) for n in re.findall(_NUM, m.group(1), re.I)}
-    for m in _DISPOSITION.finditer(text):
-        if m.group(3):
-            articles.add(_article_key(m.group(3) + m.group(4)))
-        else:
-            kind = {"ad": "adicional", "tr": "transitoria", "fi": "final", "de": "derogatoria"}[m.group(1)[:2].lower()]
-            key = _article_key(f"disposición {kind} {m.group(2)}")
-            # a word the parser cannot read as a number (Catalan ordinals) stays as written, and fails
-            articles.add(key if re.fullmatch(r"d[atfd]\d+\w*", key)
-                         else f"{_DISPOSITION_CODE[m.group(1)[:2].lower()]}:{m.group(2).lower()}")
+    if articles and not address:
+        articles |= {_article_key(m.group(1)) for m in _ART_MORE.finditer(text)}
+    for m in _ART_WORDS.finditer(text):  # "artículo treinta y seis"
+        words = m.group(1).split()
+        for candidate in (" ".join(words), words[0]):
+            number = normalize_article_ref(f"Artículo {candidate}")
+            if re.fullmatch(r"\d+", number or ""):
+                articles.add(number)
+                break
+    for m in _DISPOSITION_SHORT.finditer(text):
+        articles.add(_article_key(m.group(1) + m.group(2)))
+    for m in _DISPOSITION_LONG.finditer(text):
+        code, word = _DISPOSITION_CODE[m.group(1)[:2].lower()], m.group(2).lower()
+        if word in _NOT_A_NUMBER:
+            continue  # "la disposición final de la ley": no particular one is named
+        kind = {"da": "adicional", "dt": "transitoria", "df": "final", "dd": "derogatoria"}[code]
+        key = _article_key(f"disposición {kind} {word}")
+        # an ordinal the parser cannot read (a Catalan one) stays as written, and so fails the check
+        articles.add(key if re.fullmatch(r"d[atfd]\d+\w*", key) else f"{code}:{word}")
     rojs = {" ".join(f"{m.group(1)} {m.group(2)}".upper().split()) for m in _ROJ_MENTION.finditer(text)}
     return articles, rojs
+
+
+def _worded_judgments(text: str) -> set[str]:
+    """Numbers like 493/2022 that a court word introduces: a judgment cited by something other than its ROJ."""
+    taken = [m.span() for m in _ROJ_MENTION.finditer(text)]
+    out = set()
+    for m in _SLASH_NUMBER.finditer(text):
+        if any(a <= m.start() < b for a, b in taken):
+            continue
+        before = text[max(0, m.start() - 60):m.start()]
+        before = re.sub(r"\b(n[úu]m|n|rec|res)\.", r"\1", before, flags=re.I)  # "núm." ends no sentence
+        before = re.split(r"[.;:]\s", before)[-1]  # the court word must be in the same sentence
+        if _COURT_WORD.search(before):
+            out.add(m.group(0))
+    return out
 
 
 def clause_text(finding: dict, passages_doc: dict) -> str:
@@ -211,21 +255,43 @@ def _check_party(letter: dict, key: str, problems: list[str]) -> None:
     for field in ("name", "id", "address", "email"):
         if party.get(field) is not None and not _non_blank(party[field]):
             problems.append(f"{key}.{field}: must be a non-empty string or left out")
+        elif _non_blank(party.get(field)) and field != "id":
+            _check_free_text(party[field], f"{key}.{field}", [], problems, address=True)
     if key == "recipient" and party.get("kind", "company") not in ("company", "person"):
         problems.append('recipient.kind: must be "company" or "person"')
 
 
-def _check_free_text(text: str, loc: str, allowed_articles: set[str], allowed_rojs: set[str],
-                     problems: list[str]) -> None:
-    articles, rojs = _mentions(text)
+def _check_free_text(text: str, loc: str, citations: list[dict], problems: list[str],
+                     address: bool = False, resolver=None) -> None:
+    """Whatever authority the text names must be among `citations` (the claim's finding's own)."""
+    allowed_articles = _article_numbers(citations)
+    allowed_rojs = {_roj_key(c["judgment"]) for c in citations if c.get("judgment")}
+    articles, rojs = _mentions(text, address)
     for a in sorted(articles - allowed_articles):
         problems.append(f"{loc}: names article {a}, which the finding it relies on does not cite. "
                         "Cite it in the review first, or take it out.")
     for r in sorted(r for r in rojs if _roj_key(r) not in allowed_rojs):
         problems.append(f"{loc}: names judgment {r}, which the finding it relies on does not cite.")
+    if address:
+        return
+    for number in sorted(_worded_judgments(text)):
+        problems.append(f"{loc}: names a court decision as {number}. Cite a judgment by its ROJ "
+                        "(for example \"STS 6063/2025\"), and only one the finding cites.")
+    # "artículo 36 de la Constitución" when the finding cites article 36 of another law
+    cited = {(c["identifier"], _article_key(c["article"])) for c in citations
+             if c.get("identifier") and c.get("article") is not None}
+    cited_laws = {c["identifier"] for c in citations if c.get("identifier")}
+    for found in extract_citations(text, resolver or _ALIAS_ONLY):
+        if not found.identifier or not found.article:
+            continue
+        key = _article_key(found.article)
+        if key in allowed_articles and (found.identifier, key) not in cited:
+            where = "another article of that law" if found.identifier in cited_laws else "no article of that law"
+            problems.append(f"{loc}: gives article {found.article} as of {' '.join(found.law.split())}, "
+                            f"but the finding cites {where} under that number.")
 
 
-def validate_letter(letter: dict, review: dict, index: CitationIndex) -> list[str]:
+def validate_letter(letter: dict, review: dict, index: CitationIndex, resolver=None) -> list[str]:
     """Problems that stop the letter from being written; an empty list means it can be."""
     if not isinstance(letter, dict):
         return ["top-level: letter.json must be a JSON object"]
@@ -239,7 +305,7 @@ def validate_letter(letter: dict, review: dict, index: CitationIndex) -> list[st
         if letter.get(key) is not None and not _non_blank(letter[key]):
             problems.append(f"{key}: must be a non-empty string or left out")
         elif _non_blank(letter.get(key)):
-            _check_free_text(letter[key], key, set(), set(), problems)
+            _check_free_text(letter[key], key, [], problems, address=key != "signed", resolver=resolver)
     if letter.get("date") is not None and _non_blank(letter.get("date")):
         try:
             date.fromisoformat(letter["date"])
@@ -249,24 +315,26 @@ def validate_letter(letter: dict, review: dict, index: CitationIndex) -> list[st
     if isinstance(days, bool) or not isinstance(days, int) or not MIN_DAYS <= days <= MAX_DAYS:
         problems.append(f"days: must be a whole number from {MIN_DAYS} to {MAX_DAYS} (the law counts "
                         f"{MIN_DAYS} natural days without a written reply before the negotiation ends)")
+    if not isinstance(letter.get("lawyer", False), bool):
+        problems.append("lawyer: must be true or false (true makes the letter say a lawyer assists)")
     if not _non_blank(letter.get("proposal")):
         problems.append("proposal: required. A bare demand with a threat to sue does not count as an "
                         "attempt to negotiate; say concretely what agreement is offered.")
     else:
-        _check_free_text(letter["proposal"], "proposal", set(), set(), problems)
+        _check_free_text(letter["proposal"], "proposal", [], problems, resolver=resolver)
 
     facts = letter.get("facts", [])
     if not isinstance(facts, list) or not all(_non_blank(f) for f in facts):
         problems.append("facts: must be a list of non-empty strings")
         facts = []
     for i, fact in enumerate(facts, 1):
-        _check_free_text(fact, f"facts[{i}]", set(), set(), problems)
+        _check_free_text(fact, f"facts[{i}]", [], problems, resolver=resolver)
     attachments = letter.get("attachments", [])
     if not isinstance(attachments, list) or not all(_non_blank(a) for a in attachments):
         problems.append("attachments: must be a list of non-empty strings")
         attachments = []
     for i, item in enumerate(attachments, 1):
-        _check_free_text(item, f"attachments[{i}]", set(), set(), problems)
+        _check_free_text(item, f"attachments[{i}]", [], problems, resolver=resolver)
 
     findings, omissions = usable_findings(review), list(review.get("omissions", []))
     claims = letter.get("claims")
@@ -298,13 +366,11 @@ def validate_letter(letter: dict, review: dict, index: CitationIndex) -> list[st
         citations = [c for c in source.get("citations", []) if isinstance(c, dict)]
         if not any(c.get("identifier") for c in citations):
             problems.append(f"{loc}: {kind} {n} cites no law, so the letter has nothing to rest it on")
-        allowed_rojs = {_roj_key(c["judgment"]) for c in citations if c.get("judgment")}
         for field in ("ground", "request"):
             if not _non_blank(claim.get(field)):
                 problems.append(f"{loc}.{field}: required, in the letter's language")
             else:
-                _check_free_text(claim[field], f"{loc}.{field}", _article_numbers(citations),
-                                 allowed_rojs, problems)
+                _check_free_text(claim[field], f"{loc}.{field}", citations, problems, resolver=resolver)
     return problems
 
 
@@ -486,7 +552,11 @@ def _load(pdf: Path) -> tuple[dict, dict, CitationIndex]:
         doc = json.loads((rdir / "passages.json").read_text())
     except (OSError, ValueError):
         _fail(f"No review data for {pdf}. Run /review-contract first.")
-    if doc.get("source_md5") != file_md5(pdf):
+    if (not isinstance(doc, dict) or not isinstance(doc.get("source_md5"), str)
+            or not isinstance(doc.get("passages"), list)
+            or not all(isinstance(p, dict) and "id" in p for p in doc["passages"])):
+        _fail(f"Review data for {pdf} is unreadable. Re-run /review-contract.")
+    if doc["source_md5"] != file_md5(pdf):
         _fail("The contract changed since it was reviewed; re-run /review-contract.")
     try:
         review = load_review(rdir / "findings.json")
@@ -547,7 +617,7 @@ def main(argv: list[str] | None = None) -> int:
         letter = json.loads(path.read_text())
     except (ValueError, UnicodeDecodeError) as exc:
         _fail(f"{path} is not valid JSON: {exc}")
-    problems = validate_letter(letter, review, index)
+    problems = validate_letter(letter, review, index, LawResolver())
     if problems:
         console.print(f"letter.json has {len(problems)} problem(s):", style="red")
         for p in problems:
