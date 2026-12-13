@@ -115,6 +115,18 @@ Follow-up questions:
 /contract-qa ~/Downloads/contrato-alquiler.pdf ¿Me tienen que devolver la fianza con intereses?
 ```
 
+A draft letter to the landlord about what the review found:
+
+```
+/draft-letter ~/Downloads/contrato-alquiler.pdf
+```
+
+It writes `contrato-alquiler.letter.md` and `contrato-alquiler.letter.pdf` in the contract's language
+(Spanish or Catalan): each disputed clause quoted, the article it conflicts with, what is asked, a
+proposal and an invitation to negotiate with 30 days to answer. Only red and orange findings can be
+claimed, and names or dates the contract does not state are left as blanks. It is a draft for a lawyer
+to read; the command also says how to send it (burofax).
+
 ## 7. Calculate
 
 ```

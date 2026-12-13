@@ -46,6 +46,7 @@ Spain is wired up (12,000+ laws from the BOE). 27 more countries are one `git su
 - Two ChromaDB collections: one for the compiled summaries, one for raw article chunks. Queries hit both.
 - `/qa` answers in prose with `[BOE-A-XXXX-XXXXX, Art. N]` citations. You can click through to the original.
 - `/review-contract lease.pdf` checks a contract against the indexed laws and gives you back a copy with the conflicting clauses highlighted and cited. `/contract-qa` answers questions about it afterwards.
+- `/draft-letter lease.pdf` turns that review into a draft letter from the tenant to the landlord: each clause quoted, the law it conflicts with, what is asked, and a proposal to negotiate.
 - Recompiles skip files that haven't changed (md5 hash check). Every run is logged.
 - `/lint` flags orphans, broken wikilinks, and untracked notes.
 
@@ -186,6 +187,7 @@ It needs the index from the previous step and works on text PDFs only. [Contract
 | `/lint [--jurisdiction X] [--broken-links]` | Health check on knowledge base |
 | `/review-contract <pdf> [--country X] [--force]` | Check a contract PDF against the laws; returns a highlighted copy |
 | `/contract-qa <pdf> <question>` | Ask follow-up questions about a reviewed contract |
+| `/draft-letter <pdf> [--findings 1,3] [--ca]` | Draft the tenant's letter to the landlord from a reviewed contract (Spanish or Catalan) |
 | `/caselaw <question>` | Case law: searches the judgments you have added, else runs one CENDOJ search, adds up to 3 judgments and answers citing each legal ground as `[ROJ, FJ N]` (needs the `caselaw` extra, see below) |
 | `/qa <question> --arguments` | Arguments for and against, with what the courts have decided |
 | `/calc <request>` | Calculators: deposit return with interest, rent update, legal interest, deadlines (a helper to check), dismissal compensation. Shows formula, inputs and articles ([sources](docs/rules/calc.md)) |
@@ -216,6 +218,7 @@ For a Spanish residential lease, fixed **rule checks** run as well: deposit and 
 | `lease.review/passages.txt` | The contract split into numbered passages, which is what the findings and `/contract-qa` refer to (`[¶14, p.2]`) |
 | `lease.summary.md` | Client mode only: a plain-language summary (what was found, what to do, when to see a lawyer). Git-ignored |
 | `lease.review/rules.json` | The facts the rule checks read and their findings (for reference; the PDF recomputes them) |
+| `lease.letter.md`, `lease.letter.pdf` | After `/draft-letter`: the draft letter to the landlord, as editable text and as a PDF. Git-ignored |
 
 ### What the colours mean
 
@@ -233,6 +236,22 @@ Every comment also starts with `[HIGH]`, `[MEDIUM]` or `[LOW]`, so the colour is
 - **No guessing.** A topic the knowledge base has no law for is listed as "not covered" in the summary note. A review with no findings says so, and says that no highlights does not mean the contract is sound.
 - **Nothing is skipped silently.** Pages that could not be read and passages that were not reviewed are listed in the summary note.
 - **Your contract is never modified.** If the file changes after a review, the old findings are discarded and the next run starts again.
+
+### Draft a letter to the landlord
+
+```
+/draft-letter ~/Downloads/lease.pdf
+```
+
+After a review, this writes `lease.letter.md` and `lease.letter.pdf`: a letter from the tenant to the landlord or the renting company, in the contract's language (Spanish or Catalan). It follows how lawyers write a pre-claim letter in Spain: sender and recipient, the contract, numbered facts, then each disputed clause quoted with the reason, the legal basis and what is asked, a concrete proposal, and an invitation to negotiate with a 30-day period to answer. Since April 2025 a civil claim is admitted only after an attempt to negotiate (Ley Orgánica 1/2025), and a bare demand with a threat to sue is not one, so the tool refuses a letter without a proposal.
+
+What keeps it honest:
+
+- Every claim is a finding of the review. Yellow (`low`) findings cannot be claimed.
+- The clause text and the citations are copied from the review, and laws are named by their official title. An article or judgment named anywhere else in the text must be one that finding cites.
+- Names, ids, addresses and dates the contract does not state are left as blanks to fill, never guessed.
+
+It is a draft for a lawyer to read, not a letter ready to send. The command also prints how to send it (burofax with certified text and acknowledgement of receipt) and the deadlines that follow. Sources and rules: [`docs/rules/letter.md`](docs/rules/letter.md).
 
 ### Limits
 

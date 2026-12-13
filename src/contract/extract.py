@@ -11,7 +11,11 @@ import pypdf
 from rich.console import Console
 
 from src.config import get_audience
-from src.contract.paths import file_md5, is_our_summary, resolve_pdf, review_dir, reviewed_pdf, summary_md
+from src.contract.paths import (
+    file_md5, is_our_letter, is_our_summary, letter_md, letter_pdf, resolve_pdf, review_dir, reviewed_pdf,
+    summary_md,
+)
+from src.contract.letter_pdf import is_our_pdf
 
 MAX_PASSAGE_CHARS = 1200
 SKIP_REASONS = {"no_text": "no extractable text", "rotated": "rotated page"}
@@ -220,6 +224,13 @@ def write_outputs(pdf: Path, doc: dict) -> tuple[Path, Path]:
         summary = summary_md(Path(pdf))
         if summary.exists() and is_our_summary(summary):
             summary.unlink()
+        # a draft letter quotes the old clauses and numbers the old findings
+        (out_dir / "letter.json").unlink(missing_ok=True)
+        letter = letter_md(Path(pdf))
+        if letter.exists() and is_our_letter(letter):
+            letter.unlink()
+        if letter_pdf(Path(pdf)).exists() and is_our_pdf(letter_pdf(Path(pdf))):
+            letter_pdf(Path(pdf)).unlink()
     if findings.exists() and not same:
         findings.unlink()
         console.print(

@@ -113,7 +113,7 @@ T = {
                     "the law's status and a link to the official text."),
         "features_label": "What it does",
         "features_h": "Research, review and the sums around them",
-        "features_p": "Six commands in Claude Code, all working from the same index of official legislation.",
+        "features_p": "Seven commands in Claude Code, all working from the same index of official legislation.",
         "features": [
             ("wide", "ph-quotes", "Answers cited to the article",
              "<code>/qa</code> searches every article of every law, reads the ones that match and answers with "
@@ -125,10 +125,14 @@ T = {
             ("", "ph-scales", "Fixed lease checks",
              "Seven rules test a Spanish residential lease against the LAU, using the version of the law in force "
              "on the day it was signed."),
+            ("wide", "ph-handshake", "A draft letter to the landlord",
+             "<code>/draft-letter</code> turns a review into the letter a lawyer would send first: each clause "
+             "quoted, the article it conflicts with, what is asked, and a proposal to negotiate, as text and PDF. "
+             "It can only claim what the review found and cited."),
             ("", "ph-calculator", "Legal calculators",
              "Deposit interest, rent updates with the 2022 to 2024 caps, legal interest, dismissal pay and "
              "deadlines. Each shows its formula and articles."),
-            ("", "ph-chat-circle-text", "Plain language mode",
+            ("wide", "ph-chat-circle-text", "Plain language mode",
              "For tenants and clients: what it means, what to do next and when to see a lawyer, with the sources "
              "at the end."),
             ("full", "ph-hard-drives", "Your index stays on your machine",
@@ -304,7 +308,7 @@ T = {
                     "el estado de la ley y un enlace al texto oficial."),
         "features_label": "Qué hace",
         "features_h": "Investigación, revisión y los cálculos que las acompañan",
-        "features_p": "Seis comandos en Claude Code, todos sobre el mismo índice de legislación oficial.",
+        "features_p": "Siete comandos en Claude Code, todos sobre el mismo índice de legislación oficial.",
         "features": [
             ("wide", "ph-quotes", "Respuestas citadas al artículo",
              "<code>/qa</code> busca en cada artículo de cada ley, lee los que encajan y responde con citas "
@@ -316,10 +320,14 @@ T = {
             ("", "ph-scales", "Reglas fijas para el alquiler",
              "Siete reglas comprueban un arrendamiento de vivienda contra la LAU, con la redacción de la ley vigente "
              "el día de la firma."),
+            ("wide", "ph-handshake", "Un borrador de carta al arrendador",
+             "<code>/draft-letter</code> convierte una revisión en la carta que un abogado enviaría primero: cada "
+             "cláusula citada, el artículo con el que choca, lo que se pide y una propuesta para negociar, en texto "
+             "y en PDF. Solo puede reclamar lo que la revisión encontró y citó."),
             ("", "ph-calculator", "Calculadoras legales",
              "Intereses de la fianza, actualización de renta con los topes de 2022 a 2024, interés legal, "
              "indemnización por despido y plazos. Cada una muestra su fórmula y sus artículos."),
-            ("", "ph-chat-circle-text", "Modo lenguaje llano",
+            ("wide", "ph-chat-circle-text", "Modo lenguaje llano",
              "Para inquilinos y clientes: qué significa, qué hacer y cuándo acudir a un abogado, con las fuentes "
              "al final."),
             ("full", "ph-hard-drives", "Tu índice se queda en tu ordenador",
@@ -1097,6 +1105,18 @@ uv sync</code></pre></li>
 <tr><td><code>&lt;stem&gt;.review/passages.txt</code></td><td>The contract split into numbered passages, which findings refer to</td></tr>
 </tbody></table>
 <p>Every citation is checked against the index before the PDF is written; an unknown law or article stops the run. Your contract is never modified. Only PDFs with a text layer work; there is no OCR. Keep contracts outside the repository folder so they are never committed.</p>"""),
+            ("letter", "Draft a letter to the landlord", """
+<pre><code>/draft-letter ~/Downloads/contrato-alquiler.pdf</code></pre>
+<p>After a review, this writes <code>&lt;stem&gt;.letter.md</code> and <code>&lt;stem&gt;.letter.pdf</code>: a letter from the tenant to the landlord or the renting company, in the contract's language (Spanish or Catalan; <code>--ca</code> forces Catalan). Use <code>--findings 1,3</code> to claim only some findings.</p>
+<p>The letter follows how a lawyer writes a pre-claim letter in Spain: sender and recipient, the contract, numbered facts, then each disputed clause quoted with the reason, the legal basis and what is asked, a concrete proposal, and an invitation to negotiate with 30 days to answer. Since April 2025 a civil claim is admitted only after an attempt to negotiate (Ley Orgánica 1/2025, arts. 5, 7 and 10), and a bare demand with a threat to sue is not one, so a letter without a proposal is refused.</p>
+<table><thead><tr><th>Rule</th><th>Why</th></tr></thead><tbody>
+<tr><td>Every claim is a finding of the review; yellow (low confidence) findings cannot be claimed</td><td>A letter asserts; a weak point is one to look at, not to send</td></tr>
+<tr><td>The clause text and the citations are copied from the review, and laws are named by their official title</td><td>Nothing is retyped, so nothing is misquoted</td></tr>
+<tr><td>An article or judgment named anywhere else in the text must be one that finding cites</td><td>No authority the review did not check</td></tr>
+<tr><td>Names, ids, addresses and dates the contract does not state are left as blanks</td><td>Never guessed</td></tr>
+</tbody></table>
+<div class="callout"><i class="ph ph-warning-circle" aria-hidden="true"></i><p class="body-6">It is a draft for a lawyer to read, not a letter ready to send. The command also prints how to send it (burofax with certified text and acknowledgement of receipt, one per landlord who signed) and the deadlines that follow.</p></div>
+<p>To change the wording, ask Claude: it edits <code>letter.json</code> and writes both files again. Sources and rules: <a href="https://github.com/arnabdeypolimi/your-ai-lawyer/blob/main/docs/rules/letter.md">docs/rules/letter.md</a>.</p>"""),
             ("rules", "Lease checks", """
 <p>For a Spanish residential lease, fixed rules run before Claude's review. They read the facts below and apply the wording of the LAU (<a href="https://www.boe.es/buscar/act.php?id=BOE-A-1994-26003">Ley 29/1994</a>) in force on the signing date. A fact they cannot read is reported as “could not check”, never guessed.</p>
 <table><thead><tr><th>Check</th><th>Article</th><th>Fires when</th></tr></thead><tbody>
@@ -1129,6 +1149,7 @@ uv sync</code></pre></li>
 <tr><td><code>/qa &lt;question&gt;</code></td><td>Answer with citations</td></tr>
 <tr><td><code>/review-contract &lt;pdf&gt; [--force]</code></td><td>Check a contract and write a highlighted copy</td></tr>
 <tr><td><code>/contract-qa &lt;pdf&gt; &lt;question&gt;</code></td><td>Follow-up questions about a reviewed contract</td></tr>
+<tr><td><code>/draft-letter &lt;pdf&gt; [--findings 1,3] [--ca]</code></td><td>Draft the tenant's letter to the landlord from a reviewed contract</td></tr>
 <tr><td><code>/calc &lt;request&gt;</code></td><td>Run a legal calculator</td></tr>
 <tr><td><code>/lint</code></td><td>Check the knowledge base for broken links and orphans</td></tr>
 </tbody></table>"""),
@@ -1226,6 +1247,18 @@ uv sync</code></pre></li>
 <tr><td><code>&lt;nombre&gt;.review/passages.txt</code></td><td>El contrato dividido en pasajes numerados, a los que remiten los hallazgos</td></tr>
 </tbody></table>
 <p>Cada cita se comprueba contra el índice antes de escribir el PDF; una ley o artículo desconocido detiene la ejecución. Tu contrato nunca se modifica. Solo funcionan PDF con capa de texto; no hay OCR. Guarda los contratos fuera de la carpeta del repositorio para que nunca acaben en un commit.</p>"""),
+            ("letter", "Redactar una carta al arrendador", """
+<pre><code>/draft-letter ~/Downloads/contrato-alquiler.pdf</code></pre>
+<p>Después de una revisión, escribe <code>&lt;nombre&gt;.letter.md</code> y <code>&lt;nombre&gt;.letter.pdf</code>: una carta del inquilino al arrendador o a la empresa que alquila, en el idioma del contrato (castellano o catalán; <code>--ca</code> fuerza el catalán). Con <code>--findings 1,3</code> se reclaman solo algunos hallazgos.</p>
+<p>La carta sigue la forma en que un abogado redacta un requerimiento previo en España: remitente y destinatario, el contrato, hechos numerados, y después cada cláusula discutida citada con el motivo, el fundamento legal y lo que se pide, una propuesta concreta y una invitación a negociar con 30 días para responder. Desde abril de 2025 una demanda civil solo se admite tras un intento de negociación (Ley Orgánica 1/2025, arts. 5, 7 y 10), y un simple requerimiento con amenaza de demanda no lo es, así que una carta sin propuesta se rechaza.</p>
+<table><thead><tr><th>Regla</th><th>Por qué</th></tr></thead><tbody>
+<tr><td>Cada reclamación es un hallazgo de la revisión; los amarillos (confianza baja) no se pueden reclamar</td><td>Una carta afirma; un punto débil es para mirarlo, no para enviarlo</td></tr>
+<tr><td>El texto de la cláusula y las citas se copian de la revisión, y las leyes se nombran por su título oficial</td><td>Nada se vuelve a escribir, así que nada se cita mal</td></tr>
+<tr><td>Un artículo o una sentencia que aparezca en cualquier otra parte del texto tiene que estar citado en ese hallazgo</td><td>Ninguna autoridad que la revisión no haya comprobado</td></tr>
+<tr><td>Los nombres, documentos, direcciones y fechas que el contrato no indica se dejan en blanco</td><td>Nunca se inventan</td></tr>
+</tbody></table>
+<div class="callout"><i class="ph ph-warning-circle" aria-hidden="true"></i><p class="body-6">Es un borrador para que lo lea un abogado, no una carta lista para enviar. El comando también indica cómo enviarla (burofax con certificación de texto y acuse de recibo, uno por cada arrendador firmante) y los plazos que siguen.</p></div>
+<p>Para cambiar la redacción, pídeselo a Claude: edita <code>letter.json</code> y vuelve a escribir los dos archivos. Fuentes y reglas: <a href="https://github.com/arnabdeypolimi/your-ai-lawyer/blob/main/docs/rules/letter.md">docs/rules/letter.md</a>.</p>"""),
             ("rules", "Reglas de alquiler", """
 <p>En un arrendamiento de vivienda español se aplican reglas fijas antes de la revisión de Claude. Leen los datos de abajo y aplican la redacción de la LAU (<a href="https://www.boe.es/buscar/act.php?id=BOE-A-1994-26003">Ley 29/1994</a>) vigente en la fecha de firma. Un dato que no pueden leer aparece como «no comprobado», nunca se supone.</p>
 <table><thead><tr><th>Regla</th><th>Artículo</th><th>Se activa cuando</th></tr></thead><tbody>
@@ -1258,6 +1291,7 @@ uv sync</code></pre></li>
 <tr><td><code>/qa &lt;pregunta&gt;</code></td><td>Respuesta con citas</td></tr>
 <tr><td><code>/review-contract &lt;pdf&gt; [--force]</code></td><td>Revisa un contrato y escribe una copia resaltada</td></tr>
 <tr><td><code>/contract-qa &lt;pdf&gt; &lt;pregunta&gt;</code></td><td>Preguntas de seguimiento sobre un contrato revisado</td></tr>
+<tr><td><code>/draft-letter &lt;pdf&gt; [--findings 1,3] [--ca]</code></td><td>Redacta la carta del inquilino al arrendador a partir de un contrato revisado</td></tr>
 <tr><td><code>/calc &lt;petición&gt;</code></td><td>Ejecuta una calculadora legal</td></tr>
 <tr><td><code>/lint</code></td><td>Revisa la base de conocimiento: enlaces rotos y notas huérfanas</td></tr>
 </tbody></table>"""),
@@ -1381,7 +1415,7 @@ Last updated: {UPDATED}
 ## Key facts
 
 - Install: `{INSTALL_CMD}`, or in Claude Code: `{CLAUDE_CMD['en']}`.
-- What it is: a set of Claude Code commands (/qa, /search, /review-contract, /contract-qa, /calc, /setup, /compile, /index, /lint) over a local search index of official legislation.
+- What it is: a set of Claude Code commands (/qa, /search, /review-contract, /contract-qa, /draft-letter, /calc, /setup, /compile, /index, /lint) over a local search index of official legislation.
 - Price: free and open source (MIT). Requires a Claude Code account; no separate API key.
 - Privacy: no server, account, telemetry or analytics; the vector store's telemetry is disabled in code. Laws, embeddings, the search index, contracts and annotated PDFs stay on the user's computer. The text Claude reads to answer (question, retrieved law passages, contract text under review) goes to Anthropic through the user's Claude Code session, under that account's data terms.
 - Open source: MIT license; the parser, rules, calculators and Claude's command instructions are all in the repository.
@@ -1389,6 +1423,7 @@ Last updated: {UPDATED}
 - Coverage, source available but not yet tested: {eu} (EU member states published by legalize-dev). EU regulations and directives (EUR-Lex) are not indexed.
 - Citations: every answer cites the law identifier and article, e.g. [BOE-A-1994-26003, Art. 36], with the law's in-force status, last-updated date and a link to the official BOE text. Contract review citations are checked against the index before the annotated PDF is written.
 - Lease checks (Spanish residential leases, Ley 29/1994 de Arrendamientos Urbanos): deposit above one month (art. 36.1), extra guarantees above two months (art. 36.5), agency fees on the tenant (art. 20.1), more than one month's rent in advance (art. 17.2), waiver of the mandatory extension (arts. 6, 9.1), early-termination penalty above the limit (art. 11), rent update above the IPC (art. 18.1). Each applies the wording in force on the signing date.
+- Draft letter: /draft-letter turns a contract review into a draft letter from the tenant to the landlord (Spanish or Catalan, Markdown and PDF): each disputed clause quoted with its legal basis and request, a concrete proposal and an invitation to negotiate with 30 days to answer, as Ley Orgánica 1/2025 (arts. 5, 7, 10) asks before a civil claim. It can only claim medium and high confidence findings of the review, with the citations the review checked. It is a draft for a lawyer to read.
 - Calculators: deposit return with interest (LAU 36.4), legal interest (Código Civil 1108), rent update (LAU 18, RDL 6/2022 art. 46), dismissal compensation (Estatuto de los Trabajadores 53, 56, DT 11ª), deadlines (CC 5, LEC 130/133, Ley 39/2015 art. 30).
 - Languages: answers in English, Spanish, Catalan, French, Italian, German, Portuguese. Plain-language mode for non-lawyers.
 - Compared with commercial legal AI platforms (Lexroom, Harvey, vLex Vincent AI, Maite.ai, Lefebvre GenIA-L): those are cloud services sold per user that add case law and drafting; Your AI Lawyer is free, open source, covers legislation only, keeps the index locally and checks citations before output. Comparison based on each vendor's public pages, accessed {UPDATED}.
