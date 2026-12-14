@@ -62,7 +62,7 @@ If you want a search with no model in the loop, run it directly: `uv run python 
 
 **For:** finding the Spanish laws and articles on a question, a first pass over a contract (above all a residential lease) to see which clauses to look at, and the routine sums around them (deposit interest, rent updates, dismissal compensation, time limits).
 
-**Not for:** advice on your particular case, filing anything with a court or an authority without a lawyer's review, case law (no judgments are indexed yet), or laws outside the index. It does not know the facts you leave out, and a contract with no highlights is not a sound contract.
+**Not for:** advice on your particular case, filing anything with a court or an authority without a lawyer's review, a full case law database (judgments are looked up on CENDOJ one question at a time, at most three), or laws outside the index. It does not know the facts you leave out, and a contract with no highlights is not a sound contract.
 
 **How to check an answer.** The Spanish bar council asks lawyers to treat AI as an aid under human supervision, to check every output against reliable legal sources before using it, and to keep full responsibility for the work ([CGAE circular, April 2026](https://www.abogacia.es/actualidad/noticias/la-abogacia-espanola-advierte-de-los-riesgos-de-usar-la-ia-generativa-en-textos-profesionales/); [CGAE decálogo, May 2026](https://www.abogacia.es/actualidad/noticias/la-abogacia-espanola-lanza-un-decalogo-sobre-el-uso-etico-de-la-ia-en-la-practica-juridica/)). With this tool:
 

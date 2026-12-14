@@ -113,7 +113,7 @@ T = {
                     "the law's status and a link to the official text."),
         "features_label": "What it does",
         "features_h": "Research, review and the sums around them",
-        "features_p": "Seven commands in Claude Code, all working from the same index of official legislation.",
+        "features_p": "Eight commands in Claude Code, all working from the official legislation and the judgments they cite.",
         "features": [
             ("wide", "ph-quotes", "Answers cited to the article",
              "<code>/qa</code> searches every article of every law, reads the ones that match and answers with "
@@ -129,13 +129,18 @@ T = {
              "<code>/draft-letter</code> turns a review into the letter a lawyer would send first: each clause "
              "quoted, the article it conflicts with, what is asked, and a proposal to negotiate, as text and PDF. "
              "It can only claim what the review found and cited."),
+            ("wide", "ph-gavel", "Case law, looked up when you ask",
+             "<code>/caselaw</code> searches CENDOJ, the Spanish judiciary's database, adds up to three judgments "
+             "to a library on your computer and answers citing the legal ground "
+             "<span class=\"cite\">[STS 2462/2022, FJ 3]</span>, checked before you see it. "
+             "<code>/qa --arguments</code> sets out the arguments for and against."),
             ("", "ph-calculator", "Legal calculators",
              "Deposit interest, rent updates with the 2022 to 2024 caps, legal interest, dismissal pay and "
              "deadlines. Each shows its formula and articles."),
-            ("wide", "ph-chat-circle-text", "Plain language mode",
+            ("", "ph-chat-circle-text", "Plain language mode",
              "For tenants and clients: what it means, what to do next and when to see a lawyer, with the sources "
              "at the end."),
-            ("full", "ph-hard-drives", "Your index stays on your machine",
+            ("wide", "ph-hard-drives", "Your index stays on your machine",
              "The laws, the embeddings and the search index live locally. The reasoning runs through your own "
              "Claude Code session, so there is no separate API key and no extra service holding your contracts. "
              "Answers come in English, Spanish, Catalan, French, Italian, German or Portuguese."),
@@ -187,7 +192,7 @@ T = {
                                        "A first pass over a lease to see which clauses need a closer look",
                                        "The routine sums: deposit interest, rent updates, dismissal pay, deadlines"],
         "not_h": "Not for", "not": ["Advice on your particular case, or filing anything without a lawyer's review",
-                                    "Case law: no judgments are indexed yet",
+                                    "A case law database: judgments are looked up on CENDOJ one question at a time, at most three each",
                                     "Laws outside the index. A contract with no highlights is not a sound contract"],
         "faq_label": "FAQ", "faq_h": "Questions people ask first",
         "faq": [
@@ -196,9 +201,10 @@ T = {
              "questions with citations to the exact article, reviews contracts against the law and runs legal "
              "calculations. Spain is fully indexed; other EU countries can be added from their official legislation."),
             ("How does it compare to Lexroom, Harvey, Vincent AI, Maite.ai or GenIA-L?",
-             "Those are commercial cloud platforms sold per user, and they add case law and drafting. Your AI Lawyer is "
-             "free and open source, covers legislation only, keeps the index on your computer and checks every citation "
-             "before showing it. The comparison table on this page lists what each vendor states publicly."),
+             "Those are commercial cloud platforms sold per user, with large case law databases and general drafting. "
+             "Your AI Lawyer is free and open source, indexes legislation, looks up case law on CENDOJ only when you ask, "
+             "drafts one kind of document (a tenant's letter to the landlord), keeps everything on your computer and "
+             "checks every citation before showing it. The comparison table on this page lists what each vendor states publicly."),
             ("Is it free?",
              "The code is open source under the MIT license. It runs inside Claude Code, so you need a Claude Code "
              "account, and the model work counts against that account's plan. There is no separate API key or subscription."),
@@ -215,6 +221,15 @@ T = {
              "Open the cited article with its official link and read it, and check the law's status and last updated "
              "date. Citations in a contract review are checked against the index before the PDF is written, so an "
              "invented reference stops the run; that proves the article exists, not that it supports the point."),
+            ("Does it use case law?",
+             "Yes, on demand. /caselaw runs one search on CENDOJ, the Spanish judiciary's public database, adds up to "
+             "three judgments you choose to a library on your computer, and answers citing the judgment and its legal "
+             "ground, such as [STS 2462/2022, FJ 3], only after checking that ground exists. It never downloads in bulk "
+             "and stops if CENDOJ refuses a request. Judgments stay local and are never published with the index."),
+            ("Can it write a letter to my landlord?",
+             "It drafts one from a lease review: /draft-letter quotes each disputed clause with the article it breaches, "
+             "what you ask for and a proposal to negotiate, in Spanish or Catalan, as text and PDF. Since April 2025 a "
+             "civil claim needs that attempt to negotiate first (Ley Orgánica 1/2025). It is a draft for a lawyer to read."),
             ("Can a tenant use it without a lawyer?",
              "Yes. With /setup en client, answers are written in plain language with a when to see a lawyer section. "
              "It is general information about the law, not advice on a particular case."),
@@ -237,7 +252,8 @@ T = {
         "pv_label": "Privacy and open source",
         "pv_h": "Private by design.<br>Open source, all of it.",
         "pv_p": ("There is no Your AI Lawyer server, account or database. The tool runs on your computer, and the only "
-                 "text that leaves it is what Claude reads to answer you, through your own Claude Code session."),
+                 "text that leaves it is what Claude reads to answer you, through your own Claude Code session, and "
+                 "the search words of a case law lookup you ask for."),
         "pv_flow": [("laptop", "Your computer", "Laws, search index, contracts and the annotated PDFs"),
                     ("sparkle", "Your Claude Code", "Your own session, under your account"),
                     ("cloud-arrow-up", "Anthropic", "Only the text Claude reads for the answer")],
@@ -248,6 +264,7 @@ T = {
                     ("key", "No sign up, no account, no extra API key.")],
         "pv_leave_h": "Leaves it, and where it goes",
         "pv_leave": [("sparkle", "Your question, the law passages it retrieves and the contract text you ask it to review go to Anthropic through your Claude Code session, under that account's data terms."),
+                     ("globe-hemisphere-west", "Only when you look up case law: your search words and filters, and the judgment you ask for, go to CENDOJ (poderjudicial.es). Never your contract."),
                      ("download-simple", "One time downloads: the laws from legalize-dev, the embedding model on first use, and the prebuilt index if you fetch it."),
                      ("warning-circle", "For confidential client files, use a Claude plan whose data terms fit your professional duties, and keep contracts outside the repository folder.")],
         "os_h": "MIT license. Read every line, change every rule.",
@@ -257,15 +274,15 @@ T = {
                ("users-three", "Built on open legal data from legalize-dev, which publishes the official texts as versioned files.")],
         "os_cta": "Read the source on GitHub",
         "cmp_label": "Compare", "cmp_h": "How it compares",
-        "cmp_p": ("Commercial legal AI platforms add case law, drafting and team workspaces, run in the cloud and are "
-                  "sold per user. Your AI Lawyer covers legislation only, for free, with the index on your computer "
-                  "and every citation checked before you see it."),
+        "cmp_p": ("Commercial legal AI platforms add large case law databases, general drafting and team workspaces, "
+                  "run in the cloud and are sold per user. Your AI Lawyer indexes legislation and looks up case law "
+                  "when you ask, for free, with everything on your computer and every citation checked before you see it."),
         "cmp_us_h": "Choose Your AI Lawyer if", "cmp_us": [
             "You want answers and lease reviews cited to the exact article of Spanish law, at no licence cost",
             "You want the laws and the search index on your own computer",
             "You are comfortable typing commands into Claude Code, or want to read and change the code"],
         "cmp_them_h": "Choose a commercial platform if", "cmp_them": [
-            "You need case law, doctrine or drafting today",
+            "You need a full case law database, doctrine or drafting beyond a tenant's letter",
             "You want a web app, team workspaces, integrations and vendor support",
             "Your firm needs a contract, certifications and a service level"],
         "cmp_foot": ("Competitor details come only from each vendor's public pages, accessed 10 December 2026; “Not stated” "
@@ -308,7 +325,7 @@ T = {
                     "el estado de la ley y un enlace al texto oficial."),
         "features_label": "Qué hace",
         "features_h": "Investigación, revisión y los cálculos que las acompañan",
-        "features_p": "Siete comandos en Claude Code, todos sobre el mismo índice de legislación oficial.",
+        "features_p": "Ocho comandos en Claude Code, todos sobre la legislación oficial y las sentencias que la aplican.",
         "features": [
             ("wide", "ph-quotes", "Respuestas citadas al artículo",
              "<code>/qa</code> busca en cada artículo de cada ley, lee los que encajan y responde con citas "
@@ -324,13 +341,18 @@ T = {
              "<code>/draft-letter</code> convierte una revisión en la carta que un abogado enviaría primero: cada "
              "cláusula citada, el artículo con el que choca, lo que se pide y una propuesta para negociar, en texto "
              "y en PDF. Solo puede reclamar lo que la revisión encontró y citó."),
+            ("wide", "ph-gavel", "Jurisprudencia, cuando la pides",
+             "<code>/caselaw</code> busca en el CENDOJ, la base de datos del Poder Judicial, añade hasta tres "
+             "sentencias a una biblioteca en tu ordenador y responde citando el fundamento jurídico "
+             "<span class=\"cite\">[STS 2462/2022, FJ 3]</span>, comprobado antes de que lo veas. "
+             "<code>/qa --arguments</code> expone los argumentos a favor y en contra."),
             ("", "ph-calculator", "Calculadoras legales",
              "Intereses de la fianza, actualización de renta con los topes de 2022 a 2024, interés legal, "
              "indemnización por despido y plazos. Cada una muestra su fórmula y sus artículos."),
-            ("wide", "ph-chat-circle-text", "Modo lenguaje llano",
+            ("", "ph-chat-circle-text", "Modo lenguaje llano",
              "Para inquilinos y clientes: qué significa, qué hacer y cuándo acudir a un abogado, con las fuentes "
              "al final."),
-            ("full", "ph-hard-drives", "Tu índice se queda en tu ordenador",
+            ("wide", "ph-hard-drives", "Tu índice se queda en tu ordenador",
              "Las leyes, los embeddings y el índice de búsqueda viven en local. El razonamiento pasa por tu propia "
              "sesión de Claude Code: sin clave de API aparte y sin otro servicio que guarde tus contratos. Responde "
              "en español, inglés, catalán, francés, italiano, alemán o portugués."),
@@ -385,7 +407,7 @@ T = {
                                          "Una primera revisión de un alquiler para saber qué cláusulas mirar",
                                          "Los cálculos habituales: intereses de la fianza, renta, despido, plazos"],
         "not_h": "No sirve para", "not": ["Asesorar sobre tu caso concreto o presentar nada sin revisión de un abogado",
-                                          "Jurisprudencia: aún no hay sentencias indexadas",
+                                          "Una base de datos de jurisprudencia: las sentencias se buscan en el CENDOJ pregunta a pregunta, tres como máximo",
                                           "Leyes fuera del índice. Un contrato sin resaltados no es un contrato correcto"],
         "faq_label": "Preguntas", "faq_h": "Lo que se pregunta primero",
         "faq": [
@@ -395,9 +417,11 @@ T = {
              "cálculos legales. España está indexada al completo; otros países de la UE se pueden añadir desde su "
              "legislación oficial."),
             ("¿En qué se diferencia de Lexroom, Harvey, Vincent AI, Maite.ai o GenIA-L?",
-             "Son plataformas comerciales en la nube que se venden por usuario y añaden jurisprudencia y redacción. Your AI "
-             "Lawyer es gratuito y de código abierto, cubre solo legislación, guarda el índice en tu ordenador y comprueba "
-             "cada cita antes de mostrarla. La tabla comparativa de esta página recoge lo que cada proveedor declara públicamente."),
+             "Son plataformas comerciales en la nube que se venden por usuario, con grandes bases de jurisprudencia y "
+             "redacción general. Your AI Lawyer es gratuito y de código abierto, indexa la legislación, busca jurisprudencia "
+             "en el CENDOJ solo cuando se la pides, redacta un tipo de documento (la carta del inquilino al arrendador), lo "
+             "guarda todo en tu ordenador y comprueba cada cita antes de mostrarla. La tabla comparativa de esta página "
+             "recoge lo que cada proveedor declara públicamente."),
             ("¿Es gratis?",
              "El código es abierto, con licencia MIT. Funciona dentro de Claude Code, así que necesitas una cuenta de "
              "Claude Code y el trabajo del modelo cuenta contra su plan. No hay clave de API ni suscripción aparte."),
@@ -415,6 +439,17 @@ T = {
              "la ley. En la revisión de contratos las citas se comprueban contra el índice antes de escribir el PDF, "
              "así que una referencia inventada detiene la ejecución; eso prueba que el artículo existe, no que respalde "
              "lo que se dice."),
+            ("¿Usa jurisprudencia?",
+             "Sí, cuando la pides. /caselaw hace una búsqueda en el CENDOJ, la base de datos pública del Poder Judicial, "
+             "añade hasta tres sentencias que eliges a una biblioteca en tu ordenador y responde citando la sentencia y "
+             "su fundamento jurídico, como [STS 2462/2022, FJ 3], solo después de comprobar que ese fundamento existe. "
+             "Nunca descarga en masa y se detiene si el CENDOJ rechaza una petición. Las sentencias se quedan en local y "
+             "nunca se publican con el índice."),
+            ("¿Puede escribir una carta a mi casero?",
+             "Redacta una a partir de la revisión del contrato: /draft-letter cita cada cláusula discutida con el "
+             "artículo que vulnera, lo que pides y una propuesta para negociar, en castellano o catalán, en texto y PDF. "
+             "Desde abril de 2025 una demanda civil exige antes ese intento de negociación (Ley Orgánica 1/2025). Es un "
+             "borrador para que lo lea un abogado."),
             ("¿Puede usarlo un inquilino sin abogado?",
              "Sí. Con /setup es client las respuestas se escriben en lenguaje llano, con un apartado sobre cuándo acudir "
              "a un abogado. Es información general sobre la ley, no asesoramiento sobre un caso concreto."),
@@ -438,7 +473,7 @@ T = {
         "pv_h": "Privado por diseño.<br>Código abierto, todo.",
         "pv_p": ("No hay servidor, cuenta ni base de datos de Your AI Lawyer. La herramienta funciona en tu ordenador, y "
                  "el único texto que sale de él es el que Claude lee para responderte, a través de tu propia sesión de "
-                 "Claude Code."),
+                 "Claude Code, y las palabras de búsqueda de una consulta de jurisprudencia que pidas."),
         "pv_flow": [("laptop", "Tu ordenador", "Leyes, índice de búsqueda, contratos y los PDF anotados"),
                     ("sparkle", "Tu Claude Code", "Tu propia sesión, con tu cuenta"),
                     ("cloud-arrow-up", "Anthropic", "Solo el texto que Claude lee para responder")],
@@ -449,6 +484,7 @@ T = {
                     ("key", "Sin registro, sin cuenta y sin clave de API adicional.")],
         "pv_leave_h": "Sale de él, y adónde va",
         "pv_leave": [("sparkle", "Tu pregunta, los pasajes legales recuperados y el texto del contrato que pidas revisar van a Anthropic a través de tu sesión de Claude Code, con las condiciones de datos de esa cuenta."),
+                     ("globe-hemisphere-west", "Solo cuando buscas jurisprudencia: tus palabras de búsqueda y filtros, y la sentencia que pides, van al CENDOJ (poderjudicial.es). Nunca tu contrato."),
                      ("download-simple", "Descargas únicas: las leyes desde legalize-dev, el modelo de embeddings la primera vez y el índice ya hecho si lo descargas."),
                      ("warning-circle", "Para expedientes confidenciales, usa un plan de Claude cuyas condiciones de datos encajen con tu deber profesional, y guarda los contratos fuera de la carpeta del repositorio.")],
         "os_h": "Licencia MIT. Lee cada línea, cambia cada regla.",
@@ -458,15 +494,16 @@ T = {
                ("users-three", "Construido sobre datos jurídicos abiertos de legalize-dev, que publica los textos oficiales como archivos versionados.")],
         "os_cta": "Lee el código en GitHub",
         "cmp_label": "Comparativa", "cmp_h": "Cómo se compara",
-        "cmp_p": ("Las plataformas comerciales de IA jurídica añaden jurisprudencia, redacción y espacios de equipo, "
-                  "funcionan en la nube y se venden por usuario. Your AI Lawyer cubre solo legislación, gratis, con el "
-                  "índice en tu ordenador y cada cita comprobada antes de que la veas."),
+        "cmp_p": ("Las plataformas comerciales de IA jurídica añaden grandes bases de jurisprudencia, redacción general "
+                  "y espacios de equipo, funcionan en la nube y se venden por usuario. Your AI Lawyer indexa la "
+                  "legislación y busca jurisprudencia cuando la pides, gratis, con todo en tu ordenador y cada cita "
+                  "comprobada antes de que la veas."),
         "cmp_us_h": "Elige Your AI Lawyer si", "cmp_us": [
             "Quieres respuestas y revisiones de alquiler citadas al artículo exacto de la ley española, sin coste de licencia",
             "Quieres las leyes y el índice de búsqueda en tu propio ordenador",
             "Te manejas escribiendo comandos en Claude Code, o quieres leer y cambiar el código"],
         "cmp_them_h": "Elige una plataforma comercial si", "cmp_them": [
-            "Necesitas jurisprudencia, doctrina o redacción hoy",
+            "Necesitas una base completa de jurisprudencia, doctrina o redactar más que la carta de un inquilino",
             "Quieres una aplicación web, espacios de equipo, integraciones y soporte del proveedor",
             "Tu despacho necesita un contrato, certificaciones y un nivel de servicio"],
         "cmp_foot": ("Los datos de los competidores proceden solo de sus páginas públicas, consultadas el 10 de diciembre de "
@@ -504,6 +541,45 @@ it earns the legal interest rate <span class="cite">[BOE-A-1994-26003, Art. 36]<
         "review_tail": """<span class="dim">Then Claude reviews every clause against the indexed laws,</span>
 <span class="dim">checks each citation, and writes the highlighted copy:</span>""",
         "calc_q": "/calc 20 working days from a court notice served on 25 July 2025",
+        "letter": """<span class="prompt">›</span> /draft-letter ~/Downloads/contrato-alquiler.pdf
+
+<span class="dim">Claimable findings: 2 (high) · letter in Spanish, the contract's language</span>
+<span class="dim">Checking every article the letter names against the review's citations</span>
+
+<b>CLÁUSULAS Y EXTREMOS QUE SE CUESTIONAN</b>
+
+1. <b>Cláusula:</b> «El arrendatario abona en este acto dos mensualidades
+   de renta por adelantado…»
+   <i>Fundamento:</i> artículo 17 de la Ley 29/1994, de 24 de noviembre,
+   de Arrendamientos Urbanos.
+   <i>Lo que solicito:</i> la devolución de la mensualidad pagada de más.
+
+<b>PROPUESTA DE ACUERDO</b> · <b>INVITACIÓN A NEGOCIAR</b> <span class="dim">(30 días naturales)</span>
+
+<span class="k-ok">Wrote contrato-alquiler.letter.md</span>
+<span class="k-ok">Wrote contrato-alquiler.letter.pdf (2 pages)</span>
+Claims: 2 | blanks to fill: 3
+
+<span class="k-med">Before sending:</span> have a lawyer read it. Send it by burofax with
+certified text and acknowledgement of receipt, and keep the receipt.""",
+        "caselaw": """<span class="prompt">›</span> /caselaw Does a burofax count if the tenant never collects it?
+
+<span class="dim">Case library: nothing on this yet · one CENDOJ search, 10 results</span>
+<span class="dim">Added STS 2462/2022 (Tribunal Supremo, Sala de lo Civil) · 7 legal grounds</span>
+<span class="dim">Checked: STS 2462/2022, FJ 3 · ok</span>
+
+Yes, when not collecting it is the tenant's own doing. The Supreme Court
+held that a burofax left with a delivery notice, which the tenant chose
+not to pick up, is a valid formal demand <span class="cite">[STS 2462/2022, FJ 3]</span>.
+A burofax proves the text sent, who sent it, to whom and where, and the
+result of delivery <span class="cite">[STS 2462/2022, FJ 3]</span>. It would not count if it went
+to a wrong address, or the tenant showed a justified reason.
+
+Law applied: <span class="cite">[BOE-A-2000-323, Art. 22]</span> <span class="cite">[BOE-A-1889-4763, Art. 1119]</span>
+
+<span class="dim">Sources</span>
+<span class="dim">· STS 2462/2022 · ECLI:ES:TS:2022:2462 · Tribunal Supremo · 2022-06-22</span>
+<span class="dim">  Appeal dismissed. Supreme Court doctrine; later rulings may refine it.</span>""",
     },
     "es": {
         "qa": """<span class="prompt">›</span> /qa ¿Cuánto puede pedir el casero de fianza en un alquiler de vivienda?
@@ -527,6 +603,45 @@ devenga el interés legal <span class="cite">[BOE-A-1994-26003, Art. 36]</span>.
         "review_tail": """<span class="dim">Después Claude revisa cada cláusula contra las leyes indexadas,</span>
 <span class="dim">comprueba cada cita y escribe la copia resaltada:</span>""",
         "calc_q": "/calc plazo de 20 días hábiles desde una notificación del 25 de julio de 2025",
+        "letter": """<span class="prompt">›</span> /draft-letter ~/Downloads/contrato-alquiler.pdf
+
+<span class="dim">Hallazgos reclamables: 2 (alta) · carta en castellano, el idioma del contrato</span>
+<span class="dim">Comprobando cada artículo que nombra la carta contra las citas de la revisión</span>
+
+<b>CLÁUSULAS Y EXTREMOS QUE SE CUESTIONAN</b>
+
+1. <b>Cláusula:</b> «El arrendatario abona en este acto dos mensualidades
+   de renta por adelantado…»
+   <i>Fundamento:</i> artículo 17 de la Ley 29/1994, de 24 de noviembre,
+   de Arrendamientos Urbanos.
+   <i>Lo que solicito:</i> la devolución de la mensualidad pagada de más.
+
+<b>PROPUESTA DE ACUERDO</b> · <b>INVITACIÓN A NEGOCIAR</b> <span class="dim">(30 días naturales)</span>
+
+<span class="k-ok">Wrote contrato-alquiler.letter.md</span>
+<span class="k-ok">Wrote contrato-alquiler.letter.pdf (2 pages)</span>
+Claims: 2 | blanks to fill: 3
+
+<span class="k-med">Antes de enviarla:</span> que la lea un abogado. Envíala por burofax con
+certificación de texto y acuse de recibo, y guarda el justificante.""",
+        "caselaw": """<span class="prompt">›</span> /caselaw ¿Vale un burofax que el inquilino no recoge?
+
+<span class="dim">Biblioteca: nada sobre esto todavía · una búsqueda en el CENDOJ, 10 resultados</span>
+<span class="dim">Añadida STS 2462/2022 (Tribunal Supremo, Sala de lo Civil) · 7 fundamentos</span>
+<span class="dim">Comprobado: STS 2462/2022, FJ 3 · ok</span>
+
+Sí, cuando no recogerlo depende de la voluntad del inquilino. El Tribunal
+Supremo consideró requerimiento fehaciente el burofax del que Correos dejó
+aviso y que el arrendatario optó por no recoger <span class="cite">[STS 2462/2022, FJ 3]</span>.
+El burofax acredita el texto enviado, el remitente, el destinatario, el
+domicilio y el resultado de la entrega <span class="cite">[STS 2462/2022, FJ 3]</span>. No valdría
+si se envió a un domicilio erróneo o hubo una causa justificada.
+
+Leyes aplicadas: <span class="cite">[BOE-A-2000-323, Art. 22]</span> <span class="cite">[BOE-A-1889-4763, Art. 1119]</span>
+
+<span class="dim">Fuentes</span>
+<span class="dim">· STS 2462/2022 · ECLI:ES:TS:2022:2462 · Tribunal Supremo · 2022-06-22</span>
+<span class="dim">  Recurso desestimado. Doctrina del Supremo; sentencias posteriores pueden matizarla.</span>""",
     },
 }
 
@@ -563,7 +678,8 @@ COMPARE = [
         ("yes", "Yes", "Sí"),
     ]),
     ({"en": "Case law", "es": "Jurisprudencia"}, [
-        ("no", "Not yet", "Todavía no"),
+        ("part", "On demand from CENDOJ: up to 3 judgments per question, kept locally; no database",
+         "A demanda desde el CENDOJ: hasta 3 sentencias por pregunta, guardadas en local; sin base de datos"),
         ("yes", "Yes, CENDOJ named as a source", "Sí, cita el CENDOJ como fuente"),
         ("part", "US case law through LexisNexis", "De EE. UU., mediante LexisNexis"),
         ("yes", "Yes", "Sí"),
@@ -575,7 +691,7 @@ COMPARE = [
         ("yes", "Yes", "Sí"), ("yes", "Yes", "Sí"), ("yes", "Yes", "Sí"), ("yes", "Yes", "Sí"), ("yes", "Yes", "Sí"),
     ]),
     ({"en": "Drafting", "es": "Redacción"}, [
-        ("no", "Not yet", "Todavía no"),
+        ("part", "Tenant's letter to the landlord from a lease review", "Carta del inquilino al arrendador a partir de la revisión"),
         ("yes", "Yes", "Sí"), ("yes", "Yes", "Sí"), ("yes", "Yes", "Sí"), ("yes", "Yes", "Sí"), ("yes", "Yes", "Sí"),
     ]),
     ({"en": "Legal calculators", "es": "Calculadoras legales"}, [
@@ -916,12 +1032,16 @@ def home_page(lang: str) -> str:
           <div class="tabs" role="tablist" aria-label="{t['term_tabs']}">
             <button class="tab" role="tab" aria-selected="true" aria-controls="p-qa" id="t-qa">/qa</button>
             <button class="tab" role="tab" aria-selected="false" aria-controls="p-review" id="t-review" tabindex="-1">/review-contract</button>
+            <button class="tab" role="tab" aria-selected="false" aria-controls="p-letter" id="t-letter" tabindex="-1">/draft-letter</button>
+            <button class="tab" role="tab" aria-selected="false" aria-controls="p-caselaw" id="t-caselaw" tabindex="-1">/caselaw</button>
             <button class="tab" role="tab" aria-selected="false" aria-controls="p-calc" id="t-calc" tabindex="-1">/calc</button>
           </div>
         </div>
         <div class="term-body">
           <div class="panel" role="tabpanel" id="p-qa" aria-labelledby="t-qa"><pre>{term['qa']}</pre></div>
           <div class="panel" role="tabpanel" id="p-review" aria-labelledby="t-review" hidden><pre>{REVIEW.format(tail=term['review_tail'])}</pre></div>
+          <div class="panel" role="tabpanel" id="p-letter" aria-labelledby="t-letter" hidden><pre>{term['letter']}</pre></div>
+          <div class="panel" role="tabpanel" id="p-caselaw" aria-labelledby="t-caselaw" hidden><pre>{term['caselaw']}</pre></div>
           <div class="panel" role="tabpanel" id="p-calc" aria-labelledby="t-calc" hidden><pre>{CALC.format(q=term['calc_q'])}</pre></div>
         </div>
       </div>
@@ -1050,10 +1170,11 @@ DOC = {
     "en": {
         "title": "Documentation · Your AI Lawyer",
         "description": ("How to install Your AI Lawyer, build or download the index, ask questions with citations, "
-                        "review a contract, run the lease checks and legal calculators, and check the results."),
+                        "review a contract, draft a letter to the landlord, look up case law, run the lease checks and legal "
+                        "calculators, and check the results."),
         "h1": "Documentation",
-        "intro": ("Everything you need to install Your AI Lawyer, get answers cited to the article, review a contract "
-                  "and run the calculators. Commands are typed into Claude Code unless they start with "
+        "intro": ("Everything you need to install Your AI Lawyer, get answers cited to the article, review a contract, "
+                  "draft a letter to the landlord, look up case law and run the calculators. Commands are typed into Claude Code unless they start with "
                   "<code>uv</code> or <code>git</code>, which go in a terminal."),
         "sections": [
             ("install", "Install", """
@@ -1117,6 +1238,20 @@ uv sync</code></pre></li>
 </tbody></table>
 <div class="callout"><i class="ph ph-warning-circle" aria-hidden="true"></i><p class="body-6">It is a draft for a lawyer to read, not a letter ready to send. The command also prints how to send it (burofax with certified text and acknowledgement of receipt, one per landlord who signed) and the deadlines that follow.</p></div>
 <p>To change the wording, ask Claude: it edits <code>letter.json</code> and writes both files again. Sources and rules: <a href="https://github.com/arnabdeypolimi/your-ai-lawyer/blob/main/docs/rules/letter.md">docs/rules/letter.md</a>.</p>"""),
+            ("caselaw", "Look up case law", """
+<pre><code>/caselaw Does a burofax count if the tenant never collects it?
+/qa Can the landlord keep the deposit for wear and tear? --arguments</code></pre>
+<p><code>/caselaw</code> first searches your local case library. If nothing there answers the question, it runs <strong>one</strong> search on <a href="https://www.poderjudicial.es/search/indexAN.jsp">CENDOJ</a>, the Spanish judiciary's public database, shows you the results and adds up to three judgments you choose. Each one is parsed into its header, facts, numbered legal grounds and ruling, with the outcome and the laws it cites. The answer cites the legal ground, such as <code>[STS 2462/2022, FJ 3]</code> (FJ 3 is the third ground, TERCERO), and each citation is checked against the library before you see it.</p>
+<p><code>/qa --arguments</code> does the same lookup and sets out the arguments for and against, with the line of authority: Tribunal Supremo first, a lower court only to show a contrary line.</p>
+<table><thead><tr><th>Command</th><th>What it does</th></tr></thead><tbody>
+<tr><td><code>/caselaw add &lt;ROJ or pdf&gt;</code></td><td>Add one judgment by its ROJ (<code>STS 6063/2025</code>) or from a PDF you downloaded from CENDOJ</td></tr>
+<tr><td><code>/caselaw show &lt;ROJ&gt; [FJ N]</code></td><td>Read a judgment, or one of its legal grounds</td></tr>
+<tr><td><code>/caselaw list</code></td><td>The judgments in your library, with court, date and outcome</td></tr>
+</tbody></table>
+<p>Lookups need a headless browser, because CENDOJ refuses requests that do not come from one. Install it once (about 100 MB):</p>
+<pre><code>uv sync --extra caselaw &amp;&amp; uv run playwright install chromium</code></pre>
+<div class="callout"><i class="ph ph-warning-circle" aria-hidden="true"></i><p class="body-6">CENDOJ allows consultation but forbids bulk downloads, so lookups are made only when you ask: one search per question, at most three judgments, at least 3 seconds between requests, never a second page of results. If CENDOJ refuses a request or asks for a CAPTCHA, the command stops and gives you the link to open in your browser; download the PDF there and add it with <code>/caselaw add</code>. Judgments stay in <code>data/cases/</code> on your computer and are never published with the prebuilt index.</p></div>
+<p>A contract review can cite a judgment next to the law, but never as the only support for a high confidence finding. Check the date of every judgment: later rulings or changes in the law may have moved the position.</p>"""),
             ("rules", "Lease checks", """
 <p>For a Spanish residential lease, fixed rules run before Claude's review. They read the facts below and apply the wording of the LAU (<a href="https://www.boe.es/buscar/act.php?id=BOE-A-1994-26003">Ley 29/1994</a>) in force on the signing date. A fact they cannot read is reported as “could not check”, never guessed.</p>
 <table><thead><tr><th>Check</th><th>Article</th><th>Fires when</th></tr></thead><tbody>
@@ -1146,10 +1281,11 @@ uv sync</code></pre></li>
 <tr><td><code>/compile es [--limit N] [--rank R]</code></td><td>Compile laws into Obsidian notes with summaries and concept links</td></tr>
 <tr><td><code>/index [--country X] [--raw-only] [--keyword-only] [--rebuild]</code></td><td>Build or update the search index; <code>--keyword-only</code> rebuilds only the keyword index, <code>--rebuild</code> re-embeds everything</td></tr>
 <tr><td><code>/search &lt;query&gt; [--country X]</code></td><td>Keyword and vector search with citations, no model in the loop</td></tr>
-<tr><td><code>/qa &lt;question&gt;</code></td><td>Answer with citations</td></tr>
+<tr><td><code>/qa &lt;question&gt; [--arguments]</code></td><td>Answer with citations; <code>--arguments</code> adds the arguments for and against from case law</td></tr>
 <tr><td><code>/review-contract &lt;pdf&gt; [--force]</code></td><td>Check a contract and write a highlighted copy</td></tr>
 <tr><td><code>/contract-qa &lt;pdf&gt; &lt;question&gt;</code></td><td>Follow-up questions about a reviewed contract</td></tr>
 <tr><td><code>/draft-letter &lt;pdf&gt; [--findings 1,3] [--ca]</code></td><td>Draft the tenant's letter to the landlord from a reviewed contract</td></tr>
+<tr><td><code>/caselaw &lt;question&gt;</code> · <code>add</code> · <code>show</code> · <code>list</code></td><td>Look up judgments on CENDOJ and answer citing their legal grounds</td></tr>
 <tr><td><code>/calc &lt;request&gt;</code></td><td>Run a legal calculator</td></tr>
 <tr><td><code>/lint</code></td><td>Check the knowledge base for broken links and orphans</td></tr>
 </tbody></table>"""),
@@ -1192,10 +1328,11 @@ uv sync</code></pre></li>
     "es": {
         "title": "Documentación · Your AI Lawyer",
         "description": ("Cómo instalar Your AI Lawyer, construir o descargar el índice, hacer consultas con citas, "
-                        "revisar un contrato, usar las reglas de alquiler y las calculadoras legales, y comprobar los resultados."),
+                        "revisar un contrato, redactar una carta al arrendador, buscar jurisprudencia, usar las reglas de "
+                        "alquiler y las calculadoras legales, y comprobar los resultados."),
         "h1": "Documentación",
         "intro": ("Todo lo necesario para instalar Your AI Lawyer, obtener respuestas citadas al artículo, revisar un "
-                  "contrato y usar las calculadoras. Los comandos se escriben en Claude Code salvo los que empiezan "
+                  "contrato, redactar una carta al arrendador, buscar jurisprudencia y usar las calculadoras. Los comandos se escriben en Claude Code salvo los que empiezan "
                   "por <code>uv</code> o <code>git</code>, que van en una terminal."),
         "sections": [
             ("install", "Instalación", """
@@ -1259,6 +1396,20 @@ uv sync</code></pre></li>
 </tbody></table>
 <div class="callout"><i class="ph ph-warning-circle" aria-hidden="true"></i><p class="body-6">Es un borrador para que lo lea un abogado, no una carta lista para enviar. El comando también indica cómo enviarla (burofax con certificación de texto y acuse de recibo, uno por cada arrendador firmante) y los plazos que siguen.</p></div>
 <p>Para cambiar la redacción, pídeselo a Claude: edita <code>letter.json</code> y vuelve a escribir los dos archivos. Fuentes y reglas: <a href="https://github.com/arnabdeypolimi/your-ai-lawyer/blob/main/docs/rules/letter.md">docs/rules/letter.md</a>.</p>"""),
+            ("caselaw", "Buscar jurisprudencia", """
+<pre><code>/caselaw ¿Vale un burofax que el inquilino no recoge?
+/qa ¿Puede el casero quedarse la fianza por el desgaste normal del piso? --arguments</code></pre>
+<p><code>/caselaw</code> busca primero en tu biblioteca local de sentencias. Si allí nada responde a la pregunta, hace <strong>una</strong> búsqueda en el <a href="https://www.poderjudicial.es/search/indexAN.jsp">CENDOJ</a>, la base de datos pública del Poder Judicial, te muestra los resultados y añade hasta tres sentencias que eliges. Cada una se divide en encabezamiento, hechos, fundamentos jurídicos numerados y fallo, con el resultado y las leyes que cita. La respuesta cita el fundamento, como <code>[STS 2462/2022, FJ 3]</code> (FJ 3 es el fundamento TERCERO), y cada cita se comprueba contra la biblioteca antes de que la veas.</p>
+<p><code>/qa --arguments</code> hace la misma búsqueda y expone los argumentos a favor y en contra, con la línea jurisprudencial: primero el Tribunal Supremo, y un tribunal inferior solo para mostrar una línea contraria.</p>
+<table><thead><tr><th>Comando</th><th>Qué hace</th></tr></thead><tbody>
+<tr><td><code>/caselaw add &lt;ROJ o pdf&gt;</code></td><td>Añade una sentencia por su ROJ (<code>STS 6063/2025</code>) o desde un PDF descargado del CENDOJ</td></tr>
+<tr><td><code>/caselaw show &lt;ROJ&gt; [FJ N]</code></td><td>Lee una sentencia, o uno de sus fundamentos jurídicos</td></tr>
+<tr><td><code>/caselaw list</code></td><td>Las sentencias de tu biblioteca, con tribunal, fecha y resultado</td></tr>
+</tbody></table>
+<p>Las búsquedas necesitan un navegador sin ventana, porque el CENDOJ rechaza las peticiones que no vienen de uno. Instálalo una vez (unos 100 MB):</p>
+<pre><code>uv sync --extra caselaw &amp;&amp; uv run playwright install chromium</code></pre>
+<div class="callout"><i class="ph ph-warning-circle" aria-hidden="true"></i><p class="body-6">El CENDOJ permite la consulta pero prohíbe la descarga masiva, así que solo se busca cuando lo pides: una búsqueda por pregunta, tres sentencias como máximo, al menos 3 segundos entre peticiones y nunca una segunda página de resultados. Si el CENDOJ rechaza una petición o pide un CAPTCHA, el comando se detiene y te da el enlace para abrirlo en tu navegador; descarga allí el PDF y añádelo con <code>/caselaw add</code>. Las sentencias se quedan en <code>data/cases/</code>, en tu ordenador, y nunca se publican con el índice.</p></div>
+<p>La revisión de un contrato puede citar una sentencia junto a la ley, pero nunca como único apoyo de un hallazgo de confianza alta. Mira la fecha de cada sentencia: resoluciones posteriores o cambios en la ley pueden haber movido el criterio.</p>"""),
             ("rules", "Reglas de alquiler", """
 <p>En un arrendamiento de vivienda español se aplican reglas fijas antes de la revisión de Claude. Leen los datos de abajo y aplican la redacción de la LAU (<a href="https://www.boe.es/buscar/act.php?id=BOE-A-1994-26003">Ley 29/1994</a>) vigente en la fecha de firma. Un dato que no pueden leer aparece como «no comprobado», nunca se supone.</p>
 <table><thead><tr><th>Regla</th><th>Artículo</th><th>Se activa cuando</th></tr></thead><tbody>
@@ -1288,10 +1439,11 @@ uv sync</code></pre></li>
 <tr><td><code>/compile es [--limit N] [--rank R]</code></td><td>Compila leyes en notas de Obsidian con resúmenes y enlaces a conceptos</td></tr>
 <tr><td><code>/index [--country X] [--raw-only] [--keyword-only] [--rebuild]</code></td><td>Construye o actualiza el índice de búsqueda; <code>--keyword-only</code> reconstruye solo el de palabras clave, <code>--rebuild</code> recalcula todos los vectores</td></tr>
 <tr><td><code>/search &lt;consulta&gt; [--country X]</code></td><td>Búsqueda por palabras clave y vectorial con citas, sin modelo</td></tr>
-<tr><td><code>/qa &lt;pregunta&gt;</code></td><td>Respuesta con citas</td></tr>
+<tr><td><code>/qa &lt;pregunta&gt; [--arguments]</code></td><td>Respuesta con citas; <code>--arguments</code> añade los argumentos a favor y en contra según la jurisprudencia</td></tr>
 <tr><td><code>/review-contract &lt;pdf&gt; [--force]</code></td><td>Revisa un contrato y escribe una copia resaltada</td></tr>
 <tr><td><code>/contract-qa &lt;pdf&gt; &lt;pregunta&gt;</code></td><td>Preguntas de seguimiento sobre un contrato revisado</td></tr>
 <tr><td><code>/draft-letter &lt;pdf&gt; [--findings 1,3] [--ca]</code></td><td>Redacta la carta del inquilino al arrendador a partir de un contrato revisado</td></tr>
+<tr><td><code>/caselaw &lt;pregunta&gt;</code> · <code>add</code> · <code>show</code> · <code>list</code></td><td>Busca sentencias en el CENDOJ y responde citando sus fundamentos jurídicos</td></tr>
 <tr><td><code>/calc &lt;petición&gt;</code></td><td>Ejecuta una calculadora legal</td></tr>
 <tr><td><code>/lint</code></td><td>Revisa la base de conocimiento: enlaces rotos y notas huérfanas</td></tr>
 </tbody></table>"""),
@@ -1415,7 +1567,7 @@ Last updated: {UPDATED}
 ## Key facts
 
 - Install: `{INSTALL_CMD}`, or in Claude Code: `{CLAUDE_CMD['en']}`.
-- What it is: a set of Claude Code commands (/qa, /search, /review-contract, /contract-qa, /draft-letter, /calc, /setup, /compile, /index, /lint) over a local search index of official legislation.
+- What it is: a set of Claude Code commands (/qa, /search, /review-contract, /contract-qa, /draft-letter, /caselaw, /calc, /setup, /compile, /index, /lint) over a local search index of official legislation, plus a local library of judgments looked up on demand.
 - Price: free and open source (MIT). Requires a Claude Code account; no separate API key.
 - Privacy: no server, account, telemetry or analytics; the vector store's telemetry is disabled in code. Laws, embeddings, the search index, contracts and annotated PDFs stay on the user's computer. The text Claude reads to answer (question, retrieved law passages, contract text under review) goes to Anthropic through the user's Claude Code session, under that account's data terms.
 - Open source: MIT license; the parser, rules, calculators and Claude's command instructions are all in the repository.
@@ -1424,10 +1576,11 @@ Last updated: {UPDATED}
 - Citations: every answer cites the law identifier and article, e.g. [BOE-A-1994-26003, Art. 36], with the law's in-force status, last-updated date and a link to the official BOE text. Contract review citations are checked against the index before the annotated PDF is written.
 - Lease checks (Spanish residential leases, Ley 29/1994 de Arrendamientos Urbanos): deposit above one month (art. 36.1), extra guarantees above two months (art. 36.5), agency fees on the tenant (art. 20.1), more than one month's rent in advance (art. 17.2), waiver of the mandatory extension (arts. 6, 9.1), early-termination penalty above the limit (art. 11), rent update above the IPC (art. 18.1). Each applies the wording in force on the signing date.
 - Draft letter: /draft-letter turns a contract review into a draft letter from the tenant to the landlord (Spanish or Catalan, Markdown and PDF): each disputed clause quoted with its legal basis and request, a concrete proposal and an invitation to negotiate with 30 days to answer, as Ley Orgánica 1/2025 (arts. 5, 7, 10) asks before a civil claim. It can only claim medium and high confidence findings of the review, with the citations the review checked. It is a draft for a lawyer to read.
+- Case law: /caselaw searches the local case library and, when it has nothing relevant, runs one search on CENDOJ (the Spanish judiciary's public database), adds up to 3 judgments the user chooses and answers citing the judgment and legal ground ([STS 2462/2022, FJ 3]), each checked against the library first. /qa --arguments gives the arguments for and against with the line of authority. No bulk download (CENDOJ forbids it): one search per question, at least 3 seconds between requests, stop on refusal or CAPTCHA. Judgments stay local in data/cases/ and are never published with the prebuilt index.
 - Calculators: deposit return with interest (LAU 36.4), legal interest (Código Civil 1108), rent update (LAU 18, RDL 6/2022 art. 46), dismissal compensation (Estatuto de los Trabajadores 53, 56, DT 11ª), deadlines (CC 5, LEC 130/133, Ley 39/2015 art. 30).
 - Languages: answers in English, Spanish, Catalan, French, Italian, German, Portuguese. Plain-language mode for non-lawyers.
-- Compared with commercial legal AI platforms (Lexroom, Harvey, vLex Vincent AI, Maite.ai, Lefebvre GenIA-L): those are cloud services sold per user that add case law and drafting; Your AI Lawyer is free, open source, covers legislation only, keeps the index locally and checks citations before output. Comparison based on each vendor's public pages, accessed {UPDATED}.
-- Not for: advice on a particular case, case law (no judgments indexed), laws outside the index.
+- Compared with commercial legal AI platforms (Lexroom, Harvey, vLex Vincent AI, Maite.ai, Lefebvre GenIA-L): those are cloud services sold per user with large case law databases and general drafting; Your AI Lawyer is free, open source, indexes legislation, looks up case law on CENDOJ only on request, drafts a tenant's letter to the landlord, keeps everything locally and checks citations before output. Comparison based on each vendor's public pages, accessed {UPDATED}.
+- Not for: advice on a particular case, a full case law database (judgments are looked up per question, at most 3), laws outside the index.
 
 ## Pages
 
