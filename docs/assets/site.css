@@ -407,6 +407,8 @@ details[open] summary .icon-svg { transform: rotate(45deg); }
   color: var(--accent-soft); background: rgba(239, 68, 68, 0.12); border: 1px solid rgba(239, 68, 68, 0.24); }
 .flow-node:last-child .icon { color: #93C5FD; background: rgba(59, 130, 246, 0.14); border-color: rgba(59, 130, 246, 0.28); }
 .flow-arrow { color: var(--dim); font-size: 20px; display: inline-grid; place-items: center; }
+.flow-note { margin: 0 0 24px; padding-left: 4px; }
+.flow-note .icon-svg { width: 16px; height: 16px; margin-right: 8px; vertical-align: -3px; }
 .pv-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
 .pv { border-radius: 16px; padding: 24px; }
 .pv h3 { display: flex; gap: 8px; align-items: center; margin-bottom: 16px; }

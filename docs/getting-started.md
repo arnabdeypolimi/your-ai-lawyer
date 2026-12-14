@@ -95,7 +95,7 @@ a link to the official text at the end.
 Case law, looked up only when you ask:
 
 ```
-/caselaw ¿Vale un burofax que el inquilino no recoge?
+/caselaw Does a burofax count if the tenant never collects it?
 ```
 
 It searches the judgments you already added and, if none fits, runs one search on CENDOJ (the

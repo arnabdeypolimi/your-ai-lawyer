@@ -62,7 +62,7 @@ Si quieres buscar sin ningún modelo de por medio, ejecútalo directamente: `uv 
 
 **Sirve para:** encontrar las leyes y artículos españoles sobre una cuestión, una primera revisión de un contrato (sobre todo un arrendamiento de vivienda) para saber qué cláusulas mirar, y los cálculos habituales que las acompañan (intereses de la fianza, actualización de renta, indemnización por despido, plazos).
 
-**No sirve para:** asesorar sobre tu caso concreto, presentar nada ante un juzgado o una administración sin revisión de un abogado, jurisprudencia (aún no hay sentencias indexadas) ni leyes que no estén en el índice. No conoce los hechos que no le cuentes, y un contrato sin resaltados no es un contrato correcto.
+**No sirve para:** asesorar sobre tu caso concreto, presentar nada ante un juzgado o una administración sin revisión de un abogado, una base completa de jurisprudencia (las sentencias se buscan en el CENDOJ pregunta a pregunta, tres como máximo) ni leyes que no estén en el índice. No conoce los hechos que no le cuentes, y un contrato sin resaltados no es un contrato correcto.
 
 **Cómo comprobar una respuesta.** La Abogacía Española pide tratar la IA como una función auxiliar bajo supervisión humana, contrastar siempre sus resultados con fuentes jurídicas fiables antes de usarlos y mantener toda la responsabilidad sobre el trabajo ([circular del CGAE, abril de 2026](https://www.abogacia.es/actualidad/noticias/la-abogacia-espanola-advierte-de-los-riesgos-de-usar-la-ia-generativa-en-textos-profesionales/); [decálogo del CGAE, mayo de 2026](https://www.abogacia.es/actualidad/noticias/la-abogacia-espanola-lanza-un-decalogo-sobre-el-uso-etico-de-la-ia-en-la-practica-juridica/)). Con esta herramienta:
 
