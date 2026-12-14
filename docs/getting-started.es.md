@@ -93,6 +93,25 @@ jurídico.
 La respuesta cita cada ley como `[BOE-A-1994-26003, Art. 36]`, con su estado, la fecha de
 actualización y el enlace al texto oficial al final.
 
+Jurisprudencia, buscada solo cuando la pides:
+
+```
+/caselaw ¿Vale un burofax que el inquilino no recoge?
+```
+
+Busca en las sentencias que ya añadiste y, si ninguna encaja, hace una búsqueda en el CENDOJ (la base
+de datos del Poder Judicial), muestra los resultados y añade hasta tres sentencias que eliges. La
+respuesta cita cada fundamento como `[STS 2462/2022, FJ 3]`. Añade `--arguments` a `/qa` para ver los
+argumentos a favor y en contra. Las búsquedas necesitan un navegador sin ventana, que se instala una
+vez (unos 100 MB):
+
+```bash
+uv sync --extra caselaw && uv run playwright install chromium
+```
+
+Si el CENDOJ rechaza una petición o pide un CAPTCHA, el comando se detiene y te da el enlace: descarga
+el PDF en tu navegador y añádelo con `/caselaw add ~/Downloads/<archivo>.pdf`.
+
 ## 6. Revisa un contrato
 
 Guarda los contratos fuera de la carpeta del repositorio, para que nunca acaben en un commit.

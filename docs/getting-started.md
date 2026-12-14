@@ -92,6 +92,24 @@ language: what it means, what to do next, when to see a lawyer. Use `lawyer` for
 The answer cites each law as `[BOE-A-1994-26003, Art. 36]`, with its status, last-updated date and
 a link to the official text at the end.
 
+Case law, looked up only when you ask:
+
+```
+/caselaw Does a burofax count if the tenant never collects it?
+```
+
+It searches the judgments you already added and, if none fits, runs one search on CENDOJ (the
+Spanish judiciary's database), shows the results and adds up to three judgments you choose. The answer
+cites each legal ground as `[STS 2462/2022, FJ 3]`. Add `--arguments` to `/qa` for the arguments for
+and against. Lookups need a headless browser, installed once (about 100 MB):
+
+```bash
+uv sync --extra caselaw && uv run playwright install chromium
+```
+
+If CENDOJ refuses a request or asks for a CAPTCHA, the command stops and gives you the link: download
+the PDF in your browser and add it with `/caselaw add ~/Downloads/<file>.pdf`.
+
 ## 6. Review a contract
 
 Keep contracts outside the repository folder, so they never end up in a commit.
